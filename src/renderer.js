@@ -95,6 +95,7 @@ async function showWork() {
     { id: 'go-assign', href: '#/work/assign', name: '학생 배정', done: d.assign.done, note: `미배정 ${d.assign.unassigned}명` },
     { id: 'go-unassigned', href: '#/work/unassigned', name: '미배정 학생과 이유 보기', done: d.assign.done, note: d.assign.unassigned ? `${d.assign.unassigned}명 확인 필요` : '없음' },
     { id: 'go-confirm', href: '#/work/confirm', name: '편성안 확정', done: d.work.confirmed_at != null, note: `확정됨 ${d.work.confirmed_at}` },
+    { id: 'go-export', href: '#/work/export', name: '나이스 자료 내보내기', done: d.work.confirmed_at != null, note: '내보낼 수 있음' },
   ];
   app.replaceChildren(el(`
     <section>
@@ -371,6 +372,36 @@ async function showConfirm(error) {
   });
 }
 
+// S11 내보내기 — 상태: 확정 전(버튼 꺼짐) / 저장 완료(폴더 표시) / 오류
+async function showExport(result) {
+  if (!current) { location.hash = '#/'; return; }
+  const d = await window.gyojeom.getWork(current.filePath);
+  const n = { course: '주간', track: '일반계', dept: '일반학과', pad: false, ...d.work.neis, ...result?.typed };
+  const on = d.work.confirmed_at != null;
+  const field = (id, label, v) => `<label class="block">${label} <input id="${id}" class="ml-1 w-40 rounded border px-2 py-1" value="${esc(v)}"></label>`;
+  app.replaceChildren(el(`<section>${workHeader('내보내기')}<div class="rounded border bg-white p-6">
+    ${on ? '' : '<p id="export-locked" class="mb-4 text-gray-500">편성안을 확정해야 내보낼 수 있어요.</p>'}
+    <h2 class="mb-2 font-semibold">나이스 학생편성 자료</h2>
+    <p class="mb-3 text-sm text-gray-500">과목·반마다 엑셀 파일이 하나씩 생겨요. 나이스 '학생편성 파일 올리기'에 한 파일씩 올려요.<br>과정·계열·학과는 나이스 '학생명렬(양식파일)'에 적힌 값과 똑같이 넣어 주세요.</p>
+    <form id="neis-form" class="space-y-2">
+      ${field('neis-course', '과정', n.course)}${field('neis-track', '계열', n.track)}${field('neis-dept', '학과', n.dept)}
+      <label class="block"><input id="neis-pad" type="checkbox" ${n.pad ? 'checked' : ''}> 반을 01처럼 두 자리로 (한 학년 10반 이상인 학교에서 올리기가 안 될 때)</label>
+      <button id="neis-save" class="${btn} disabled:opacity-50" ${on ? '' : 'disabled'}>나이스 자료 저장</button>
+    </form>
+    ${result?.error ? `<p id="export-error" class="mt-4 rounded bg-red-50 p-3 text-red-700" role="alert">${esc(result.error)}</p>` : ''}
+    ${result?.ok ? `<p id="neis-saved" class="mt-4 text-green-700">파일 ${result.count}개를 저장했어요: ${esc(result.folder)}</p>` : ''}
+  </div></section>`));
+  document.getElementById('neis-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const typed = {
+      course: document.getElementById('neis-course').value, track: document.getElementById('neis-track').value,
+      dept: document.getElementById('neis-dept').value, pad: document.getElementById('neis-pad').checked,
+    };
+    const res = await window.gyojeom.exportNeis(current.filePath, typed);
+    if (!res.canceled) showExport({ ...res, typed });
+  });
+}
+
 async function openWork(filePath) {
   const res = await window.gyojeom.openWork(filePath);
   if (res.error) { alert(res.error); showHome(); return; }
@@ -389,6 +420,7 @@ function route() {
   else if (h === '#/work/assign') showAssign();
   else if (h === '#/work/unassigned') showUnassigned();
   else if (h === '#/work/confirm') showConfirm();
+  else if (h === '#/work/export') showExport();
   else showHome();
 }
 

@@ -6,6 +6,7 @@ const enroll = require('./lib/enroll');
 const promote = require('./lib/promote');
 const sections = require('./lib/sections');
 const schedule = require('./lib/schedule');
+const exporter = require('./lib/export');
 
 // 자동 확인(scripts/check-s1.mjs)이 실제 최근 작업 목록을 건드리지 않도록 저장 위치를 바꿀 수 있게 한다.
 if (process.env.GYOJEOM_USER_DATA) app.setPath('userData', process.env.GYOJEOM_USER_DATA);
@@ -199,6 +200,33 @@ ipcMain.handle('assign:run', async (event, filePath) => {
   }
   w.writeDoc(filePath, schedule.assignStudents(doc));
   return { ok: true };
+});
+
+// S11 나이스 학생편성 자료 저장 (확정된 작업만)
+ipcMain.handle('export:neis', async (event, filePath, opts) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const doc = w.readDoc(filePath);
+  if (!doc.work.confirmed_at) return { error: '먼저 편성안을 확정해 주세요.' };
+  const o = {
+    course: String(opts.course ?? '').trim(), track: String(opts.track ?? '').trim(),
+    dept: String(opts.dept ?? '').trim(), pad: Boolean(opts.pad),
+  };
+  if (!o.course || !o.track || !o.dept) return { error: '과정, 계열, 학과를 모두 넣어 주세요.' };
+  const pick = await dialog.showOpenDialog(win, { title: '나이스 자료를 저장할 폴더 고르기', properties: ['openDirectory', 'createDirectory'] });
+  if (pick.canceled || !pick.filePaths[0]) return { canceled: true };
+  const folder = path.join(pick.filePaths[0], `나이스_학생편성_${doc.work.school_year}학년도_${doc.work.grade}학년`);
+  if (fs.existsSync(folder) && fs.readdirSync(folder).length > 0) {
+    const answer = await dialog.showMessageBox(win, {
+      type: 'warning', buttons: ['덮어쓰기', '취소'], defaultId: 1, cancelId: 1,
+      message: '이미 나이스 자료 폴더가 있어요. 덮어쓸까요?', detail: folder,
+    });
+    if (answer.response !== 0) return { canceled: true };
+  }
+  // 학교마다 다른 과정·계열·학과는 다음에 또 쓰도록 작업 파일에 남긴다 (편성은 바꾸지 않음)
+  doc.work.neis = o;
+  w.writeDoc(filePath, doc);
+  const count = await exporter.writeNeis(doc, folder, o);
+  return { ok: true, folder, count };
 });
 
 // S8 한 학생의 분반 보기 / 같은 과목의 다른 분반으로 옮기기
