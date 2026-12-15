@@ -11,7 +11,8 @@
     "check:s1": "npm run css && node scripts/check-s1.mjs",
     "check:s2": "npm run css && node scripts/check-s2.mjs",
     "check:s3": "npm run css && node scripts/check-s3.mjs",
-    "check:s4": "npm run css && node scripts/check-s4.mjs"
+    "check:s4": "npm run css && node scripts/check-s4.mjs",
+    "check:s5": "npm run css && node scripts/check-s5.mjs"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.5",

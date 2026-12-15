@@ -1,0 +1,55 @@
+// S5 완료 조건 확인: npm run check:s5
+import assert from 'node:assert';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { launch, newWork, ok } from './check-helpers.mjs';
+
+const { makeEnrollXlsx } = createRequire(import.meta.url)('./fixtures.js');
+const ctx = await launch('s5');
+const { page, tmp, queue, asked } = ctx;
+try {
+  const enrollFile = path.join(tmp, '수강신청.xlsx');
+  await makeEnrollXlsx(enrollFile);
+  const workFile = await newWork(ctx);
+  await page.click('#go-enroll');
+  await queue([enrollFile]);
+  await page.click('#enroll-pick');
+  await page.locator('#enroll-summary').waitFor();
+  await page.goto(page.url().replace(/#.*$/, '#/work/sections'));
+  await page.locator('#sections-form').waitFor();
+  await page.fill('#blocks-0', '7');
+  for (let id = 1; id <= 24; id++) await page.fill(`#sec-${id}`, '2');
+  await page.click('#sections-save');
+  await page.locator('#sections-saved').waitFor();
+
+  await page.goto(page.url().replace(/#.*$/, '#/work/blocks'));
+  await page.locator('#blocks-empty').waitFor();
+  ok('1: 편성 전 상태');
+
+  // 완료 조건: '자동 편성'을 누르면 모든 분반이 시간 묶음 표의 한 칸에 들어가 보인다
+  await page.click('#blocks-run');
+  await page.locator('#blocks-result h2').first().waitFor();
+  const cells = await page.locator('#blocks-result li').count();
+  assert.equal(cells, 48);
+  const doc = JSON.parse(fs.readFileSync(workFile, 'utf8'));
+  assert.ok(doc.section.every((x) => x.block >= 1));
+  assert.match(await page.locator('#blocks-result').innerText(), /1학기 \[택6\] 시간이 겹쳐 막히는 학생 0명/);
+  assert.equal(await page.locator('#blocks-result h2').count(), 2);
+  await page.screenshot({ path: path.join(tmp, 's5.png'), fullPage: true });
+  ok('2: 분반 48개가 모두 시간 묶음 표에 들어감 (1학기 A~G, 2학기 A~F), 막히는 학생 0명');
+
+  // 배정 결과가 있으면 다시 돌리기 전에 묻고, 취소하면 그대로
+  doc.assignment = [{ student_no: '2101', subject_id: 1, section_id: 1, manual: false }];
+  fs.writeFileSync(workFile, JSON.stringify(doc));
+  await queue([], [1]);
+  await page.click('#blocks-run');
+  await page.waitForTimeout(300);
+  assert.match((await asked())[0], /학생 배정 결과가 있어요/);
+  assert.equal(JSON.parse(fs.readFileSync(workFile, 'utf8')).assignment.length, 1);
+  ok('3: 배정 결과가 있으면 다시 편성 전에 묻고, 취소하면 그대로');
+
+  console.log(`\nS5 완료 조건 통과. 화면 캡처: ${path.join(tmp, 's5.png')}`);
+} finally {
+  await ctx.app.close();
+}

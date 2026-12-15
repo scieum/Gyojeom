@@ -9,4 +9,5 @@ contextBridge.exposeInMainWorld('gyojeom', {
   uploadEnroll: (filePath) => ipcRenderer.invoke('enroll:upload', filePath),
   uploadPromote: (filePath) => ipcRenderer.invoke('promote:upload', filePath),
   saveSections: (filePath, input) => ipcRenderer.invoke('sections:save', filePath, input),
+  placeBlocks: (filePath) => ipcRenderer.invoke('blocks:place', filePath),
 });

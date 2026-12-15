@@ -2,6 +2,8 @@
 const app = document.getElementById('app');
 let current = null; // 지금 열린 작업 { filePath, title, work }
 
+// Tailwind가 찾을 수 있게 클래스 이름을 그대로 적어 둔다.
+const GRID_COLS = [null, 'grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4', 'grid-cols-5', 'grid-cols-6', 'grid-cols-7', 'grid-cols-8', 'grid-cols-9', 'grid-cols-10', 'grid-cols-11', 'grid-cols-12'];
 const btn = 'rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700';
 const btnGhost = 'rounded border px-4 py-2 hover:bg-gray-100';
 
@@ -89,6 +91,7 @@ async function showWork() {
     { id: 'go-enroll', href: '#/work/upload/enroll', name: '수강신청 결과 올리기', done: d.enroll.students > 0, note: `학생 ${d.enroll.students}명` },
     { id: 'go-promote', href: '#/work/upload/promote', name: '진급반 결과 올리기', done: p.file != null, note: `짝 안 맞음 ${p.enrollOnly.length + p.promoteOnly.length}명` },
     { id: 'go-sections', href: '#/work/sections', name: '시간 묶음과 분반 수 넣기', done: d.sections.subjects.some((x) => x.sections), note: `분반 ${d.sections.subjects.reduce((a, x) => a + (x.sections ?? 0), 0)}개` },
+    { id: 'go-blocks', href: '#/work/blocks', name: '분반을 시간 묶음에 놓기', done: d.blocks.placed, note: '배치 완료' },
   ];
   app.replaceChildren(el(`
     <section>
@@ -224,6 +227,38 @@ async function showSections(errors, saved, typed) {
   });
 }
 
+// S5 분반을 시간 묶음에 놓기 — 상태: 편성 전 / 계산 중 / 결과 있음
+async function showBlocks(error) {
+  if (!current) { location.hash = '#/'; return; }
+  const d = await window.gyojeom.getWork(current.filePath);
+  const b = d.blocks;
+  const ready = d.sections.subjects.some((x) => x.sections);
+  const result = b.placed
+    ? b.groups.map((g) => `
+      <h2 class="mt-4 font-semibold">${esc(g.group)} <span class="text-sm font-normal ${g.blocked ? 'text-red-700' : 'text-green-700'}">시간이 겹쳐 막히는 학생 ${g.blocked}명</span></h2>
+      <div class="mt-2 grid gap-2 ${GRID_COLS[g.blocks.length] ?? 'grid-cols-12'}">
+        ${g.blocks.map((blk) => `<div class="rounded border"><div class="border-b bg-gray-100 p-1 text-center font-semibold">${blk.name}</div>
+          <ul class="p-1 text-xs">${blk.sections.map((x) => `<li class="py-0.5">${esc(x)}</li>`).join('')}</ul></div>`).join('')}
+      </div>`).join('')
+    : `<p id="blocks-empty" class="text-gray-500">${ready ? '아직 편성하지 않았어요.' : '먼저 시간 묶음 개수와 분반 수를 넣어 주세요.'}</p>`;
+  app.replaceChildren(el(`
+    <section>
+      ${workHeader('분반을 시간 묶음에 놓기')}
+      <div class="rounded border bg-white p-6">
+        <button id="blocks-run" class="${btn}" ${ready ? '' : 'disabled'}>${b.placed ? '다시 자동 편성' : '자동 편성'}</button>
+        <span id="blocks-status" class="ml-2 text-gray-500"></span>
+        ${error ? `<p id="blocks-error" class="mt-4 rounded bg-red-50 p-3 text-red-700" role="alert">${esc(error)}</p>` : ''}
+        <div id="blocks-result">${result}</div>
+      </div>
+    </section>`));
+  document.getElementById('blocks-run').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    document.getElementById('blocks-status').textContent = '계산 중…';
+    const res = await window.gyojeom.placeBlocks(current.filePath);
+    showBlocks(res.error);
+  });
+}
+
 async function openWork(filePath) {
   const res = await window.gyojeom.openWork(filePath);
   if (res.error) { alert(res.error); showHome(); return; }
@@ -238,6 +273,7 @@ function route() {
   else if (h === '#/work/upload/enroll') showEnroll();
   else if (h === '#/work/upload/promote') showPromote();
   else if (h === '#/work/sections') showSections();
+  else if (h === '#/work/blocks') showBlocks();
   else showHome();
 }
 

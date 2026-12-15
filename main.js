@@ -5,6 +5,7 @@ const w = require('./lib/work');
 const enroll = require('./lib/enroll');
 const promote = require('./lib/promote');
 const sections = require('./lib/sections');
+const schedule = require('./lib/schedule');
 
 // 자동 확인(scripts/check-s1.mjs)이 실제 최근 작업 목록을 건드리지 않도록 저장 위치를 바꿀 수 있게 한다.
 if (process.env.GYOJEOM_USER_DATA) app.setPath('userData', process.env.GYOJEOM_USER_DATA);
@@ -58,6 +59,7 @@ ipcMain.handle('work:get', (event, filePath) => {
   return {
     filePath, title: w.workTitle(doc.work), work: doc.work, students: doc.student,
     enroll: enroll.enrollSummary(doc), promote: promote.promoteSummary(doc), sections: sections.sectionsSummary(doc),
+    blocks: schedule.blocksSummary(doc),
   };
 });
 
@@ -139,6 +141,27 @@ ipcMain.handle('sections:save', async (event, filePath, input) => {
     if (answer.response !== 0) return { canceled: true };
   }
   w.writeDoc(filePath, sections.applySections(doc, input));
+  return { ok: true };
+});
+
+// S5 분반을 시간 묶음에 놓기 (자동)
+ipcMain.handle('blocks:place', async (event, filePath) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const doc = w.readDoc(filePath);
+  try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
+  if (doc.section.length === 0) return { error: '먼저 시간 묶음 개수와 분반 수를 넣어 주세요.' };
+  if (doc.assignment.length > 0) {
+    const answer = await dialog.showMessageBox(win, {
+      type: 'warning',
+      buttons: ['다시 편성', '취소'],
+      defaultId: 1,
+      cancelId: 1,
+      message: '학생 배정 결과가 있어요. 다시 편성할까요?',
+      detail: '시간 묶음 배치를 다시 하면 학생 배정과 손으로 옮긴 결과가 지워져요.',
+    });
+    if (answer.response !== 0) return { canceled: true };
+  }
+  w.writeDoc(filePath, schedule.placeBlocks(doc));
   return { ok: true };
 });
 
