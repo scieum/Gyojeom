@@ -62,7 +62,20 @@ ipcMain.handle('work:get', (event, filePath) => {
     blocks: schedule.blocksSummary(doc),
     assign: schedule.assignSummary(doc),
     unassigned: schedule.unassignedDetails(doc),
+    blockers: w.confirmBlockers({ assign: schedule.assignSummary(doc), promote: promote.promoteSummary(doc) }),
   };
+});
+
+// S9 편성안 확정 / 확정 풀기
+ipcMain.handle('work:confirm', (event, filePath, on) => {
+  const doc = w.readDoc(filePath);
+  if (on) {
+    if (doc.work.confirmed_at) return { ok: true };
+    const blockers = w.confirmBlockers({ assign: schedule.assignSummary(doc), promote: promote.promoteSummary(doc) });
+    if (blockers.length) return { error: `확정할 수 없어요: ${blockers.join(', ')}` };
+  }
+  w.writeDoc(filePath, w.setConfirmed(doc, on));
+  return { ok: true };
 });
 
 // S2 수강신청 결과 파일 올리기

@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('gyojeom', {
   saveSections: (filePath, input) => ipcRenderer.invoke('sections:save', filePath, input),
   placeBlocks: (filePath) => ipcRenderer.invoke('blocks:place', filePath),
   runAssign: (filePath) => ipcRenderer.invoke('assign:run', filePath),
+  setConfirmed: (filePath, on) => ipcRenderer.invoke('work:confirm', filePath, on),
   getStudentPlan: (filePath, no) => ipcRenderer.invoke('assign:student', filePath, no),
   moveStudent: (filePath, no, subjectId, sectionId) => ipcRenderer.invoke('assign:move', filePath, no, subjectId, sectionId),
 });

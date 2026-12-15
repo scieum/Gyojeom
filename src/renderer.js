@@ -94,6 +94,7 @@ async function showWork() {
     { id: 'go-blocks', href: '#/work/blocks', name: '분반을 시간 묶음에 놓기', done: d.blocks.placed, note: '배치 완료' },
     { id: 'go-assign', href: '#/work/assign', name: '학생 배정', done: d.assign.done, note: `미배정 ${d.assign.unassigned}명` },
     { id: 'go-unassigned', href: '#/work/unassigned', name: '미배정 학생과 이유 보기', done: d.assign.done, note: d.assign.unassigned ? `${d.assign.unassigned}명 확인 필요` : '없음' },
+    { id: 'go-confirm', href: '#/work/confirm', name: '편성안 확정', done: d.work.confirmed_at != null, note: `확정됨 ${d.work.confirmed_at}` },
   ];
   app.replaceChildren(el(`
     <section>
@@ -345,6 +346,31 @@ async function showUnassigned() {
   app.replaceChildren(el(`<section>${workHeader('미배정 학생')}<div class="rounded border bg-white p-6">${body}</div></section>`));
 }
 
+// S9 편성안 확정 — 상태: 확정 못 함(이유) / 확정 가능 / 확정됨(날짜, 확정 풀기)
+async function showConfirm(error) {
+  if (!current) { location.hash = '#/'; return; }
+  const d = await window.gyojeom.getWork(current.filePath);
+  const at = d.work.confirmed_at;
+  let body;
+  if (at) {
+    body = `<p id="confirm-done" class="text-lg font-semibold text-green-700">확정됨 ${esc(at)}</p>
+      <p class="mt-1 text-sm text-gray-500">확정한 동안에는 학생 옮기기와 앞 단계 바꾸기가 모두 막혀요.</p>
+      <button id="confirm-undo" class="${btnGhost} mt-4">확정 풀기</button>`;
+  } else {
+    body = `${d.blockers.length
+      ? `<ul id="confirm-blockers" class="mb-4 list-disc pl-5 text-red-700">${d.blockers.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>`
+      : '<p id="confirm-ready" class="mb-4 text-green-700">확정할 수 있어요.</p>'}
+      <button id="confirm-run" class="${btn} disabled:opacity-50" ${d.blockers.length ? 'disabled' : ''}>확정</button>`;
+  }
+  app.replaceChildren(el(`<section>${workHeader('편성안 확정')}<div class="rounded border bg-white p-6">
+    ${error ? `<p id="confirm-error" class="mb-4 rounded bg-red-50 p-3 text-red-700" role="alert">${esc(error)}</p>` : ''}${body}</div></section>`));
+  const b = document.getElementById(at ? 'confirm-undo' : 'confirm-run');
+  b.addEventListener('click', async () => {
+    const res = await window.gyojeom.setConfirmed(current.filePath, !at);
+    showConfirm(res.error);
+  });
+}
+
 async function openWork(filePath) {
   const res = await window.gyojeom.openWork(filePath);
   if (res.error) { alert(res.error); showHome(); return; }
@@ -362,6 +388,7 @@ function route() {
   else if (h === '#/work/blocks') showBlocks();
   else if (h === '#/work/assign') showAssign();
   else if (h === '#/work/unassigned') showUnassigned();
+  else if (h === '#/work/confirm') showConfirm();
   else showHome();
 }
 
