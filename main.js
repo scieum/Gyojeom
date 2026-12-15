@@ -188,6 +188,24 @@ ipcMain.handle('assign:run', async (event, filePath) => {
   return { ok: true };
 });
 
+// S8 한 학생의 분반 보기 / 같은 과목의 다른 분반으로 옮기기
+ipcMain.handle('assign:student', (event, filePath, no) => {
+  const doc = w.readDoc(filePath);
+  const rows = schedule.studentPlan(doc, String(no).trim());
+  if (rows.length === 0) return { error: '그 학번으로 배정된 학생이 없어요.' };
+  const st = doc.student.find((s) => s.student_no === String(no).trim());
+  return { name: st ? st.name : '', rows };
+});
+
+ipcMain.handle('assign:move', (event, filePath, no, subjectId, sectionId) => {
+  const doc = w.readDoc(filePath);
+  try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
+  const why = schedule.moveStudent(doc, String(no), Number(subjectId), Number(sectionId));
+  if (why) return { error: why };
+  w.writeDoc(filePath, doc);
+  return { ok: true };
+});
+
 ipcMain.handle('work:open', (event, filePath) => {
   const item = toItem(filePath);
   if (!item) return { error: '작업 파일을 열 수 없어요. 옮겨졌거나 지워졌을 수 있어요.' };

@@ -88,6 +88,27 @@ test('S7: 시간 겹침과 분반 꽉 참을 구분해 이유를 붙임', () => 
   assert.ok(d.some((x) => ['2', '3'].includes(x.student_no) && x.reason === '화학Ⅱ 분반이 꽉 참'));
 });
 
+test('S8: 같은 과목 안에서만, 시간 겹침·최대 인원이면 못 옮김', () => {
+  const doc = {
+    subject: [{ id: 1, name: 'A', group: 'G', pick: 2 }, { id: 2, name: 'B', group: 'G', pick: 2 }, { id: 3, name: 'C', group: 'H', pick: 1 }],
+    section: [
+      { id: 1, subject_id: 1, index: 1, block: 1, max_size: null }, { id: 2, subject_id: 1, index: 2, block: 2, max_size: null },
+      { id: 3, subject_id: 1, index: 3, block: 3, max_size: 1 }, { id: 4, subject_id: 1, index: 4, block: 3, max_size: null },
+      { id: 5, subject_id: 2, index: 1, block: 2, max_size: null }, { id: 6, subject_id: 3, index: 1, block: 4, max_size: null },
+    ],
+    assignment: [
+      { student_no: '1', subject_id: 1, section_id: 1, manual: false }, { student_no: '1', subject_id: 2, section_id: 5, manual: false },
+      { student_no: '1', subject_id: 3, section_id: 6, manual: false }, { student_no: '2', subject_id: 1, section_id: 3, manual: false },
+    ],
+  };
+  assert.equal(s.moveStudent(doc, '1', 1, 5), '옮길 수 없음: 같은 과목의 분반이 아니에요');
+  assert.equal(s.moveStudent(doc, '1', 1, 2), '옮길 수 없음: 시간 겹침');
+  assert.equal(s.moveStudent(doc, '1', 1, 3), '옮길 수 없음: 최대 인원 넘음');
+  assert.equal(s.moveStudent(doc, '1', 1, 4), null);
+  assert.deepEqual(doc.assignment[0], { student_no: '1', subject_id: 1, section_id: 4, manual: true });
+  assert.deepEqual(s.studentPlan(doc, '1')[0].options.map((o) => o.id), [1, 2, 3]);
+});
+
 test('S5: 시간 묶음 7개도 막히는 학생 0명', async () => {
   const doc = await fixtureDoc(['7', '7']);
   s.placeBlocks(doc);

@@ -262,7 +262,7 @@ async function showBlocks(error) {
 }
 
 // S6 학생 배정 — 상태: 배정 전 / 미배정 0명(초록) / 미배정 있음(빨강)
-async function showAssign(error) {
+async function showAssign(error, move) {
   if (!current) { location.hash = '#/'; return; }
   const d = await window.gyojeom.getWork(current.filePath);
   const a = d.assign;
@@ -280,7 +280,14 @@ async function showAssign(error) {
         <button id="assign-run" class="${btn}" ${d.blocks.placed ? '' : 'disabled'}>${a.done ? '다시 배정' : '학생 배정'}</button>
         <span id="assign-status" class="ml-2 text-gray-500"></span>
         ${error ? `<p id="assign-error" class="mt-4 rounded bg-red-50 p-3 text-red-700" role="alert">${esc(error)}</p>` : ''}
-        <div class="mt-4">${top}${table}</div>
+        <div class="mt-4">${top}</div>
+        ${a.done ? `<form id="move-form" class="mt-4 rounded border p-4">
+          <h2 class="mb-2 font-semibold">학생 옮기기 <span class="text-sm font-normal text-gray-500">같은 과목의 다른 분반으로만 옮길 수 있어요</span></h2>
+          <label>학번 <input id="move-no" class="ml-1 w-28 rounded border px-2 py-1" value="${esc(move?.no ?? '')}"></label>
+          <button class="${btnGhost} ml-2">찾기</button>
+          <div id="move-box" class="mt-3"></div>
+        </form>` : ''}
+        ${table}
       </div>
     </section>`));
   document.getElementById('assign-run').addEventListener('click', async (e) => {
@@ -289,6 +296,35 @@ async function showAssign(error) {
     const res = await window.gyojeom.runAssign(current.filePath);
     showAssign(res.error);
   });
+  if (!a.done) return;
+  document.getElementById('move-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    showMoveBox(document.getElementById('move-no').value);
+  });
+  if (move?.no) showMoveBox(move.no, move);
+}
+
+// S8 한 학생의 과목별 분반과 옮기기 버튼
+async function showMoveBox(no, msg) {
+  const box = document.getElementById('move-box');
+  const res = await window.gyojeom.getStudentPlan(current.filePath, no);
+  if (res.error) { box.replaceChildren(el(`<p id="move-msg" class="text-red-700" role="alert">${esc(res.error)}</p>`)); return; }
+  box.replaceChildren(el(`<div>
+    <p class="mb-2">${esc(no)} ${esc(res.name)}</p>
+    ${msg?.text ? `<p id="move-msg" class="mb-2 ${msg.ok ? 'text-green-700' : 'text-red-700'}" role="alert">${esc(msg.text)}</p>` : ''}
+    <table class="w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1">과목</th><th>지금 분반</th><th>옮길 분반</th><th></th></tr></thead>
+    <tbody id="move-table">${res.rows.map((r) => `<tr class="border-b" data-subject="${r.subject_id}">
+      <td class="py-1">${esc(r.subject)}</td><td class="${r.section_id == null ? 'text-red-700' : ''}">${esc(r.current)}${r.manual ? ' (손으로 옮김)' : ''}</td>
+      <td>${r.options.length ? `<select class="rounded border px-1">${r.options.map((o) => `<option value="${o.id}">${esc(o.label)} · ${o.load}명${o.max ? ` / 최대 ${o.max}` : ''}</option>`).join('')}</select>` : '<span class="text-gray-400">다른 분반 없음</span>'}</td>
+      <td>${r.options.length ? `<button type="button" class="${btnGhost} py-1">옮기기</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`));
+  for (const tr of box.querySelectorAll('tr[data-subject]')) {
+    const b = tr.querySelector('button');
+    if (!b) continue;
+    b.addEventListener('click', async () => {
+      const r = await window.gyojeom.moveStudent(current.filePath, no, tr.dataset.subject, tr.querySelector('select').value);
+      showAssign(null, { no, text: r.error ?? '옮겼어요.', ok: !r.error });
+    });
+  }
 }
 
 // S7 미배정 학생과 막힌 이유 (보기만) — 상태: 미배정 없음 / 미배정 있음
