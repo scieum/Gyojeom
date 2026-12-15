@@ -1,0 +1,43 @@
+// S7 완료 조건 확인: npm run check:s7
+import assert from 'node:assert';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { launch, prepare, go, ok } from './check-helpers.mjs';
+
+const { makeEnrollXlsx } = createRequire(import.meta.url)('./fixtures.js');
+
+// 1) 미배정이 없는 경우
+{
+  const ctx = await launch('s7a');
+  try {
+    const enrollFile = path.join(ctx.tmp, '수강신청.xlsx');
+    await makeEnrollXlsx(enrollFile);
+    await prepare(ctx, 'assign', { enrollFile });
+    await go(ctx.page, '#/work/unassigned');
+    await ctx.page.locator('#unassigned-none').waitFor();
+    assert.equal(await ctx.page.locator('#unassigned-none').innerText(), '미배정 0명');
+    ok('1: 미배정이 없으면 "미배정 0명"');
+  } finally {
+    await ctx.app.close();
+  }
+}
+
+// 2) 완료 조건: 미배정이 생기는 시험 파일 → 학생 이름과 막힌 과목 조합
+const ctx = await launch('s7');
+const { page, tmp } = ctx;
+try {
+  const enrollFile = path.join(tmp, '수강신청-미배정.xlsx');
+  // 학생001(2101)이 1학기에 물리학Ⅱ·화학Ⅱ를 모두 골라 7과목 → 시간 묶음 6개에 다 못 넣음
+  await makeEnrollXlsx(enrollFile, { edit: (p) => { p.get('2101').add('0:0'); p.get('2101').add('0:1'); } });
+  await prepare(ctx, 'assign', { enrollFile, blocks: ['6', '6'] });
+  await go(page, '#/work/unassigned');
+  await page.locator('#unassigned-table').waitFor();
+  const text = await page.locator('#unassigned-table').innerText();
+  assert.match(text, /2101\s+학생001\s+1학기 \[택6\]/);
+  assert.match(text, /↔ .+ 시간 겹침/);
+  await page.screenshot({ path: path.join(tmp, 's7.png'), fullPage: true });
+  ok(`2: 미배정 학생과 막힌 조합 표시 — ${text.split('\n')[0].replace(/\t/g, ' ')}`);
+  console.log(`\nS7 완료 조건 통과. 화면 캡처: ${path.join(tmp, 's7.png')}`);
+} finally {
+  await ctx.app.close();
+}

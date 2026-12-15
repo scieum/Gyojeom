@@ -61,6 +61,7 @@ ipcMain.handle('work:get', (event, filePath) => {
     enroll: enroll.enrollSummary(doc), promote: promote.promoteSummary(doc), sections: sections.sectionsSummary(doc),
     blocks: schedule.blocksSummary(doc),
     assign: schedule.assignSummary(doc),
+    unassigned: schedule.unassignedDetails(doc),
   };
 });
 

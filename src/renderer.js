@@ -93,6 +93,7 @@ async function showWork() {
     { id: 'go-sections', href: '#/work/sections', name: '시간 묶음과 분반 수 넣기', done: d.sections.subjects.some((x) => x.sections), note: `분반 ${d.sections.subjects.reduce((a, x) => a + (x.sections ?? 0), 0)}개` },
     { id: 'go-blocks', href: '#/work/blocks', name: '분반을 시간 묶음에 놓기', done: d.blocks.placed, note: '배치 완료' },
     { id: 'go-assign', href: '#/work/assign', name: '학생 배정', done: d.assign.done, note: `미배정 ${d.assign.unassigned}명` },
+    { id: 'go-unassigned', href: '#/work/unassigned', name: '미배정 학생과 이유 보기', done: d.assign.done, note: d.assign.unassigned ? `${d.assign.unassigned}명 확인 필요` : '없음' },
   ];
   app.replaceChildren(el(`
     <section>
@@ -290,6 +291,24 @@ async function showAssign(error) {
   });
 }
 
+// S7 미배정 학생과 막힌 이유 (보기만) — 상태: 미배정 없음 / 미배정 있음
+async function showUnassigned() {
+  if (!current) { location.hash = '#/'; return; }
+  const d = await window.gyojeom.getWork(current.filePath);
+  const u = d.unassigned;
+  let body;
+  if (!d.assign.done) body = '<p class="text-gray-500">먼저 학생 배정을 해 주세요.</p>';
+  else if (u.length === 0) body = '<p id="unassigned-none" class="text-green-700">미배정 0명</p>';
+  else {
+    body = `
+      <p id="unassigned-count" class="font-semibold text-red-700">미배정 ${d.assign.unassigned}명 (과목 ${u.length}개)</p>
+      <p class="text-sm text-gray-500">학생에게 다시 고르게 하려면, 리로스쿨에서 신청을 고친 뒤 수강신청 결과를 다시 올려 주세요.</p>
+      <table class="mt-4 w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1">학번</th><th>이름</th><th>선택 묶음</th><th>못 넣은 과목</th><th>이유</th></tr></thead>
+      <tbody id="unassigned-table">${u.map((x) => `<tr class="border-b"><td class="py-1">${esc(x.student_no)}</td><td>${esc(x.name)}</td><td>${esc(x.group)}</td><td>${esc(x.subject)}</td><td class="text-red-700">${esc(x.reason)}</td></tr>`).join('')}</tbody></table>`;
+  }
+  app.replaceChildren(el(`<section>${workHeader('미배정 학생')}<div class="rounded border bg-white p-6">${body}</div></section>`));
+}
+
 async function openWork(filePath) {
   const res = await window.gyojeom.openWork(filePath);
   if (res.error) { alert(res.error); showHome(); return; }
@@ -306,6 +325,7 @@ function route() {
   else if (h === '#/work/sections') showSections();
   else if (h === '#/work/blocks') showBlocks();
   else if (h === '#/work/assign') showAssign();
+  else if (h === '#/work/unassigned') showUnassigned();
   else showHome();
 }
 
