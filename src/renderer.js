@@ -92,6 +92,7 @@ async function showWork() {
     { id: 'go-promote', href: '#/work/upload/promote', name: '진급반 결과 올리기', done: p.file != null, note: `짝 안 맞음 ${p.enrollOnly.length + p.promoteOnly.length}명` },
     { id: 'go-sections', href: '#/work/sections', name: '시간 묶음과 분반 수 넣기', done: d.sections.subjects.some((x) => x.sections), note: `분반 ${d.sections.subjects.reduce((a, x) => a + (x.sections ?? 0), 0)}개` },
     { id: 'go-blocks', href: '#/work/blocks', name: '분반을 시간 묶음에 놓기', done: d.blocks.placed, note: '배치 완료' },
+    { id: 'go-assign', href: '#/work/assign', name: '학생 배정', done: d.assign.done, note: `미배정 ${d.assign.unassigned}명` },
   ];
   app.replaceChildren(el(`
     <section>
@@ -259,6 +260,36 @@ async function showBlocks(error) {
   });
 }
 
+// S6 학생 배정 — 상태: 배정 전 / 미배정 0명(초록) / 미배정 있음(빨강)
+async function showAssign(error) {
+  if (!current) { location.hash = '#/'; return; }
+  const d = await window.gyojeom.getWork(current.filePath);
+  const a = d.assign;
+  const top = a.done
+    ? `<p id="assign-unassigned" class="text-lg font-semibold ${a.unassigned ? 'text-red-700' : 'text-green-700'}">미배정 ${a.unassigned}명</p>`
+    : `<p id="assign-empty" class="text-gray-500">${d.blocks.placed ? '아직 배정하지 않았어요.' : '먼저 분반을 시간 묶음에 놓아 주세요.'}</p>`;
+  const table = a.done
+    ? `<table class="mt-4 w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1">선택 묶음</th><th>과목</th><th>반</th><th>시간</th><th class="text-right">인원</th><th class="text-right">최대</th></tr></thead>
+       <tbody id="assign-table">${a.sections.map((x) => `<tr class="border-b" data-subject="${x.subject_id}" data-load="${x.load}"><td class="py-1">${esc(x.group)}</td><td>${esc(x.subject)}</td><td>${x.index}반</td><td>${x.block ?? '-'}</td><td class="text-right">${x.load}</td><td class="text-right">${x.max ?? '-'}</td></tr>`).join('')}</tbody></table>`
+    : '';
+  app.replaceChildren(el(`
+    <section>
+      ${workHeader('학생 배정')}
+      <div class="rounded border bg-white p-6">
+        <button id="assign-run" class="${btn}" ${d.blocks.placed ? '' : 'disabled'}>${a.done ? '다시 배정' : '학생 배정'}</button>
+        <span id="assign-status" class="ml-2 text-gray-500"></span>
+        ${error ? `<p id="assign-error" class="mt-4 rounded bg-red-50 p-3 text-red-700" role="alert">${esc(error)}</p>` : ''}
+        <div class="mt-4">${top}${table}</div>
+      </div>
+    </section>`));
+  document.getElementById('assign-run').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    document.getElementById('assign-status').textContent = '계산 중…';
+    const res = await window.gyojeom.runAssign(current.filePath);
+    showAssign(res.error);
+  });
+}
+
 async function openWork(filePath) {
   const res = await window.gyojeom.openWork(filePath);
   if (res.error) { alert(res.error); showHome(); return; }
@@ -274,6 +305,7 @@ function route() {
   else if (h === '#/work/upload/promote') showPromote();
   else if (h === '#/work/sections') showSections();
   else if (h === '#/work/blocks') showBlocks();
+  else if (h === '#/work/assign') showAssign();
   else showHome();
 }
 

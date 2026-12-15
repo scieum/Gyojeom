@@ -36,6 +36,48 @@ export async function newWork({ page, tmp, queue }, year = '2027', grade = '3') 
   return path.join(folder, `${year}학년도_${grade}학년.gyojeom`);
 }
 
+const go = (page, hash) => page.goto(page.url().replace(/#.*$/, hash));
+
+// 앞 단계들을 화면으로 차례로 해 둔다. upTo: 'enroll' | 'promote' | 'sections' | 'blocks' | 'assign'
+export async function prepare(ctx, upTo, { enrollFile, promoteFile, blocks = ['7', '6'], sections = '2' } = {}) {
+  const { page, queue } = ctx;
+  const steps = ['enroll', 'promote', 'sections', 'blocks', 'assign'];
+  const until = steps.indexOf(upTo);
+  const workFile = await newWork(ctx);
+  await go(page, '#/work/upload/enroll');
+  await queue([enrollFile]);
+  await page.click('#enroll-pick');
+  await page.locator('#enroll-summary').waitFor();
+  if (until >= 1 && promoteFile) {
+    await go(page, '#/work/upload/promote');
+    await queue([promoteFile]);
+    await page.click('#promote-pick');
+    await page.locator('#promote-summary').waitFor();
+  }
+  if (until >= 2) {
+    await go(page, '#/work/sections');
+    await page.locator('#sections-form').waitFor();
+    for (let i = 0; i < blocks.length; i++) await page.fill(`#blocks-${i}`, blocks[i]);
+    const ids = await page.locator('tr[data-id]').evaluateAll((rows) => rows.map((r) => r.dataset.id));
+    for (const id of ids) await page.fill(`#sec-${id}`, sections);
+    await page.click('#sections-save');
+    await page.locator('#sections-saved').waitFor();
+  }
+  if (until >= 3) {
+    await go(page, '#/work/blocks');
+    await page.click('#blocks-run');
+    await page.locator('#blocks-result h2').first().waitFor();
+  }
+  if (until >= 4) {
+    await go(page, '#/work/assign');
+    await page.click('#assign-run');
+    await page.locator('#assign-unassigned').waitFor();
+  }
+  return workFile;
+}
+
+export { go };
+
 export function ok(msg) {
   console.log(`OK ${msg}`);
 }

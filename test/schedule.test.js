@@ -36,6 +36,41 @@ test('S5: 모든 분반이 시간 묶음에 들어가고, 시간 묶음 6개로 
   assert.equal(sum.groups[0].blocks.length, 6);
 });
 
+test('S6: 미배정 0명, 같은 과목 분반 인원 차이 2명 이하, 시간 겹침 없음, 최대 인원 지킴', async () => {
+  const doc = await fixtureDoc(['7', '6'], '2');
+  doc.section.filter((x) => x.subject_id === 1).forEach((x) => { x.max_size = 50; });
+  s.placeBlocks(doc);
+  s.assignStudents(doc);
+  const sum = s.assignSummary(doc);
+  assert.equal(sum.unassigned, 0);
+  const bySubject = new Map();
+  for (const x of sum.sections) bySubject.set(x.subject_id, [...(bySubject.get(x.subject_id) ?? []), x.load]);
+  for (const loads of bySubject.values()) assert.ok(Math.max(...loads) - Math.min(...loads) <= 2, `분반 인원 ${loads}`);
+  assert.ok(sum.sections.filter((x) => x.subject_id === 1).every((x) => x.load <= 50));
+  // 한 학생의 같은 묶음 분반들은 시간 묶음이 모두 달라야 한다
+  const sec = new Map(doc.section.map((x) => [x.id, x]));
+  const subj = new Map(doc.subject.map((x) => [x.id, x]));
+  const seen = new Set();
+  for (const a of doc.assignment) {
+    const key = `${a.student_no}|${subj.get(a.subject_id).group}|${sec.get(a.section_id).block}`;
+    assert.ok(!seen.has(key), `시간 겹침 ${key}`);
+    seen.add(key);
+  }
+});
+
+test('S6: 넣을 수 없는 과목은 미배정으로 남김', () => {
+  const doc = {
+    subject: [{ id: 1, name: 'A', group: 'G', pick: 2 }, { id: 2, name: 'B', group: 'G', pick: 2 }],
+    enrollment: [{ student_no: '1', subject_id: 1 }, { student_no: '1', subject_id: 2 }],
+    section: [{ id: 1, subject_id: 1, index: 1, block: 1, max_size: null }, { id: 2, subject_id: 2, index: 1, block: 1, max_size: null }],
+    block_group: [{ group: 'G', pick: 2, blocks: 2 }],
+    assignment: [],
+  };
+  s.assignStudents(doc);
+  assert.equal(s.assignSummary(doc).unassigned, 1);
+  assert.equal(doc.assignment.filter((a) => a.section_id == null).length, 1);
+});
+
 test('S5: 시간 묶음 7개도 막히는 학생 0명', async () => {
   const doc = await fixtureDoc(['7', '7']);
   s.placeBlocks(doc);

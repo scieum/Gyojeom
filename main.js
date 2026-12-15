@@ -60,6 +60,7 @@ ipcMain.handle('work:get', (event, filePath) => {
     filePath, title: w.workTitle(doc.work), work: doc.work, students: doc.student,
     enroll: enroll.enrollSummary(doc), promote: promote.promoteSummary(doc), sections: sections.sectionsSummary(doc),
     blocks: schedule.blocksSummary(doc),
+    assign: schedule.assignSummary(doc),
   };
 });
 
@@ -162,6 +163,27 @@ ipcMain.handle('blocks:place', async (event, filePath) => {
     if (answer.response !== 0) return { canceled: true };
   }
   w.writeDoc(filePath, schedule.placeBlocks(doc));
+  return { ok: true };
+});
+
+// S6 학생을 분반에 배정하고 미배정 세기
+ipcMain.handle('assign:run', async (event, filePath) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const doc = w.readDoc(filePath);
+  try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
+  if (!schedule.blocksSummary(doc).placed) return { error: '먼저 분반을 시간 묶음에 놓아 주세요.' };
+  if (doc.assignment.some((a) => a.manual)) {
+    const answer = await dialog.showMessageBox(win, {
+      type: 'warning',
+      buttons: ['다시 배정', '취소'],
+      defaultId: 1,
+      cancelId: 1,
+      message: '손으로 옮긴 학생이 있어요. 다시 배정할까요?',
+      detail: '다시 배정하면 손으로 옮긴 결과가 사라져요.',
+    });
+    if (answer.response !== 0) return { canceled: true };
+  }
+  w.writeDoc(filePath, schedule.assignStudents(doc));
   return { ok: true };
 });
 
