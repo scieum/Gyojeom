@@ -7,4 +7,5 @@ contextBridge.exposeInMainWorld('gyojeom', {
   openWork: (filePath) => ipcRenderer.invoke('work:open', filePath),
   getWork: (filePath) => ipcRenderer.invoke('work:get', filePath),
   uploadEnroll: (filePath) => ipcRenderer.invoke('enroll:upload', filePath),
+  uploadPromote: (filePath) => ipcRenderer.invoke('promote:upload', filePath),
 });

@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const w = require('./lib/work');
 const enroll = require('./lib/enroll');
+const promote = require('./lib/promote');
 
 // 자동 확인(scripts/check-s1.mjs)이 실제 최근 작업 목록을 건드리지 않도록 저장 위치를 바꿀 수 있게 한다.
 if (process.env.GYOJEOM_USER_DATA) app.setPath('userData', process.env.GYOJEOM_USER_DATA);
@@ -53,7 +54,10 @@ ipcMain.handle('work:create', async (event, input) => {
 // 화면이 작업 내용을 다시 그릴 때 쓰는 요약
 ipcMain.handle('work:get', (event, filePath) => {
   const doc = w.readDoc(filePath);
-  return { filePath, title: w.workTitle(doc.work), work: doc.work, enroll: enroll.enrollSummary(doc) };
+  return {
+    filePath, title: w.workTitle(doc.work), work: doc.work, students: doc.student,
+    enroll: enroll.enrollSummary(doc), promote: promote.promoteSummary(doc),
+  };
 });
 
 // S2 수강신청 결과 파일 올리기
@@ -84,6 +88,30 @@ ipcMain.handle('enroll:upload', async (event, filePath) => {
   try {
     const parsed = await enroll.readEnrollFile(pick.filePaths[0]);
     w.writeDoc(filePath, enroll.applyEnroll(doc, parsed, path.basename(pick.filePaths[0])));
+    return { ok: true };
+  } catch (e) {
+    if (e instanceof enroll.ParseError) return { error: e.message };
+    throw e;
+  }
+});
+
+// S3 진급반 결과 파일 올리기
+ipcMain.handle('promote:upload', async (event, filePath) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const doc = w.readDoc(filePath);
+  try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
+  if (doc.student.length === 0) return { error: '먼저 수강신청 결과를 올려 주세요.' };
+
+  const pick = await dialog.showOpenDialog(win, {
+    title: '진급반 결과(진급자료) 엑셀 고르기',
+    properties: ['openFile'],
+    filters: [{ name: '엑셀', extensions: ['xlsx', 'xls', 'xlsm'] }],
+  });
+  if (pick.canceled || !pick.filePaths[0]) return { canceled: true };
+
+  try {
+    const rows = await promote.readPromoteFile(pick.filePaths[0]);
+    w.writeDoc(filePath, promote.applyPromote(doc, rows, path.basename(pick.filePaths[0])));
     return { ok: true };
   } catch (e) {
     if (e instanceof enroll.ParseError) return { error: e.message };

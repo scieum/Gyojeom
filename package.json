@@ -9,7 +9,8 @@
     "start": "npm run css && electron .",
     "test": "node --test test/*.test.js",
     "check:s1": "npm run css && node scripts/check-s1.mjs",
-    "check:s2": "npm run css && node scripts/check-s2.mjs"
+    "check:s2": "npm run css && node scripts/check-s2.mjs",
+    "check:s3": "npm run css && node scripts/check-s3.mjs"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.5",

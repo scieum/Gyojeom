@@ -84,17 +84,22 @@ function workHeader(sub) {
 async function showWork() {
   if (!current) { location.hash = '#/'; return; }
   const d = await window.gyojeom.getWork(current.filePath);
-  const enrollDone = d.enroll.students > 0;
+  const p = d.promote;
+  const steps = [
+    { id: 'go-enroll', href: '#/work/upload/enroll', name: '수강신청 결과 올리기', done: d.enroll.students > 0, note: `학생 ${d.enroll.students}명` },
+    { id: 'go-promote', href: '#/work/upload/promote', name: '진급반 결과 올리기', done: p.file != null, note: `짝 안 맞음 ${p.enrollOnly.length + p.promoteOnly.length}명` },
+  ];
   app.replaceChildren(el(`
     <section>
       <h1 id="work-title" class="text-2xl font-bold">${esc(d.title)}</h1>
       <p id="work-path" class="mb-6 text-xs text-gray-500">${esc(d.filePath)}</p>
       <ol class="divide-y rounded border bg-white">
-        <li class="flex items-center justify-between p-4">
-          <span>1. 수강신청 결과 올리기</span>
-          <span class="text-sm ${enrollDone ? 'text-green-700' : 'text-gray-500'}">${enrollDone ? `학생 ${d.enroll.students}명` : '아직 안 함'}</span>
-          <a href="#/work/upload/enroll" id="go-enroll" class="${btnGhost}">열기</a>
-        </li>
+        ${steps.map((s, i) => `
+        <li class="flex items-center justify-between gap-4 p-4">
+          <span class="flex-1">${i + 1}. ${s.name}</span>
+          <span class="text-sm ${s.done ? 'text-green-700' : 'text-gray-500'}">${s.done ? esc(s.note) : '아직 안 함'}</span>
+          <a href="${s.href}" id="${s.id}" class="${btnGhost}">열기</a>
+        </li>`).join('')}
       </ol>
       <a href="#/" class="mt-6 inline-block ${btnGhost}">처음으로</a>
     </section>`));
@@ -130,6 +135,40 @@ async function showEnroll(error) {
   });
 }
 
+// S3 진급반 결과 올리기 — 상태: 파일 없음 / 짝짓기 성공 / 짝 안 맞음 있음
+async function showPromote(error) {
+  if (!current) { location.hash = '#/'; return; }
+  const d = await window.gyojeom.getWork(current.filePath);
+  const p = d.promote;
+  const miss = p.enrollOnly.length + p.promoteOnly.length;
+  const list = (title, rows) => (rows.length ? `<p class="mt-2 font-semibold">${title}</p><ul class="list-disc pl-5">${rows.map((r) => `<li>${esc(r.student_no)} ${esc(r.name)}</li>`).join('')}</ul>` : '');
+  let body;
+  if (d.enroll.students === 0) body = '<p class="text-gray-500">먼저 수강신청 결과를 올려 주세요.</p>';
+  else if (!p.file) body = '<p id="promote-empty" class="text-gray-500">아직 올린 파일이 없어요.</p>';
+  else {
+    body = `
+      <p id="promote-summary" class="font-semibold ${miss ? 'text-red-700' : 'text-green-700'}">짝 안 맞음 ${miss}명</p>
+      <p class="text-xs text-gray-500">파일: ${esc(p.file)} · 짝 맞음 ${p.matched}명</p>
+      ${miss ? `<div id="promote-miss" class="rounded bg-red-50 p-3 text-sm">${list('수강신청에만 있는 학생', p.enrollOnly)}${list('진급자료에만 있는 학생', p.promoteOnly)}</div>` : ''}
+      <table class="mt-4 w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1">지금 학번</th><th>이름</th><th>새 반</th><th>새 번호</th></tr></thead>
+      <tbody id="promote-table">${d.students.map((s) => `<tr class="border-b"><td class="py-1">${esc(s.student_no)}</td><td>${esc(s.name)}</td><td>${s.new_class ?? '-'}</td><td>${s.new_number ?? '-'}</td></tr>`).join('')}</tbody></table>`;
+  }
+  app.replaceChildren(el(`
+    <section>
+      ${workHeader('진급반 결과 올리기')}
+      <div class="space-y-4 rounded border bg-white p-6">
+        <button id="promote-pick" class="${btn}" ${d.enroll.students === 0 ? 'disabled' : ''}>${p.file ? '다시 올리기' : '진급자료 엑셀 고르기'}</button>
+        ${error ? `<p id="promote-error" class="rounded bg-red-50 p-3 text-red-700" role="alert">${esc(error)}</p>` : ''}
+        ${body}
+      </div>
+    </section>`));
+  document.getElementById('promote-pick').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    const res = await window.gyojeom.uploadPromote(current.filePath);
+    showPromote(res.error);
+  });
+}
+
 async function openWork(filePath) {
   const res = await window.gyojeom.openWork(filePath);
   if (res.error) { alert(res.error); showHome(); return; }
@@ -142,6 +181,7 @@ function route() {
   if (h === '#/work/new') showNew();
   else if (h === '#/work') showWork();
   else if (h === '#/work/upload/enroll') showEnroll();
+  else if (h === '#/work/upload/promote') showPromote();
   else showHome();
 }
 
