@@ -5,4 +5,6 @@ contextBridge.exposeInMainWorld('gyojeom', {
   listRecent: () => ipcRenderer.invoke('recent:list'),
   createWork: (input) => ipcRenderer.invoke('work:create', input),
   openWork: (filePath) => ipcRenderer.invoke('work:open', filePath),
+  getWork: (filePath) => ipcRenderer.invoke('work:get', filePath),
+  uploadEnroll: (filePath) => ipcRenderer.invoke('enroll:upload', filePath),
 });

@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const w = require('./lib/work');
+const enroll = require('./lib/enroll');
 
 // 자동 확인(scripts/check-s1.mjs)이 실제 최근 작업 목록을 건드리지 않도록 저장 위치를 바꿀 수 있게 한다.
 if (process.env.GYOJEOM_USER_DATA) app.setPath('userData', process.env.GYOJEOM_USER_DATA);
@@ -47,6 +48,47 @@ ipcMain.handle('work:create', async (event, input) => {
   const { filePath, work } = w.createWorkFile(folder, input);
   w.addRecent(recentPath(), filePath);
   return { filePath, title: w.workTitle(work), work };
+});
+
+// 화면이 작업 내용을 다시 그릴 때 쓰는 요약
+ipcMain.handle('work:get', (event, filePath) => {
+  const doc = w.readDoc(filePath);
+  return { filePath, title: w.workTitle(doc.work), work: doc.work, enroll: enroll.enrollSummary(doc) };
+});
+
+// S2 수강신청 결과 파일 올리기
+ipcMain.handle('enroll:upload', async (event, filePath) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const doc = w.readDoc(filePath);
+  try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
+
+  const pick = await dialog.showOpenDialog(win, {
+    title: '리로스쿨 수강신청 결과 엑셀 고르기',
+    properties: ['openFile'],
+    filters: [{ name: '엑셀', extensions: ['xlsx', 'xls'] }],
+  });
+  if (pick.canceled || !pick.filePaths[0]) return { canceled: true };
+
+  if (doc.enrollment.length > 0) {
+    const answer = await dialog.showMessageBox(win, {
+      type: 'warning',
+      buttons: ['다시 올리기', '취소'],
+      defaultId: 1,
+      cancelId: 1,
+      message: '이미 올린 수강신청 결과가 있어요. 다시 올릴까요?',
+      detail: '다시 올리면 이전 신청과 분반·배정 결과가 지워져요.',
+    });
+    if (answer.response !== 0) return { canceled: true };
+  }
+
+  try {
+    const parsed = await enroll.readEnrollFile(pick.filePaths[0]);
+    w.writeDoc(filePath, enroll.applyEnroll(doc, parsed, path.basename(pick.filePaths[0])));
+    return { ok: true };
+  } catch (e) {
+    if (e instanceof enroll.ParseError) return { error: e.message };
+    throw e;
+  }
 });
 
 ipcMain.handle('work:open', (event, filePath) => {
