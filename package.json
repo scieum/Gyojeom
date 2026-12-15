@@ -1,0 +1,19 @@
+{
+  "name": "gyojeom",
+  "version": "0.1.0",
+  "private": true,
+  "description": "援먯젏 ???섍컯?좎껌 寃곌낵?먯꽌 ?대룞諛??몄꽦, ?섏씠???숈깮?몄꽦 ?먮즺源뚯?",
+  "main": "main.js",
+  "scripts": {
+    "css": "tailwindcss -i src/input.css -o src/app.css",
+    "start": "npm run css && electron .",
+    "test": "node --test test/*.test.js",
+    "check:s1": "npm run css && node scripts/check-s1.mjs"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "electron": "^45.7.0",
+    "playwright-core": "^1.66.0",
+    "tailwindcss": "^4.3.5"
+  }
+}

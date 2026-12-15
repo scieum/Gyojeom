@@ -3,3 +3,7 @@ ref/
 
 # 비밀 키
 .env*
+
+# 설치되는 도구와 만들어지는 파일
+node_modules/
+src/app.css
