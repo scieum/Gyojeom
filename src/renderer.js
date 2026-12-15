@@ -88,6 +88,7 @@ async function showWork() {
   const steps = [
     { id: 'go-enroll', href: '#/work/upload/enroll', name: '수강신청 결과 올리기', done: d.enroll.students > 0, note: `학생 ${d.enroll.students}명` },
     { id: 'go-promote', href: '#/work/upload/promote', name: '진급반 결과 올리기', done: p.file != null, note: `짝 안 맞음 ${p.enrollOnly.length + p.promoteOnly.length}명` },
+    { id: 'go-sections', href: '#/work/sections', name: '시간 묶음과 분반 수 넣기', done: d.sections.subjects.some((x) => x.sections), note: `분반 ${d.sections.subjects.reduce((a, x) => a + (x.sections ?? 0), 0)}개` },
   ];
   app.replaceChildren(el(`
     <section>
@@ -169,6 +170,60 @@ async function showPromote(error) {
   });
 }
 
+// S4 시간 묶음 개수와 과목별 분반 수 — 상태: 입력 전 / 입력 완료 / 넘침 경고 / 시간 묶음 부족 경고
+async function showSections(errors, saved, typed) {
+  if (!current) { location.hash = '#/'; return; }
+  const d = await window.gyojeom.getWork(current.filePath);
+  const s = d.sections;
+  if (d.enroll.students === 0) {
+    app.replaceChildren(el(`<section>${workHeader('시간 묶음과 분반 수')}<p class="text-gray-500">먼저 수강신청 결과를 올려 주세요.</p></section>`));
+    return;
+  }
+  const num = 'w-20 rounded border p-1 text-right';
+  app.replaceChildren(el(`
+    <section>
+      ${workHeader('시간 묶음과 분반 수')}
+      <form id="sections-form" class="space-y-6 rounded border bg-white p-6">
+        <table class="w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1">선택 묶음</th><th class="text-right">고를 개수</th><th class="text-right">시간 묶음 개수</th><th></th></tr></thead>
+        <tbody>${s.groups.map((g, i) => `<tr class="border-b"><td class="py-1">${esc(g.group)}</td><td class="text-right">${g.pick ?? '-'}</td>
+          <td class="text-right"><input id="blocks-${i}" data-pick="${g.pick ?? ''}" class="${num}" value="${esc(typed?.groups[i].blocks ?? g.blocks ?? '')}"></td>
+          <td id="bw-${i}" class="pl-2 text-red-700"></td></tr>`).join('')}</tbody></table>
+        <table class="w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1">과목</th><th class="text-right">신청</th><th class="text-right">분반 수</th><th class="text-right">최대 인원</th><th class="text-right">예상 반 인원</th><th></th></tr></thead>
+        <tbody>${s.subjects.map((x) => `<tr class="border-b" data-id="${x.id}" data-count="${x.count}"><td class="py-1">${esc(x.name)}</td><td class="text-right">${x.count}</td>
+          <td class="text-right"><input id="sec-${x.id}" class="${num}" value="${esc(typed?.subjects.find((t) => t.id === x.id).sections ?? x.sections ?? '')}"></td>
+          <td class="text-right"><input id="max-${x.id}" class="${num}" value="${esc(typed?.subjects.find((t) => t.id === x.id).max ?? x.max ?? '')}" placeholder="선택"></td>
+          <td id="exp-${x.id}" class="text-right"></td><td id="ow-${x.id}" class="pl-2 text-red-700"></td></tr>`).join('')}</tbody></table>
+        ${errors?.length ? `<ul id="sections-errors" class="list-disc rounded bg-red-50 p-3 pl-8 text-sm text-red-700">${errors.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+        ${saved ? '<p id="sections-saved" class="text-green-700">저장했어요.</p>' : ''}
+        <button id="sections-save" class="${btn}">저장</button>
+      </form>
+    </section>`));
+  const recalc = () => {
+    s.groups.forEach((g, i) => {
+      const v = Number(document.getElementById(`blocks-${i}`).value);
+      document.getElementById(`bw-${i}`).textContent = g.pick != null && v && v < g.pick ? `고를 개수(${g.pick})보다 적음` : '';
+    });
+    for (const x of s.subjects) {
+      const n = Number(document.getElementById(`sec-${x.id}`).value);
+      const max = Number(document.getElementById(`max-${x.id}`).value);
+      document.getElementById(`exp-${x.id}`).textContent = n > 0 ? `약 ${Math.ceil(x.count / n)}명` : '';
+      document.getElementById(`ow-${x.id}`).textContent = n > 0 && max > 0 && max * n < x.count ? `넘침: ${x.count - max * n}명 더 많음` : '';
+    }
+  };
+  document.getElementById('sections-form').addEventListener('input', recalc);
+  recalc();
+  document.getElementById('sections-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const input = {
+      groups: s.groups.map((g, i) => ({ group: g.group, blocks: document.getElementById(`blocks-${i}`).value.trim() })),
+      subjects: s.subjects.map((x) => ({ id: x.id, sections: document.getElementById(`sec-${x.id}`).value.trim(), max: document.getElementById(`max-${x.id}`).value.trim() })),
+    };
+    const res = await window.gyojeom.saveSections(current.filePath, input);
+    if (res.errors) showSections(res.errors, false, input); // 넣은 값은 그대로 둔다
+    else if (res.ok) showSections(null, true);
+  });
+}
+
 async function openWork(filePath) {
   const res = await window.gyojeom.openWork(filePath);
   if (res.error) { alert(res.error); showHome(); return; }
@@ -182,6 +237,7 @@ function route() {
   else if (h === '#/work') showWork();
   else if (h === '#/work/upload/enroll') showEnroll();
   else if (h === '#/work/upload/promote') showPromote();
+  else if (h === '#/work/sections') showSections();
   else showHome();
 }
 

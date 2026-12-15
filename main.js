@@ -4,6 +4,7 @@ const path = require('node:path');
 const w = require('./lib/work');
 const enroll = require('./lib/enroll');
 const promote = require('./lib/promote');
+const sections = require('./lib/sections');
 
 // 자동 확인(scripts/check-s1.mjs)이 실제 최근 작업 목록을 건드리지 않도록 저장 위치를 바꿀 수 있게 한다.
 if (process.env.GYOJEOM_USER_DATA) app.setPath('userData', process.env.GYOJEOM_USER_DATA);
@@ -56,7 +57,7 @@ ipcMain.handle('work:get', (event, filePath) => {
   const doc = w.readDoc(filePath);
   return {
     filePath, title: w.workTitle(doc.work), work: doc.work, students: doc.student,
-    enroll: enroll.enrollSummary(doc), promote: promote.promoteSummary(doc),
+    enroll: enroll.enrollSummary(doc), promote: promote.promoteSummary(doc), sections: sections.sectionsSummary(doc),
   };
 });
 
@@ -117,6 +118,28 @@ ipcMain.handle('promote:upload', async (event, filePath) => {
     if (e instanceof enroll.ParseError) return { error: e.message };
     throw e;
   }
+});
+
+// S4 시간 묶음 개수와 과목별 분반 수 저장
+ipcMain.handle('sections:save', async (event, filePath, input) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const doc = w.readDoc(filePath);
+  try { w.assertEditable(doc); } catch (e) { return { errors: [e.message] }; }
+  const errors = sections.validateSections(doc, input);
+  if (errors.length) return { errors };
+  if (sections.sectionsSummary(doc).hasResult) {
+    const answer = await dialog.showMessageBox(win, {
+      type: 'warning',
+      buttons: ['저장하고 편성 결과 지우기', '취소'],
+      defaultId: 1,
+      cancelId: 1,
+      message: '이미 자동 편성한 결과가 있어요. 바꿀까요?',
+      detail: '분반 수나 시간 묶음을 바꾸면 이전 자동 편성 결과가 지워져요.',
+    });
+    if (answer.response !== 0) return { canceled: true };
+  }
+  w.writeDoc(filePath, sections.applySections(doc, input));
+  return { ok: true };
 });
 
 ipcMain.handle('work:open', (event, filePath) => {
