@@ -17,3 +17,10 @@
 | 03_domain-story.md | 도메인 스토리: 지금 방식과 바뀐 방식 |
 | 04_prd.md | PRD 1페이지: 문제, 타겟, 핵심 흐름, 안 만들 것, 지표, 지킬 것 |
 | decisions.md | 구현 전에 정한 것 15개 (모두 확정). 코드를 짜기 전에 꼭 읽는다 |
+| slices.md | 만들 조각(슬라이스) 목록과 완료 상태. 한 번에 한 조각씩 만든다 |
+
+## 프로그램
+
+- Electron으로 만든 Windows 데스크톱 프로그램. 화면은 HTML + Tailwind(`src/`), 파일 처리는 `main.js`와 `lib/`
+- 서버·Supabase·로그인 없음. 작업은 교사 PC의 작업 파일(`.gyojeom`)에만 저장한다 (decisions 11·12·13번)
+- 실행: `npm start` · 테스트: `npm test` · 슬라이스 완료 조건 확인: `npm run check:s1` (슬라이스마다 `check:sN` 추가)
