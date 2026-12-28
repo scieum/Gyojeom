@@ -28,6 +28,20 @@ export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, ren
   const $ = id => document.getElementById(id);
   const on = (id, fn, event='click') => $(id)?.addEventListener(event, fn);
   const num = id => $(id).value.trim() === '' ? null : Number($(id).value);
+  function printPages(html) {
+    const pages=document.createElement('div');
+    pages.id='school-print';
+    pages.innerHTML=html;
+    document.body.append(pages);
+    try { window.print(); } finally { pages.remove(); }
+  }
+  if (!$('school-styles')) {
+    const css=document.createElement('link');
+    css.id='school-styles';
+    css.rel='stylesheet';
+    css.href='school.css';
+    document.head.append(css);
+  }
   let tab = 'scores';
   async function run(action='get', payload) {
     const data = await api.schoolTask(path, mode, action, payload);
@@ -36,6 +50,26 @@ export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, ren
     if (data.error) {
       if (!$('task-error')) app.replaceChildren(document.createElement('p'));
       ($('task-error') || app.firstChild).textContent = data.error;
+      return;
+    }
+    if (mode==='exam') {
+      const { subjects,students,issues,term,rooms }=data;
+      app.innerHTML=`<section>${workHeader('고사 기간 업무')}<div class="gyo-panel space-y-4 text-sm">
+        <p role="alert" id="task-error" class="text-red-700">${esc(issues.join(' '))}</p>
+        <label>학기 <select id="term"><option value="1">1학기</option><option value="2">2학기</option></select></label>
+        <p>한 줄에 실 이름, 정원을 쉼표로 나눠 적으세요. 두 학기가 같은 실 목록을 씁니다.</p>
+        <div class="flex gap-4">${['고사실','자습실'].map((kind,i)=>`<label>${kind}<br><textarea id="room${i}" rows="4" placeholder="${kind}1, 25">${esc(rooms.filter(r=>r.kind===kind).map(r=>r.name+', '+r.capacity).join('\n'))}</textarea></label>`).join('')}</div>
+        ${button('save-rooms','학기와 실 저장',true)}
+        <h2 class="font-semibold">${term}학기 이동반 · 전체 ${students.length}명</h2>
+        ${table('선택 묶음 · 과목|신청|배정 확인 필요|응시 명단',subjects.map(c=>[esc(c.key),c.members.length,esc(c.missing.join(', ')||'없음'),
+          '<details><summary>보기</summary>'+esc(c.members.map(s=>s.no+' '+s.name).join(', '))+'</details>']))}
+        <div id="schedule" class="space-y-3"></div></div></section>`;
+      $('term').value=term;
+      on('save-rooms',()=>run('rooms',{term:+$('term').value,rooms:['고사실','자습실'].flatMap((kind,i)=>
+        $('room'+i).value.split('\n').filter(l=>l.trim()).map(l=>{
+          const [name,n,...rest]=l.split(',');
+          return {name:name.trim(),capacity:rest.length?null:Number(n),kind};
+        }))}));
       return;
     }
     const { students, courses, selected, weights, conversions, levels, skipped } = data;
@@ -55,7 +89,7 @@ export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, ren
         <div class="flex flex-wrap">${graph(s.report.groups,true)}${graph(s.report.terms,false)}</div></article>`;
     };
     if (tab==='reports') {
-      body.innerHTML=`<label>학번이나 이름 ${input('search')}</label> <select id="person"></select><div id="card"></div>`;
+      body.innerHTML=`<label>학번이나 이름 ${input('search')}</label> <select id="person"></select>${button('single','개인 인쇄')} ${button('whole','학급 인쇄')}<div id="card"></div>`;
       function show() {
         const s=list.find(p=>p.no===$('person').value);
         $('card').innerHTML=s?reportCard(s):'해당 학생이 없어요.';
@@ -66,6 +100,11 @@ export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, ren
       }
       on('search',search,'input');
       on('person',show,'change');
+      for (const id of ['single','whole']) on(id,()=>{
+        const s=list.find(p=>p.no===$('person').value);
+        if (!s || (id==='whole'&&!s.room)) { $('task-error').textContent='학생과 배정된 반을 확인해 주세요.'; return; }
+        printPages((id==='whole'?list.filter(p=>p.room===s.room):[s]).map(reportCard).join(''));
+      });
       search();
       return;
     }

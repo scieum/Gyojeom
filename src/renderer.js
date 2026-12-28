@@ -941,7 +941,7 @@ function route() {
   else if (h === '#/curriculum') showCurriculum();
   else if (h === '#/curriculum/groups') showCurriculumGroups();
   else if (h === '#/curriculum/standards') showCurriculumStandards();
-  else if (h === '#/promote' && current) {
+  else if ((h === '#/promote' || h === '#/exam') && current) {
     import('./school.mjs').then(({ openPanel }) => {
       if (location.hash === h && current) openPanel({ app, path:current.filePath, esc, btn, btnGhost, workHeader, renderSide }, h.slice(2));
     });

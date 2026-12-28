@@ -1,0 +1,9 @@
+#school-print { display: none; }
+@media print {
+  body:has(#school-print) > :not(#school-print) { display: none !important; }
+  #school-print { display: block; }
+  #school-print article + article { break-before: page; }
+  #school-print table { width: 100%; border-collapse: collapse; }
+  #school-print td, #school-print th { border: 1px solid #666; padding: 4px; }
+  #school-print .overflow-auto { overflow: visible; }
+}

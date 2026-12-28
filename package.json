@@ -39,6 +39,9 @@
     "check:s36": "node --test --test-name-pattern=S36 test/school.test.js",
     "check:s37": "node --test --test-name-pattern=S37 test/school.test.js",
     "check:s38": "node --test --test-name-pattern=S38 test/school.test.js",
+    "check:s39": "node --test --test-name-pattern=S39 test/school.test.js",
+    "check:s40": "node --test --test-name-pattern=S40 test/school.test.js",
+    "check:s41": "node --test --test-name-pattern=S41 test/school.test.js",
     "check:design": "node scripts/check-design.mjs"
   },
   "devDependencies": {

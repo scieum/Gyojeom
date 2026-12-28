@@ -84,3 +84,33 @@ test('S38 교과군·학기별 등급',()=>{
   assert.deepEqual(r.groups[1],['수학',2]);
   assert.equal(r.groups[0][1],null);
 });
+
+const { exam,examRoster,validateRooms }=require('../lib/exam');
+const work=require('../lib/work');
+function saved(t) {
+  const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'fake-work-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true}));
+  return work.createWorkFile(dir,{schoolYear:2027,grade:2}).filePath;
+}
+test('S39 성적표 다시 열기',t=>{
+  const file=saved(t),doc=work.readDoc(file);
+  doc.promotion={rows:[mark]};
+  work.writeDoc(file,doc);
+  assert.deepEqual(report(ranking(work.readDoc(file).promotion).students[0]),report(ranked().students[0]));
+});
+function exams() {
+  return {...fake(),assignment:[{student_no:'10117',subject_id:1,section_id:1}],section:[{id:1,subject_id:1}]};
+}
+test('S40 학기 선택과 이동반 누락',()=>{
+  const d=exams();
+  assert.equal(examRoster(d,1).subjects.length,0);
+  assert.deepEqual(examRoster(d,2).subjects[0].missing,[]);
+  d.assignment=[];
+  assert.deepEqual(examRoster(d,2).subjects[0].missing,['10117']);
+});
+const rooms=[{name:'가',capacity:2,kind:'고사실'},{name:'나',capacity:3,kind:'자습실'}];
+test('S41 정원과 실 중복',()=>{
+  assert.throws(()=>validateRooms([...rooms,rooms[0]]));
+  assert.throws(()=>validateRooms([{...rooms[0],capacity:0}]));
+  assert.equal(exam(exams(),'rooms',{rooms,term:2}).term,2);
+});
