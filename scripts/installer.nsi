@@ -10,22 +10,34 @@ SetCompressor /SOLID lzma
 SetCompressorDictSize 16
 ShowInstDetails nevershow
 !define MUI_ICON "..\src\brand\favicon.ico"
-!define MUI_WELCOMEPAGE_TITLE "교점 ${VERSION} 설치"
-!define MUI_WELCOMEPAGE_TEXT "고등학교 교육과정 업무 프로그램 교점을 이 Windows 계정에 설치합니다.$\r$\n$\r$\n기존 작업 파일은 그대로 유지됩니다. 새 버전을 5회 미루거나 14일이 지나면 자동으로 설치하며, 다음에 바로가기를 열 때 적용됩니다."
-!define MUI_FINISHPAGE_RUN "$INSTDIR\app-${VERSION}\Gyojeom.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "교점 시작하기"
-!insertmacro MUI_PAGE_WELCOME
-!insertmacro MUI_PAGE_INSTFILES
-!insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Korean"
 Var VerifyOnly
+Var DesktopChoice
+Var FileChoice
+!define PREFS "Software\Gyojeom\Setup"
+!define EXT "Software\Classes\.gyojeom"
+!define PROG "Software\Classes\Gyojeom.Work"
 Function .onInit
   ${IfNot} ${RunningX64}
     MessageBox MB_OK "Windows 64비트에서 실행해 주세요." /SD IDOK
     Abort
   ${EndIf}
+  IfSilent worker
+  InitPluginsDir
+  SetOutPath "$PLUGINSDIR"
+  File /oname=SetupUI.exe "${SETUPUI}"
+  ClearErrors
+  ExecWait '"$PLUGINSDIR\SetupUI.exe" "$EXEPATH" "${VERSION}"' $0
+  IfErrors uiFailed
+  SetErrorLevel $0
+  Quit
+  uiFailed:
+    MessageBox MB_ICONSTOP "설치 창을 열 수 없습니다. Windows의 .NET Framework 4.8을 확인해 주세요."
+    SetErrorLevel 2
+    Quit
+  worker:
   ${GetParameters} $0
   ClearErrors
   ${GetOptions} $0 "/EXTRACTONLY" $1
@@ -33,6 +45,15 @@ Function .onInit
     StrCpy $VerifyOnly "1"
     Return
   standard:
+    ${GetOptions} $0 "/DESKTOP=" $DesktopChoice
+    IfErrors 0 +2
+    ReadRegStr $DesktopChoice HKCU "${PREFS}" "Desktop"
+    StrCmp $DesktopChoice "" 0 +2
+    StrCpy $DesktopChoice "1"
+    ClearErrors
+    ${GetOptions} $0 "/FILES=" $FileChoice
+    IfErrors 0 +2
+    ReadRegStr $FileChoice HKCU "${PREFS}" "Files"
     StrCpy $INSTDIR "$LOCALAPPDATA\Programs\Gyojeom"
 FunctionEnd
 Section
@@ -50,11 +71,34 @@ Section
   ClearErrors ; 예전 바로가기가 없어도 설치 실패로 보지 않게
   CreateShortCut "$SMPROGRAMS\교점(Gyojeom).lnk" "$INSTDIR\app-${VERSION}\Gyojeom.exe" "" "$INSTDIR\app-${VERSION}\resources\app\src\brand\favicon.ico"
   IfErrors failed
-  CreateShortCut "$DESKTOP\교점(Gyojeom).lnk" "$INSTDIR\app-${VERSION}\Gyojeom.exe" "" "$INSTDIR\app-${VERSION}\resources\app\src\brand\favicon.ico"
+  ${If} $DesktopChoice == "1"
+    CreateShortCut "$DESKTOP\교점(Gyojeom).lnk" "$INSTDIR\app-${VERSION}\Gyojeom.exe" "" "$INSTDIR\app-${VERSION}\resources\app\src\brand\favicon.ico"
+    IfErrors failed
+  ${Else}
+    Delete "$DESKTOP\교점(Gyojeom).lnk"
+  ${EndIf}
+  ClearErrors
+  WriteRegStr HKCU "${PREFS}" "Desktop" "$DesktopChoice"
+  WriteRegStr HKCU "${PREFS}" "Files" "$FileChoice"
+  ${If} $FileChoice == "1"
+    WriteRegStr HKCU "${PROG}" "" "교점 작업 파일"
+    WriteRegStr HKCU "${PROG}\DefaultIcon" "" '"$INSTDIR\app-${VERSION}\resources\app\src\brand\files\gyojeom.ico",0'
+    WriteRegStr HKCU "${PROG}\shell\open\command" "" '"$INSTDIR\app-${VERSION}\Gyojeom.exe" "%1"'
+    WriteRegStr HKCU "${EXT}" "" "Gyojeom.Work"
+    IfErrors failed
+  ${Else}
+    ReadRegStr $1 HKCU "${EXT}" ""
+    StrCmp $1 "Gyojeom.Work" 0 +2
+    DeleteRegValue HKCU "${EXT}" ""
+    DeleteRegKey HKCU "${PROG}"
+  ${EndIf}
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+  ClearErrors
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Gyojeom" "DisplayName" "교점(Gyojeom)"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Gyojeom" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Gyojeom" "UninstallString" '"$INSTDIR\app-${VERSION}\Uninstall.exe"'
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Gyojeom" "DisplayIcon" "$INSTDIR\app-${VERSION}\resources\app\src\brand\favicon.ico"
+  IfErrors failed
   Goto done
   failed:
     SetErrorLevel 1
@@ -70,6 +114,13 @@ Section "Uninstall"
     Delete "$DESKTOP\교점.lnk"
     Delete "$SMPROGRAMS\교점.lnk"
     DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Gyojeom"
+    ReadRegStr $1 HKCU "${EXT}" ""
+    StrCmp $1 "Gyojeom.Work" 0 +2
+    DeleteRegValue HKCU "${EXT}" ""
+    DeleteRegKey /ifempty HKCU "${EXT}"
+    DeleteRegKey HKCU "${PROG}"
+    DeleteRegKey HKCU "${PREFS}"
+    System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   keepLinks:
   !include "${CLEANUP}"
   Delete "$INSTDIR\Uninstall.exe"

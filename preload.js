@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('gyojeom', {
   saveSchool: (input) => ipcRenderer.invoke('school:save', input),
   createWork: (input) => ipcRenderer.invoke('work:create', input),
   openWork: (filePath) => ipcRenderer.invoke('work:open', filePath),
+  startupFile: () => ipcRenderer.invoke('work:startup'),
   getWork: (filePath) => ipcRenderer.invoke('work:get', filePath),
   getCurriculum: (workFile) => ipcRenderer.invoke('curriculum:get', workFile),
   getPlans: (workFile, sem, weekly, base) => ipcRenderer.invoke('curriculum:plans', workFile, sem, weekly, base),

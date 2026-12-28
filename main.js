@@ -48,6 +48,10 @@ function toItem(filePath) {
 }
 
 handle('recent:list', () => w.loadRecent(recentPath()).map(toItem));
+// Windows passes a quoted absolute path when opening a registered document.
+const startupFile = process.argv.slice(app.isPackaged ? 1 : 2).find(arg =>
+  path.isAbsolute(arg) && path.extname(arg).toLowerCase() === '.gyojeom');
+handle('work:startup', () => startupFile || null);
 
 // D2 다른 작업 파일 열기: .gyojeom 파일 고르기
 handle('work:pick', async (event) => {

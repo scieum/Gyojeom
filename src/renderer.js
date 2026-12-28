@@ -1762,4 +1762,7 @@ function route() {
 }
 
 window.addEventListener('hashchange', route);
-route();
+window.gyojeom.startupFile().then(file => {
+  if (file && !location.hash) return openWork(file);
+  route();
+});

@@ -1,0 +1,54 @@
+﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ Title="교점 설치" Width="640" Height="400" WindowStyle="None" ResizeMode="NoResize"
+ AllowsTransparency="True" Background="Transparent" WindowStartupLocation="CenterScreen"
+ FontFamily="Malgun Gothic" FontSize="14" Foreground="#101832" UseLayoutRounding="True">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#D6DEEB"/>
+   <Setter Property="Height" Value="36"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="8">
+     <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value=".78"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="#192B72"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+ </Window.Resources>
+ <Border BorderBrush="#DDE4F3" BorderThickness="1" CornerRadius="12" Background="White">
+  <Grid>
+   <Grid.ColumnDefinitions><ColumnDefinition Width="219"/><ColumnDefinition/></Grid.ColumnDefinitions>
+   <Border CornerRadius="11,0,0,11" ClipToBounds="True">
+    <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#F0F5FF" Offset="0"/><GradientStop Color="#E3EDFF" Offset="1"/></LinearGradientBrush></Border.Background>
+    <Canvas ClipToBounds="True">
+     <Image Name="Logo" Width="112" Canvas.Left="24" Canvas.Top="25"/>
+     <Ellipse Width="326" Height="119" Stroke="#CBDAFF" Canvas.Left="-55" Canvas.Top="144" RenderTransformOrigin=".5,.5"><Ellipse.RenderTransform><RotateTransform Angle="-26"/></Ellipse.RenderTransform></Ellipse>
+     <Ellipse Width="9" Height="9" Fill="#ABC2FF" Canvas.Left="175" Canvas.Top="115"/>
+     <Ellipse Width="7" Height="7" Fill="#ABC2FF" Canvas.Left="37" Canvas.Top="280"/>
+     <Image Name="Pose" Width="187" Canvas.Left="15" Canvas.Top="120"/>
+     <TextBlock Name="Version" Canvas.Left="25" Canvas.Top="357" FontSize="12" Foreground="#526687"/>
+    </Canvas>
+   </Border>
+   <Grid Grid.Column="1" Margin="32,0,31,27">
+    <Button Name="Dismiss" Content="×" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,7,-24,0" Width="36" BorderBrush="Transparent" FontSize="19" AutomationProperties.Name="닫기"/>
+    <StackPanel Margin="0,57,0,0">
+     <TextBlock Name="Heading" FontSize="22" FontWeight="Bold" Text="교점을 설치할까요?"/>
+     <TextBlock Name="Description" Margin="0,13,0,0" Foreground="#526687" TextWrapping="Wrap" Text="현재 로그인한 Windows 계정에 설치합니다."/>
+     <StackPanel Name="Options" Margin="0,31,0,0">
+      <CheckBox Name="Desktop" Content=" 바탕 화면에 바로가기 만들기" VerticalContentAlignment="Center"/>
+      <CheckBox Name="Files" Content=" .gyojeom 파일을 교점으로 열기" IsChecked="True" VerticalContentAlignment="Center" Margin="0,15,0,0"/>
+      <TextBlock Foreground="#61718A" FontSize="12" Margin="0,19,0,0" Text="설치 위치"/>
+      <TextBlock Foreground="#61718A" FontSize="12" Margin="0,4,0,0" Text="%LOCALAPPDATA%\Programs\Gyojeom"/>
+     </StackPanel>
+     <ProgressBar Name="Progress" Visibility="Collapsed" Height="8" Margin="0,42,0,0" IsIndeterminate="True" Foreground="#4C6EF5"/>
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+     <Button Name="Cancel" Width="60" Content="취소" Margin="0,0,8,0"/>
+     <Button Name="Install" Width="108" Content="설치하기" Background="#4C6EF5" BorderBrush="#4C6EF5" Foreground="White" FontWeight="Bold" IsDefault="True"/>
+    </StackPanel>
+   </Grid>
+  </Grid>
+ </Border>
+</Window>
