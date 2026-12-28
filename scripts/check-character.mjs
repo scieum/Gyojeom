@@ -43,8 +43,8 @@ try {
   await capture('enroll');
   const file = path.join(tmp, 'sample.xlsx');
   await fixtures.makeEnrollXlsx(file, { edit: picks => {
-    picks.get('2101').add('0:0');
-    picks.get('2101').add('0:1');
+    picks.get('20101').add('0:0');
+    picks.get('20101').add('0:1');
   } });
   await ctx.queue([file]);
   await page.click('#enroll-pick');

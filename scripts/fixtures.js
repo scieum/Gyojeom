@@ -1,4 +1,5 @@
-// 시험용 엑셀 만들기. 이름은 모두 가짜(학생001…)다. 실제 학생 파일은 저장소에 두지 않는다.
+// 시험용 엑셀 만들기. 이름은 실제처럼 보이는 가짜 이름(김민준…)이고 학번은 5자리(학년·반 2자리·번호 2자리)다 (사용자 결정 2026-12-28).
+// 실제 학생 파일은 저장소에 두지 않는다.
 const ExcelJS = require('exceljs');
 
 // 같은 씨앗이면 늘 같은 결과가 나오는 난수
@@ -9,12 +10,18 @@ function rng(seed) {
 
 // 기본: 8개 반, 201명(반마다 26명, 마지막 반 19명), 학기마다 12과목 중 6개 선택.
 // 과목은 2개씩 짝(같은 시간 칸 후보)이고 학생은 짝마다 하나를 고른다 → 시간 묶음 6개로 미배정 없이 편성 가능.
+// 가짜 이름: 성 20 × 이름 30을 차례로 짝지어 600명까지 겹치지 않는다
+const SURNAMES = ['김', '이', '박', '최', '정', '강', '조', '윤', '장', '임', '한', '오', '서', '신', '권', '황', '안', '송', '류', '홍'];
+const GIVEN = ['민준', '서연', '도윤', '하은', '지호', '서윤', '예준', '지우', '시우', '하린', '주원', '수아', '지훈', '지아', '건우', '채원', '우진', '다은', '현우', '예린', '선우', '유나', '연우', '소율', '정우', '윤서', '승현', '나은', '준서', '가은'];
+const fakeName = (i) => SURNAMES[i % SURNAMES.length] + GIVEN[Math.floor(i / SURNAMES.length) % GIVEN.length];
+const pad2 = (n) => String(n).padStart(2, '0');
+
 function makeStudents(count = 201, classes = 8) {
   const per = Math.ceil(count / classes);
   return Array.from({ length: count }, (_, i) => {
     const cls = Math.floor(i / per) + 1;
     const num = (i % per) + 1;
-    return { student_no: `2${cls}${String(num).padStart(2, '0')}`, name: `학생${String(i + 1).padStart(3, '0')}`, gender: i % 2 ? '여' : '남', cls, num };
+    return { student_no: `2${pad2(cls)}${pad2(num)}`, name: fakeName(i), gender: i % 2 ? '여' : '남', cls, num };
   });
 }
 
@@ -73,7 +80,7 @@ async function makePromoteXlsx(filePath, { students = makeStudents(), drop = [] 
   list.forEach((st, i) => {
     const newCls = (i % 8) + 1;
     const newNum = Math.floor(i / 8) + 1;
-    ws.getRow(5 + i).values = [2, st.cls, st.num, st.name, 3, newCls, newNum, Number(st.student_no), st.name, Number(`3${newCls}${String(newNum).padStart(2, '0')}`)];
+    ws.getRow(5 + i).values = [2, st.cls, st.num, st.name, 3, newCls, newNum, Number(st.student_no), st.name, Number(`3${pad2(newCls)}${pad2(newNum)}`)];
   });
   await wb.xlsx.writeFile(filePath);
 }

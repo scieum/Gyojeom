@@ -16,11 +16,11 @@ try {
   await makeEnrollXlsx(enrollFile);
   await makePromoteXlsx(promoteFile);
   const workFile = await prepare(ctx, 'assign', { enrollFile, promoteFile });
-  // 학번 2101 학생이 신청한 과목 하나를 공동교육과정으로 듣는다고 넣는다
+  // 학번 20101 학생이 신청한 과목 하나를 공동교육과정으로 듣는다고 넣는다
   let doc = read(workFile);
-  const subjectId = doc.enrollment.find((e) => e.student_no === '2101').subject_id;
+  const subjectId = doc.enrollment.find((e) => e.student_no === '20101').subject_id;
   const subject = doc.subject.find((s) => s.id === subjectId).name;
-  assert.ok(doc.assignment.some((a) => a.student_no === '2101' && a.subject_id === subjectId && a.section_id != null));
+  assert.ok(doc.assignment.some((a) => a.student_no === '20101' && a.subject_id === subjectId && a.section_id != null));
 
   await go(page, '#/work/upload/joint');
   await page.locator('#joint-empty').waitFor();
@@ -30,15 +30,15 @@ try {
   // D4: 직접 더하기 창 (학생 찾기 · 종류 · 교과(군) · 개설학교 · 학점 · 요일·시간)
   await page.click('#joint-add-open');
   await page.locator('#joint-add-dialog').waitFor();
-  await page.fill('#j-no', '2199');
+  await page.fill('#j-no', '20199');
   await page.fill('#j-subject', subject);
   await page.click('#joint-add');
   await page.locator('#joint-errors [role=alert]').waitFor();
   assert.match(await page.locator('#joint-errors').innerText(), /수강신청 결과에 없어요/);
   assert.equal(await page.inputValue('#j-subject'), subject); // 넣은 값은 남김
   await page.fill('#j-no', '');
-  await page.type('#j-no', '2101');
-  await page.click('.j-hit[data-no="2101"]');
+  await page.type('#j-no', '20101');
+  await page.click('.j-hit[data-no="20101"]');
   await page.click('.j-type[data-v="온라인 공동교육과정"]');
   await page.selectOption('#j-category', '과학');
   await page.fill('#j-school', '○○고등학교');
@@ -48,17 +48,17 @@ try {
   await page.click('#joint-add');
   await page.locator('#joint-table').waitFor();
   assert.equal(await page.locator('#joint-add-dialog').count(), 0);
-  assert.match(await page.locator('.joint-row').first().innerText(), new RegExp(`2101[\\s\\S]*${subject}[\\s\\S]*과학 · 수강신청에서 뺌[\\s\\S]*온라인[\\s\\S]*○○고등학교[\\s\\S]*화 7~8교시[\\s\\S]*4[\\s\\S]*기다림`));
+  assert.match(await page.locator('.joint-row').first().innerText(), new RegExp(`20101[\\s\\S]*${subject}[\\s\\S]*과학 · 수강신청에서 뺌[\\s\\S]*온라인[\\s\\S]*○○고등학교[\\s\\S]*화 7~8교시[\\s\\S]*4[\\s\\S]*기다림`));
   doc = read(workFile);
-  assert.ok(!doc.assignment.some((a) => a.student_no === '2101' && a.subject_id === subjectId));
-  ok(`2: 더하기 창 — 없는 학번은 막고, 학생 찾기로 2101 학생 "${subject}"(온라인)를 더하면 그 과목 이동반 배정이 빠짐`);
+  assert.ok(!doc.assignment.some((a) => a.student_no === '20101' && a.subject_id === subjectId));
+  ok(`2: 더하기 창 — 없는 학번은 막고, 학생 찾기로 20101 학생 "${subject}"(온라인)를 더하면 그 과목 이동반 배정이 빠짐`);
 
   // 다시 배정해도 빠지고, 미배정으로 세지 않음
   await go(page, '#/work/assign');
   await page.click('#assign-run');
   await page.locator('#assign-unassigned').waitFor();
   doc = read(workFile);
-  assert.ok(!doc.assignment.some((a) => a.student_no === '2101' && a.subject_id === subjectId));
+  assert.ok(!doc.assignment.some((a) => a.student_no === '20101' && a.subject_id === subjectId));
   ok('3: 다시 배정해도 그 과목은 이동반에 넣지 않음');
 
   await go(page, '#/work/upload/joint');
@@ -79,12 +79,12 @@ try {
   // 학생을 고르면 오른쪽 자세히 칸, 거기서 지우기 (먼저 묻는다)
   await page.locator('.joint-row').first().click();
   await page.locator('#joint-detail').waitFor();
-  assert.match(await page.locator('#joint-detail').innerText(), /2101 · 공동교육과정 1과목/);
+  assert.match(await page.locator('#joint-detail').innerText(), /20101 · 공동교육과정 1과목/);
   await queue([], [0]);
   await page.locator('#joint-detail .joint-remove').click();
   await page.locator('#joint-empty').waitFor();
   doc = read(workFile);
-  assert.deepEqual(doc.assignment.find((a) => a.student_no === '2101' && a.subject_id === subjectId), { student_no: '2101', subject_id: subjectId, section_id: null, manual: false, recheck: true });
+  assert.deepEqual(doc.assignment.find((a) => a.student_no === '20101' && a.subject_id === subjectId), { student_no: '20101', subject_id: subjectId, section_id: null, manual: false, recheck: true });
   ok('5: 학생을 고르면 자세히 칸, 지우기 전에 묻고, 지우면 그 과목은 미배정·다시 확인으로 돌아옴');
 
   // 명단 파일 올리기: 미리 보기에서 확인할 줄(없는 학번)을 보이고, 반영하면 문제없는 줄만 더한다
@@ -93,15 +93,15 @@ try {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('명단');
   ws.addRow(['학번', '이름', '과목', '종류', '개설학교', '요일', '시간', '학점']);
-  ws.addRow(['2102', '학생002', '인공지능 기초', '학교 간', '△△고등학교', '화', '7~8교시', 2]);
-  ws.addRow(['2103', '학생003', '천문학', '온라인', '○○온라인학교', '수', '19:00~21:00', 2]);
-  ws.addRow(['2999', '학생999', '심리학', '대학', '○○대학교', '토', '10:00~13:00', 2]);
+  ws.addRow(['20102', '이민준', '인공지능 기초', '학교 간', '△△고등학교', '화', '7~8교시', 2]);
+  ws.addRow(['20103', '박민준', '천문학', '온라인', '○○온라인학교', '수', '19:00~21:00', 2]);
+  ws.addRow(['20999', '학생999', '심리학', '대학', '○○대학교', '토', '10:00~13:00', 2]);
   await wb.xlsx.writeFile(roster);
   await queue([roster]);
   await page.click('#joint-upload');
   await page.locator('#joint-read').waitFor();
   assert.match(await page.locator('#joint-read').innerText(), /3명 읽었어요 · 확인할 줄 1개/);
-  assert.match(await page.locator('#joint-preview-bad').innerText(), /2999[\s\S]*우리 학교 학생 중에서 찾지 못했어요/);
+  assert.match(await page.locator('#joint-preview-bad').innerText(), /20999[\s\S]*우리 학교 학생 중에서 찾지 못했어요/);
   await page.click('#joint-apply');
   await page.locator('#joint-table').waitFor();
   assert.equal(await page.locator('.joint-row').count(), 2);

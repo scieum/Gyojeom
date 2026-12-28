@@ -11,11 +11,11 @@ const { page, tmp, queue } = ctx;
 try {
   const enrollFile = path.join(tmp, '수강신청.xlsx');
   await makeEnrollXlsx(enrollFile);
-  // 학생001(2101)의 1학기 첫 짝 신청만 바꾼 파일
+  // 김민준(20101)의 1학기 첫 짝 신청만 바꾼 파일
   const changed = path.join(tmp, '수강신청-고침.xlsx');
   await makeEnrollXlsx(changed, {
     edit: (p) => {
-      const set = p.get('2101');
+      const set = p.get('20101');
       const [from, to] = set.has('0:0') ? ['0:0', '0:1'] : ['0:1', '0:0'];
       set.delete(from);
       set.add(to);
@@ -49,7 +49,7 @@ try {
   await page.locator('#unassigned-table').waitFor();
   const rows = await page.locator('#unassigned-table tr').allInnerTexts();
   assert.equal(rows.length, 1);
-  assert.match(rows[0], /2101\s+학생001\s+1학기 \[택6\].+다시 확인 필요/);
+  assert.match(rows[0], /20101\s+김민준\s+1학기 \[택6\].+다시 확인 필요/);
   await page.screenshot({ path: path.join(tmp, 's13.png'), fullPage: true });
   ok(`3: 그 학생만 "다시 확인 필요"로 미배정 목록에 — ${rows[0].replace(/\t/g, ' ')}`);
 

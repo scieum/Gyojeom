@@ -30,9 +30,9 @@ test('다시 올리면 진급반 정보는 이어 받고, 없어진 과목의 �
   const f = path.join(tmp, 'b.xlsx');
   await makeEnrollXlsx(f);
   const r = await readEnrollFile(f);
-  const doc = { work: {}, student: [{ student_no: '2101', new_class: 3, new_number: 7, new_student_no: '30307' }], subject: [], section: [{}], assignment: [], block_group: [{}] };
+  const doc = { work: {}, student: [{ student_no: '20101', new_class: 3, new_number: 7, new_student_no: '30307' }], subject: [], section: [{}], assignment: [], block_group: [{}] };
   applyEnroll(doc, r, 'b.xlsx');
-  assert.equal(doc.student.find((s) => s.student_no === '2101').new_class, 3);
+  assert.equal(doc.student.find((s) => s.student_no === '20101').new_class, 3);
   assert.deepEqual([doc.section, doc.assignment, doc.block_group], [[], [], []]);
   assert.equal(enrollSummary(doc).subjects[0].count + enrollSummary(doc).subjects[1].count, 201);
 });

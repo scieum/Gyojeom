@@ -16,7 +16,7 @@ const today = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate()
   try {
     const enrollFile = path.join(ctx.tmp, '수강신청-미배정.xlsx');
     const promoteFile = path.join(ctx.tmp, '진급자료.xlsx');
-    await makeEnrollXlsx(enrollFile, { edit: (p) => { p.get('2101').add('0:0'); p.get('2101').add('0:1'); } });
+    await makeEnrollXlsx(enrollFile, { edit: (p) => { p.get('20101').add('0:0'); p.get('20101').add('0:1'); } });
     await makePromoteXlsx(promoteFile);
     await prepare(ctx, 'assign', { enrollFile, promoteFile, blocks: ['6', '6'] });
     await go(ctx.page, '#/work/confirm');
@@ -60,7 +60,7 @@ try {
   // 4) 완료 조건: 확정 뒤에는 학생 옮기기가 막힌다
   const before = fs.readFileSync(workFile, 'utf8');
   await go(page, '#/work/assign');
-  await page.fill('#move-no', '2101');
+  await page.fill('#move-no', '20101');
   await page.click('#move-form button');
   const row = page.locator('#move-table tr[data-subject]').first();
   await row.locator('button').click();

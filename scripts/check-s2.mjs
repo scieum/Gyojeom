@@ -12,7 +12,7 @@ try {
   const good = path.join(tmp, '수강신청.xlsx');
   await makeEnrollXlsx(good);
   const odd = path.join(tmp, '수강신청-경고.xlsx');
-  await makeEnrollXlsx(odd, { edit: (p) => p.get('2101').delete('0:0') }); // 학생001이 1학기에 5과목만
+  await makeEnrollXlsx(odd, { edit: (p) => p.get('20101').delete('0:0') }); // 김민준이 1학기에 5과목만
   const bad = path.join(tmp, '수강신청-틀림.xlsx');
   await makeEnrollXlsx(bad);
   {
@@ -57,7 +57,7 @@ try {
   await page.click('#enroll-pick');
   await page.click('#reupload-ok');
   await page.locator('#enroll-warnings').waitFor();
-  assert.match(await page.locator('#enroll-warnings').innerText(), /2101 학생001: 1학기 \[택6\]에서 5과목/);
+  assert.match(await page.locator('#enroll-warnings').innerText(), /20101 김민준: 1학기 \[택6\]에서 5과목/);
   ok('4: 고른 개수가 다른 학생 경고');
 
   // 읽기 실패: 어느 줄·칸이 문제인지

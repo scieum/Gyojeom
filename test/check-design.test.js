@@ -58,7 +58,7 @@ test('G3: 승인이 없거나 지난 승인이면 기다림, 맞으면 통과', 
 
 test('G4: 가짜가 아닌 학번이 있으면 막힘, 가짜 학번이면 통과', () => {
   const files = (text) => ({ '04/tokens.json': {}, '04/components.json': [], '04/screens.json': okScreens([{ type: 'text', text }]) });
-  assert.equal(run(setup(4, files('2101 학생001 · 2027학년도 · 2026-12-26'))).code, 0);
+  assert.equal(run(setup(4, files('20101 김민준 · 2027학년도 · 2026-12-26'))).code, 0);
   assert.equal(run(setup(4, files('30101 김철수'))).code, 3);
 });
 

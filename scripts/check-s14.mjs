@@ -11,8 +11,8 @@ const MENU = ['편제표', '학생 자료', '진급반', '분반', '배정', '�
 const navNames = () => page.locator('#side a[id^="nav-"]:not(#nav-work):not(#nav-next) > span:first-child').allInnerTexts();
 try {
   const enrollFile = path.join(tmp, '수강신청-미배정.xlsx');
-  // 학생001(2101)이 1학기에 7과목을 골라 미배정이 생기는 파일 (S7과 같음)
-  await makeEnrollXlsx(enrollFile, { edit: (p) => { p.get('2101').add('0:0'); p.get('2101').add('0:1'); } });
+  // 김민준(20101)이 1학기에 7과목을 골라 미배정이 생기는 파일 (S7과 같음)
+  await makeEnrollXlsx(enrollFile, { edit: (p) => { p.get('20101').add('0:0'); p.get('20101').add('0:1'); } });
   const promoteFile = path.join(tmp, '진급자료.xlsx');
   await makePromoteXlsx(promoteFile);
   await prepare(ctx, 'assign', { enrollFile, promoteFile, blocks: ['6', '6'] });
