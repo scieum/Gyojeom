@@ -1,0 +1,24 @@
+/* D7 내보내기 (피그마 /work/export): 왼쪽 이동반·진급반·고사, 오른쪽 편제표. 색은 design.md 토큰 값 */
+.xh-count { font-size: 12px; font-weight: 400; color: #707070; }
+.xh-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.xh-head { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
+.xh-card { border: 1px solid #e0e0e0; border-radius: 12px; margin-bottom: 24px; background: #fff; }
+.xh-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #f0f0f0; }
+.xh-row:last-child { border-bottom: 0; }
+.xh-text { flex: 1; min-width: 0; }
+.xh-text b { display: block; font-size: 13px; font-weight: 600; }
+.xh-text p { margin: 2px 0 0; font-size: 12px; color: #707070; }
+.xh-state { font-size: 12px; white-space: nowrap; }
+.xh-ok { color: #2f9e44; }
+.xh-warn { color: #f59f00; }
+.xh-off { color: #adadad; }
+.xh-row button:disabled { color: #adadad; cursor: default; }
+.xh-banner { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; }
+.xh-banner > div { flex: 1; }
+.xh-banner b { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.xh-banner b::before { content: ''; width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.xh-banner p { margin: 2px 0 0 16px; font-size: 12px; color: #707070; }
+.xh-good { background: #ebfbee; } .xh-good b::before { background: #2f9e44; }
+.xh-hold { background: #fff9db; } .xh-hold b::before { background: #f59f00; }
+.xh-bad { background: #fff0f0; } .xh-bad b::before { background: #e03131; }
+.xh-bad b { color: #e03131; }

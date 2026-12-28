@@ -1853,9 +1853,40 @@ async function showExport(result) {
   const n = { course: '주간', track: '일반계', dept: '일반학과', pad: false, ...d.school?.neis, ...d.work.neis, ...result?.typed };
   const on = d.work.confirmed_at != null;
   const field = (id, label, v) => `<label class="block">${label} <input id="${id}" class="ml-1 w-40 rounded border px-2 py-1" value="${esc(v)}"></label>`;
-  app.replaceChildren(el(`<section>${workHeader('내보내기')}<div class="gyo-panel">
-    ${on ? '' : '<p id="export-locked" class="mb-4 text-gray-500"><a class="fix-link" href="#/work/confirm">편성안을 확정</a>해야 내보낼 수 있어요.</p>'}
-    <h2 class="gyo-nav-label mb-2 font-semibold"><img src="brand/files/neis.svg" width="30" height="30" alt="">나이스 학생편성 자료</h2>
+  // D7 내보내기 (피그마 /work/export 5개): 메뉴마다 만든 파일을 한 곳에서 저장. 꾸밈은 src/export-hub.css
+  if (!document.getElementById('export-hub-css')) document.head.append(Object.assign(document.createElement('link'), { id: 'export-hub-css', rel: 'stylesheet', href: 'export-hub.css' }));
+  const ex = d.work.neis_export, cur = d.curriculumIssues != null;
+  const when = (t) => { const x = new Date(t); return `${x.getMonth() + 1}월 ${x.getDate()}일 ${x.getHours()}:${String(x.getMinutes()).padStart(2, '0')}`; };
+  const STATE = { ok: ['준비됨', 'xh-ok'], saved: ['저장함', 'xh-ok'], check: ['확인 필요', 'xh-warn'], lock: ['확정 필요', 'xh-warn'], none: ['만들 수 없음', 'xh-off'], soon: ['준비 중', 'xh-off'], go: ['', 'xh-off'] }; // go: 그 메뉴 화면에서 상태를 본다
+  const rows = {
+    move: [
+      { id: 'x-neis', icon: 'neis', title: '나이스 학생편성 자료', state: !on ? 'lock' : ex?.files?.length ? 'saved' : 'ok', button: '저장',
+        sub: !on ? (d.assign.unassigned ? `미배정 ${d.assign.unassigned}명이 남아 아직 확정하지 않았어요` : '아직 확정하지 않았어요') : ex?.files?.length ? `엑셀 · ${ex.at ? when(ex.at) + ' 저장' : ex.files.length + '개 저장'}` : '엑셀 · 과목·반마다 1개' },
+      { id: 'x-timetable', icon: 'timetable', title: '시간표', state: 'go', button: '열기', sub: '교점에서 짠 학급·교사·학생별·특별실 시간표' },
+    ],
+    promote: [{ id: 'x-promote', icon: 'roster', title: '진급자료', state: 'go', button: '저장', sub: '엑셀 · 학번·새 반·새 번호 (진급반 편성 결과)' }],
+    exam: [{ id: 'x-exam', icon: 'roster', title: '고사 출석부', state: 'go', button: '열기', sub: '고사 화면에서 시험 시간마다 저장해요' }],
+    curriculum: [
+      ...[['vertical', '세로 편제표'], ['horizontal', '가로 편제표'], ['student', '학생용 편제표']].map(([k, t]) => ({ id: 'x-view-' + k, icon: 'report', title: t, state: cur ? 'ok' : 'none', button: '열기', sub: cur ? 'PDF · HWP' : '편제표를 먼저 올려요' })),
+      { id: 'x-submit', icon: 'report', title: '교육청 제출 파일', state: !cur ? 'none' : d.curriculumIssues ? 'check' : 'ok', button: '저장', sub: !cur ? '편제표를 먼저 올려요' : d.curriculumIssues ? `점검의 지도 필요 ${d.curriculumIssues}개를 먼저 봐요` : '엑셀' },
+      { id: 'x-hours', icon: 'excel', title: '시수 취합 파일', state: cur ? 'ok' : 'none', button: '저장', sub: cur ? '엑셀' : '편제표를 먼저 올려요' },
+      { id: 'x-neis-cur', icon: 'neis', title: '나이스 편제 올리기 파일', state: 'soon', button: '저장', sub: '나이스 양식을 확인하고 있어요' },
+    ],
+  };
+  const all = Object.values(rows).flat();
+  const usable = (r) => !['lock', 'none', 'soon'].includes(r.state);
+  const row = (r) => `<div class="xh-row" id="${r.id}-row"><img src="brand/files/${r.icon}.svg" width="28" height="28" alt="">
+    <div class="xh-text"><b>${r.title}</b><p>${esc(r.sub)}</p></div>
+    <span class="xh-state ${STATE[r.state][1]}">${STATE[r.state][0]}</span><button type="button" id="${r.id}" class="${btnGhost}" ${usable(r) ? '' : 'disabled'}>${r.button}</button></div>`;
+  const group = (t, list) => `<h2 class="xh-head">${t}</h2><div class="xh-card">${list.map(row).join('')}</div>`;
+  const banner = result?.error ? `<div id="export-error" class="xh-banner xh-bad" role="alert"><div><b>저장하지 못했어요</b><p>${esc(result.error)}</p></div></div>`
+    : result?.ok ? `<div class="xh-banner xh-good"><div><b id="neis-saved">파일 ${result.count}개를 저장했어요</b><p>${esc(result.folder)}</p></div><button type="button" id="export-folder" class="${btnGhost}">폴더 열기</button></div>`
+    : result?.saved ? `<div class="xh-banner xh-good"><div><b>저장했어요</b><p>${esc(result.saved)}</p></div></div>`
+    : !on ? `<div id="export-locked" class="xh-banner xh-hold"><div><b>편성안을 확정해야 나이스 학생편성 자료를 저장할 수 있어요</b><p>배정의 확정 탭에서 확정하면 바로 열려요</p></div><a href="#/work/confirm" class="${btnGhost}">확정하러 가기</a></div>` : '';
+  app.replaceChildren(el(`<section>${workHeader('내보내기', { status: `<span class="xh-count">저장할 수 있는 것 ${all.filter(usable).length}개</span>`, action: ex?.files?.length ? `<button type="button" id="export-folder-top" class="${btnGhost}">폴더 열기</button>` : '' })}<div class="gyo-panel">
+    ${banner}
+    <div class="xh-cols"><div>${group('이동반 편성', rows.move)}${group('진급반', rows.promote)}${group('고사', rows.exam)}</div><div>${group('편제표', rows.curriculum)}</div></div>
+    <h2 class="gyo-nav-label mb-2 mt-8 font-semibold"><img src="brand/files/neis.svg" width="30" height="30" alt="">나이스 학생편성 자료</h2>
     <p class="mb-3 text-sm text-gray-500">이동반(과목·분반)마다 엑셀 파일이 하나씩 한 폴더에 생겨요. 파일 이름 앞 번호 순서대로 나이스 '학생편성 파일 올리기'에 한 파일씩 올리고, 아래 체크리스트에 표시해요.<br>과정·계열·학과는 나이스 '학생명렬(양식파일)'에 적힌 값과 똑같이 넣어 주세요.</p>
     <form id="neis-form" class="space-y-2">
       ${field('neis-course', '과정', n.course)}${field('neis-track', '계열', n.track)}${field('neis-dept', '학과', n.dept)}
@@ -1863,10 +1894,20 @@ async function showExport(result) {
       <div class="save-line"><button id="neis-save" class="${btn} disabled:opacity-50" ${on ? '' : 'disabled'}>나이스 자료 저장</button>
         <span id="notice" role="status" hidden></span></div>
     </form>
-    ${result?.error ? `<p id="export-error" class="mt-4 rounded bg-red-50 p-3 text-red-700" role="alert">${esc(result.error)}</p>` : ''}
-    ${result?.ok ? `<div class="gyo-note">${appearance.art('export')}<p id="neis-saved" class="mt-4 text-green-700">파일 ${result.count}개를 저장했어요: ${esc(result.folder)}</p></div>` : ''}
     ${neisChecklist(d.work.neis_export)}
   </div></section>`));
+  const openFolder = async () => { const res = await window.gyojeom.openNeisFolder(current.filePath); if (res.error) ui.saved(res.error); };
+  document.getElementById('export-folder')?.addEventListener('click', openFolder);
+  document.getElementById('export-folder-top')?.addEventListener('click', openFolder);
+  const on2 = (id, fn) => document.getElementById(id)?.addEventListener('click', fn);
+  const saved = async (res) => { if (!res || res.canceled) return; await showExport(res.error ? { error: res.error } : { saved: res.file ?? res.saved ?? res.filePath ?? '저장했어요' }); };
+  on2('x-neis', () => document.getElementById('neis-form').requestSubmit());
+  on2('x-timetable', () => { location.hash = '#/timetable/export'; });
+  on2('x-exam', () => { location.hash = '#/exam'; });
+  on2('x-promote', async () => saved(await window.gyojeom.schoolTask(current.filePath, 'promote', 'export')));
+  for (const k of ['vertical', 'horizontal', 'student']) on2('x-view-' + k, () => { curriculumView = k; location.hash = '#/curriculum/view'; });
+  on2('x-submit', async () => saved(await window.gyojeom.exportCurriculum(current.filePath, 'submit')));
+  on2('x-hours', async () => saved(await window.gyojeom.exportCurriculum(current.filePath, 'hours')));
   document.getElementById('neis-open-folder')?.addEventListener('click', async () => {
     const res = await window.gyojeom.openNeisFolder(current.filePath);
     if (res.error) ui.saved(res.error);

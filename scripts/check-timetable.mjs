@@ -59,8 +59,8 @@ try {
   await go(page, '#/timetable/teachers');
   await page.locator('#tt-teachers tr', { hasText: '국어 박○○' }).click();
   await page.locator('#tt-detail h2', { hasText: '국어 박○○' }).waitFor();
-  await page.click('[data-care="2"]');
-  await page.locator('#tt-care-hours').waitFor();
+  await page.click('[data-care="4"]');
+  await page.locator('[data-care="4"].on').waitFor();
   await page.click('[data-day="2"]');
   await page.locator('[data-day="2"][aria-pressed="false"]').waitFor();
   const park = year().teachers.find((t) => t.name === '국어 박○○');

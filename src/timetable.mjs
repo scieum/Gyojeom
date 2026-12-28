@@ -144,7 +144,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
   function detail(t) {
     const l = loadOf(t.id);
     const off = new Set(t.offDays ?? []);
-    const care = t.childcare ? (t.childcare.at === 'start' ? 1 : 2) : 0;
+    const care = t.childcare ? (t.childcare.at === 'start' ? 0 : 2) + t.childcare.hours : 0; // 0 안 씀 · 1·2 아침 · 3·4 끝
     const seg = (name, labels, on) => `<div class="tt-seg" role="group">${labels.map((x, i) => `<button type="button" data-${name}="${i}" class="${i === on ? 'on' : ''}">${x}</button>`).join('')}</div>`;
     const chips = (kind) => (t[kind] ?? []).map((x, i) => `<button type="button" class="tt-chip" data-unslot="${kind}" data-i="${i}" title="누르면 빼요">${DAYS[x.day]} ${x.period + 1}교시</button>`).join('');
     const adder = (kind) => `<select class="tt-select" id="tt-${kind}-day" aria-label="요일">${[...DAYS].map((d, i) => `<option value="${i}">${d}</option>`).join('')}</select>
@@ -154,8 +154,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
       ${l.over > 0 ? `<p class="tt-error">기준보다 ${l.over}시간 많아요.</p>` : ''}
       <div><p class="tt-label">기준 시수</p><input id="tt-standard" class="tt-input" style="width:96px" inputmode="numeric" value="${t.standard ?? ''}" aria-label="기준 시수"></div>
       <div><p class="tt-label">오는 요일</p><div class="tt-days">${[...DAYS].map((d, i) => `<button type="button" data-day="${i}" class="${off.has(i) ? '' : 'on'}" aria-pressed="${!off.has(i)}">${d}</button>`).join('')}</div></div>
-      <div><p class="tt-label">육아시간</p><div class="tt-row">${seg('care', ['안 씀', '아침', '끝'], care)}
-        ${care ? `<select id="tt-care-hours" class="tt-select" aria-label="육아시간 시간">${[1, 2].map((h) => `<option value="${h}" ${t.childcare.hours === h ? 'selected' : ''}>하루 ${h}시간</option>`).join('')}</select>` : ''}</div></div>
+      <div><p class="tt-label">육아시간</p>${seg('care', ['안 씀', '아침 1시간', '아침 2시간', '끝 1시간', '끝 2시간'], care)}</div>
       <div><p class="tt-label">안 되는 시간 (꼭)</p><div class="tt-chips">${chips('off')}${adder('off')}</div></div>
       <div><p class="tt-label">원하지 않는 시간 (되도록)</p><div class="tt-chips">${chips('avoid')}${adder('avoid')}</div></div>
       <div><p class="tt-label">빈 시간</p>${seg('gaps', ['상관없음', '붙여서', '흩어서'], t.gaps === 'pack' ? 1 : t.gaps === 'spread' ? 2 : 0)}</div>
@@ -262,8 +261,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
       if (off.has(d)) off.delete(d); else off.add(d);
       return { ...t, offDays: [...off].sort() };
     }));
-    all('[data-care]', (n) => saveTeacher(id, (t) => ({ ...t, childcare: n.dataset.care === '0' ? null : { hours: t.childcare?.hours ?? 2, at: n.dataset.care === '1' ? 'start' : 'end' } })));
-    $('tt-care-hours')?.addEventListener('change', (e) => saveTeacher(id, (t) => ({ ...t, childcare: { ...t.childcare, hours: Number(e.target.value) } })));
+    all('[data-care]', (n) => { const i = Number(n.dataset.care); saveTeacher(id, (t) => ({ ...t, childcare: i ? { at: i <= 2 ? 'start' : 'end', hours: i % 2 ? 1 : 2 } : null })); });
     all('[data-gaps]', (n) => saveTeacher(id, (t) => ({ ...t, gaps: [null, 'pack', 'spread'][Number(n.dataset.gaps)] })));
     all('[data-addslot]', (n) => {
       const kind = n.dataset.addslot, slot = { day: Number($(`tt-${kind}-day`).value), period: Number($(`tt-${kind}-period`).value) };
