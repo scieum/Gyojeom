@@ -30,7 +30,7 @@ try {
     await capture(key);
   }
   await page.click('#side a[title="처음으로"]');
-  await page.locator('.gyo-recent img').first().waitFor();
+  await page.locator('.recent-row').first().waitFor(); // D2: 최근 작업 줄은 폴더 아이콘
   await capture('recent');
   assert.deepEqual(errors, []);
   console.log('OK: 12 navigation icons, selected color, 8 destinations and recent file');

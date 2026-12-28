@@ -51,7 +51,7 @@ try {
   await page.locator('#enroll-summary').waitFor();
   await go(page, '#/work/upload/promote');
   await page.locator('#promote-empty').waitFor();
-  assert.match(await page.locator('.gyo-guide').innerText(), /이전학번/);
+  assert.match(await page.locator('.gyo-guide').textContent(), /이전학번/); // D4: 예시는 '예시 보기'를 펼쳐야 보임
   await capture('promote');
   await go(page, '#/work/sections');
   await page.fill('#blocks-0', '6');

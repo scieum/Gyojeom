@@ -33,7 +33,7 @@ try {
   await page.click('#enroll-pick');
   await page.locator('#enroll-summary').waitFor();
   assert.equal(await page.locator('#enroll-summary').innerText(), '학생 201명 · 과목 24개');
-  assert.equal(await page.locator('#enroll-table tr').count(), 24);
+  assert.equal(await page.locator('#enroll-table tr.subject-row').count(), 24); // D4: 선택 묶음 줄은 따로
   assert.equal(await page.locator('#enroll-warnings').count(), 0);
   const doc = JSON.parse(fs.readFileSync(workFile, 'utf8'));
   assert.equal(doc.student.length, 201);
@@ -42,24 +42,30 @@ try {
   ok('2: 학생 201명 · 과목 24개, 신청 인원표 24줄, 작업 파일에 저장');
 
   // 다시 올리기: 지운다고 먼저 묻고, 취소하면 그대로
-  await queue([odd], [1]);
   await page.click('#enroll-pick');
+  await page.locator('#reupload-dialog').waitFor(); // D4: 앱 안 확인 창
+  assert.match(await page.locator('#reupload-dialog').innerText(), /다시 올릴까요[\s\S]*분반 수와 배정은 그대로/);
+  await page.click('#reupload-cancel');
   await page.locator('#enroll-summary').waitFor();
-  assert.match((await asked())[0], /다시 올릴까요/);
+  assert.equal(await page.locator('#reupload-dialog').count(), 0);
+  void asked;
   assert.equal(await page.locator('#enroll-warnings').count(), 0);
   ok('3: 다시 올리기 전에 묻고, 취소하면 바뀌지 않음');
 
   // 경고: 묶음에서 고른 개수가 다른 학생
-  await queue([odd], [0]);
+  await queue([odd]);
   await page.click('#enroll-pick');
+  await page.click('#reupload-ok');
   await page.locator('#enroll-warnings').waitFor();
   assert.match(await page.locator('#enroll-warnings').innerText(), /2101 학생001: 1학기 \[택6\]에서 5과목/);
   ok('4: 고른 개수가 다른 학생 경고');
 
   // 읽기 실패: 어느 줄·칸이 문제인지
-  await queue([bad], [0]);
+  await queue([bad]);
   await page.click('#enroll-pick');
+  await page.click('#reupload-ok');
   await page.locator('#enroll-error').waitFor();
+  await page.locator('#enroll-context').waitFor(); // D4: 문제가 있는 곳 (그 줄 앞뒤)
   assert.match(await page.locator('#enroll-error').innerText(), /10번째 줄 I칸/);
   ok('5: 읽기 실패 시 줄·칸 표시');
 

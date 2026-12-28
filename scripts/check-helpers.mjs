@@ -34,8 +34,10 @@ export async function newWork({ page, tmp, queue }, year = '2027', grade = '3') 
   fs.mkdirSync(folder, { recursive: true });
   await queue([folder]);
   await page.click('#new-work');
-  await page.fill('#school-year', year);
-  await page.selectOption('#grade', grade);
+  // D2 새 작업: 입학년도(다른 입학년도 칸)와 학년 카드
+  await page.fill('#entry-other', String(Number(year) - Number(grade) + 1));
+  await page.locator('#entry-other').dispatchEvent('change');
+  await page.click(`.grade-card[data-v="${grade}"]`);
   await page.click('#create');
   await page.locator('#work-title').waitFor();
   return path.join(folder, `${year}학년도_${grade}학년.gyojeom`);

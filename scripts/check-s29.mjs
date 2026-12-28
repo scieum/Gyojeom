@@ -27,24 +27,31 @@ try {
   assert.ok((await page.locator('.gyo-title a').allInnerTexts()).includes('공동교육과정'));
   ok('1: 학생 자료 메뉴에 공동교육과정 탭, 처음에는 비어 있음');
 
+  // D4: 직접 더하기 창 (학생 찾기 · 종류 · 교과(군) · 개설학교 · 학점 · 요일·시간)
+  await page.click('#joint-add-open');
+  await page.locator('#joint-add-dialog').waitFor();
   await page.fill('#j-no', '2199');
   await page.fill('#j-subject', subject);
   await page.click('#joint-add');
-  await page.locator('#joint-errors').waitFor();
+  await page.locator('#joint-errors [role=alert]').waitFor();
   assert.match(await page.locator('#joint-errors').innerText(), /수강신청 결과에 없어요/);
   assert.equal(await page.inputValue('#j-subject'), subject); // 넣은 값은 남김
-  await page.fill('#j-no', '2101');
-  await page.selectOption('#j-type', '온라인 공동교육과정');
+  await page.fill('#j-no', '');
+  await page.type('#j-no', '2101');
+  await page.click('.j-hit[data-no="2101"]');
+  await page.click('.j-type[data-v="온라인 공동교육과정"]');
   await page.selectOption('#j-category', '과학');
   await page.fill('#j-school', '○○고등학교');
-  await page.fill('#j-when', '화 7~8교시');
-  await page.fill('#j-credit', '4');
+  await page.selectOption('#j-day', '화');
+  await page.fill('#j-time', '7~8교시');
+  await page.selectOption('#j-credit', '4');
   await page.click('#joint-add');
   await page.locator('#joint-table').waitFor();
-  assert.match(await page.locator('.joint-row').first().innerText(), new RegExp(`2101\\s+학생\\d+\\s+${subject}\\s+과학\\s+온라인 공동교육과정\\s+○○고등학교\\s+화 7~8교시\\s+4\\s+배정에서 뺌`));
+  assert.equal(await page.locator('#joint-add-dialog').count(), 0);
+  assert.match(await page.locator('.joint-row').first().innerText(), new RegExp(`2101[\\s\\S]*${subject}[\\s\\S]*과학 · 수강신청에서 뺌[\\s\\S]*온라인[\\s\\S]*○○고등학교[\\s\\S]*화 7~8교시[\\s\\S]*4[\\s\\S]*기다림`));
   doc = read(workFile);
   assert.ok(!doc.assignment.some((a) => a.student_no === '2101' && a.subject_id === subjectId));
-  ok(`2: 없는 학번은 막고, 2101 학생 "${subject}"(온라인)를 더하면 그 과목 이동반 배정이 빠짐`);
+  ok(`2: 더하기 창 — 없는 학번은 막고, 학생 찾기로 2101 학생 "${subject}"(온라인)를 더하면 그 과목 이동반 배정이 빠짐`);
 
   // 다시 배정해도 빠지고, 미배정으로 세지 않음
   await go(page, '#/work/assign');
@@ -55,26 +62,57 @@ try {
   ok('3: 다시 배정해도 그 과목은 이동반에 넣지 않음');
 
   await go(page, '#/work/upload/joint');
-  await page.locator('.joint-received').first().check();
-  await page.waitForFunction(() => document.getElementById('joint-count')?.innerText.includes('받음 1/1'));
+  await page.locator('.joint-received').first().click();
+  await page.waitForFunction(() => document.getElementById('joint-count')?.innerText.includes('받음 1 · 기다림 0'));
   doc = read(workFile);
   assert.equal(doc.joint[0].received, true);
-  // 시·도 이름은 학교 정보에서 넣고 공동교육과정 탭에 함께 보인다
-  await page.click('#joint-region a');
+  // 시·도 이름은 학교 정보에서 넣고, 학교 간 과목에 함께 보인다
+  await go(page, '#/settings/school');
   await page.locator('#school-form').waitFor();
   await page.fill('#s-region', '꿈 더하기 공동교육과정');
   await page.click('#school-save');
   await go(page, '#/work/upload/joint');
-  await page.waitForFunction(() => document.getElementById('joint-region')?.innerText.includes('꿈 더하기 공동교육과정'));
+  await page.locator('#joint-table').waitFor();
   await page.screenshot({ path: path.join(tmp, 's29.png'), fullPage: true });
-  ok('4: 성적·세특 받음 표시가 작업 파일에 남고, 시·도 이름은 학교 정보에서 넣으면 함께 보임');
+  ok('4: 성적·세특 받음 표시가 작업 파일에 남음 (받음 1 · 기다림 0)');
 
+  // 학생을 고르면 오른쪽 자세히 칸, 거기서 지우기 (먼저 묻는다)
+  await page.locator('.joint-row').first().click();
+  await page.locator('#joint-detail').waitFor();
+  assert.match(await page.locator('#joint-detail').innerText(), /2101 · 공동교육과정 1과목/);
   await queue([], [0]);
-  await page.locator('.joint-remove').first().click();
+  await page.locator('#joint-detail .joint-remove').click();
   await page.locator('#joint-empty').waitFor();
   doc = read(workFile);
   assert.deepEqual(doc.assignment.find((a) => a.student_no === '2101' && a.subject_id === subjectId), { student_no: '2101', subject_id: subjectId, section_id: null, manual: false, recheck: true });
-  ok('5: 지우기 전에 묻고, 지우면 그 과목은 미배정·다시 확인으로 돌아옴');
+  ok('5: 학생을 고르면 자세히 칸, 지우기 전에 묻고, 지우면 그 과목은 미배정·다시 확인으로 돌아옴');
+
+  // 명단 파일 올리기: 미리 보기에서 확인할 줄(없는 학번)을 보이고, 반영하면 문제없는 줄만 더한다
+  const ExcelJS = require('exceljs');
+  const roster = path.join(tmp, '공동교육과정_명단.xlsx');
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('명단');
+  ws.addRow(['학번', '이름', '과목', '종류', '개설학교', '요일', '시간', '학점']);
+  ws.addRow(['2102', '학생002', '인공지능 기초', '학교 간', '△△고등학교', '화', '7~8교시', 2]);
+  ws.addRow(['2103', '학생003', '천문학', '온라인', '○○온라인학교', '수', '19:00~21:00', 2]);
+  ws.addRow(['2999', '학생999', '심리학', '대학', '○○대학교', '토', '10:00~13:00', 2]);
+  await wb.xlsx.writeFile(roster);
+  await queue([roster]);
+  await page.click('#joint-upload');
+  await page.locator('#joint-read').waitFor();
+  assert.match(await page.locator('#joint-read').innerText(), /3명 읽었어요 · 확인할 줄 1개/);
+  assert.match(await page.locator('#joint-preview-bad').innerText(), /2999[\s\S]*우리 학교에 없는 학번이에요/);
+  await page.click('#joint-apply');
+  await page.locator('#joint-table').waitFor();
+  assert.equal(await page.locator('.joint-row').count(), 2);
+  await page.click('.joint-filter[data-v="온라인 공동교육과정"]');
+  await page.waitForFunction(() => document.querySelectorAll('.joint-row').length === 1);
+  assert.match(await page.locator('.joint-row').first().innerText(), /천문학/);
+  assert.match(await page.locator('.joint-filter[data-v="학교 간 공동교육과정"]').innerText(), /학교 간\s*1/);
+  await page.click('.joint-filter[data-v="all"]');
+  await page.waitForFunction(() => document.querySelectorAll('.joint-row').length === 2);
+  assert.match(await page.locator('#joint-table').innerText(), /꿈 더하기 공동교육과정/); // 학교 간 과목 아래 시·도 이름
+  ok('6: 명단 파일 — 3명 중 없는 학번 1줄은 확인할 줄로, 반영하면 2줄만 더함, 종류별 걸러 보기, 학교 간 아래 시·도 이름');
 
   // 학생별 이수학점: 편제표(학교 지정 국어 10 + 선택 과목은 모두 4학점, 심화 영어만 과학·나머지 수학)로 세고 국·수·영 상한 초과 표시
   await go(page, '#/work/credits');
@@ -98,7 +136,7 @@ try {
   await page.check('#credits-over-only');
   assert.equal(await page.locator('.credit-row:not([hidden])').count(), expectOver);
   await page.screenshot({ path: path.join(tmp, 's29-credits.png') });
-  ok(`6: 학생별 이수학점 — ${doc.student.length}명, 국·수·영 합 상한 초과 ${expectOver}명, 초과만 보기`);
+  ok(`7: 학생별 이수학점 — ${doc.student.length}명, 국·수·영 합 상한 초과 ${expectOver}명, 초과만 보기`);
 
   console.log(`\nS29 완료 조건 통과. 화면 캡처: ${path.join(tmp, 's29.png')}`);
 } finally {

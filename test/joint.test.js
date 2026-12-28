@@ -64,3 +64,30 @@ test('S29 보강: 학생별 이수학점 — 학교 지정 3년 + 이번 학년 
   cur.standards = { ...c.DEFAULT_STANDARDS, kme_max: 75 };
   assert.equal(studentCredits(doc, cur).over, 1); // 2101(78)만 초과
 });
+
+test('D4: 공동교육과정 명단 파일 — 칸 이름으로 읽고, 없는 학번·중복·빈 과목은 확인할 줄로, 교과(군)는 편제표에서', async () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const ExcelJS = require('exceljs');
+  const c = require('../lib/curriculum');
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'joint-')), '명단.xlsx');
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('명단');
+  ws.addRow(['○○도교육청 공동교육과정 수강생']);
+  ws.addRow(['학번', '성명', '과목명', '유형', '거점학교', '요일', '교시', '학점']);
+  ws.addRow(['2101', '학생001', '물리학 II', '온라인 공동교육과정', '○○온라인학교', '수', '7~8교시', 2]);
+  ws.addRow(['2102', '학생002', '화학', '학교간', '△△고', '화', '7~8교시', '']);
+  ws.addRow(['2999', '학생999', '심리학', '대학 연계', '○○대', '토', '오전', 2]);
+  ws.addRow(['2102', '학생002', '화학', '학교간', '△△고', '화', '7~8교시', '']);
+  await wb.xlsx.writeFile(file);
+  const rows = await j.readJointFile(file);
+  assert.deepEqual(rows.map((r) => [r.row, r.student_no, r.type, r.when]), [[3, '2101', '온라인 공동교육과정', '수 7~8교시'], [4, '2102', '학교 간 공동교육과정', '화 7~8교시'], [5, '2999', '대학 연계 공동교육과정', '토 오전'], [6, '2102', '학교 간 공동교육과정', '화 7~8교시']]);
+  const cur = c.emptyCurriculum(2025);
+  cur.groups.push({ name: '3-1 A그룹', sem: 4, min: 1, max: 1, credits: 4 });
+  c.upsertSubject(cur, { area: '학생선택', group: '3-1 A그룹', category: '과학', type: '일반선택', name: '화학', credit: 4, sems: [0, 0, 0, 0, 0, 0] });
+  const checked = j.checkJointRows(base(), rows, cur);
+  assert.deepEqual(checked.map((r) => r.problem), ['', '', '우리 학교에 없는 학번이에요', '같은 줄이 두 번 있어요']);
+  assert.deepEqual([checked[1].category, checked[1].credit], ['과학', 4]); // 편제표의 같은 과목에서 교과(군)·학점
+  await assert.rejects(j.readJointFile(path.join(path.dirname(file), '없음.xlsx')));
+});

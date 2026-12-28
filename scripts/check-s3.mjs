@@ -32,7 +32,7 @@ try {
   await page.locator('#promote-summary').waitFor();
   assert.equal(await page.locator('#promote-summary').innerText(), '짝 안 맞음 0명');
   const firstRow = await page.locator('#promote-table tr').first().innerText();
-  assert.match(firstRow, /2101\s+학생001\s+1\s+1/);
+  assert.match(firstRow, /2101\s+학생001\s+1반\s+1/);
   const doc = JSON.parse(fs.readFileSync(workFile, 'utf8'));
   assert.equal(doc.student.filter((s) => s.new_class != null).length, 201);
   await page.screenshot({ path: path.join(tmp, 's3.png') });
@@ -43,7 +43,7 @@ try {
   await page.click('#promote-pick');
   await page.locator('#promote-miss').waitFor();
   assert.match(await page.locator('#promote-summary').innerText(), /짝 안 맞음 1명/);
-  assert.match(await page.locator('#promote-miss').innerText(), /2105 학생005/);
+  assert.match(await page.locator('#promote-miss').innerText(), /2105\s+학생005/);
   ok('3: 빠진 학생(2105 학생005)이 목록에 뜸');
 
   console.log(`\nS3 완료 조건 통과. 화면 캡처: ${path.join(tmp, 's3.png')}`);

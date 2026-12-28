@@ -23,7 +23,7 @@ try {
   await queue([promoteFile]);
   await page.click('#promote-pick');
   await page.locator('#promote-waiting').waitFor();
-  assert.equal(await page.locator('#promote-waiting').innerText(), '진급자료 201명을 읽었어요.');
+  assert.equal(await page.locator('#promote-waiting').innerText(), '진급자료 201명을 읽었어요');
   ok('1: 수강신청 전에 진급자료를 올리면 "진급자료 201명을 읽었어요"');
 
   // 그다음 수강신청 결과를 올리면 저절로 짝지어진다

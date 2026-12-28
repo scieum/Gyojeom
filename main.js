@@ -37,13 +37,21 @@ function handle(channel, action) {
 function toItem(filePath) {
   try {
     const work = w.readWork(filePath);
-    return { filePath, title: w.workTitle(work), work };
+    return { filePath, title: w.workTitle(work), work, modified: fs.statSync(filePath).mtime.toISOString() };
   } catch (error) {
     return { filePath, title: path.basename(filePath), error: fileMessage(error) };
   }
 }
 
 handle('recent:list', () => w.loadRecent(recentPath()).map(toItem));
+
+// D2 다른 작업 파일 열기: .gyojeom 파일 고르기
+handle('work:pick', async (event) => {
+  const pick = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), {
+    title: '작업 파일 열기', properties: ['openFile'], filters: [{ name: '교점 작업 파일', extensions: ['gyojeom'] }],
+  });
+  return pick.canceled || !pick.filePaths[0] ? { canceled: true } : { filePath: pick.filePaths[0] };
+});
 
 // 학교 정보: 이 PC에 한 번 (lib/school-info.js)
 handle('school:get', () => ({ school: schoolInfo.readSchool(schoolPath()), kinds: schoolInfo.KINDS, offices: schoolInfo.OFFICES, neisDefault: schoolInfo.DEFAULT_NEIS, regionNames: schoolInfo.REGION_NAMES }));
@@ -147,6 +155,37 @@ handle('joint:remove', async (event, filePath, id) => {
   return { ok: true };
 });
 
+// D4 명단 파일: 읽어서 줄마다 문제를 보여 주고(저장 안 함), '명단 반영하기'에서 문제없는 줄만 더한다
+handle('joint:read', async (event, filePath, opts = {}) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const doc = w.readDoc(filePath);
+  const picked = await pickExcel(win, opts.path, '공동교육과정 명단 엑셀 고르기', ['xlsx']);
+  if (!picked.file) return picked;
+  try {
+    const rows = joint.checkJointRows(doc, await joint.readJointFile(picked.file), readCurriculumSafe(filePath, doc));
+    return { ok: true, file: path.basename(picked.file), at: new Date().toISOString(), rows };
+  } catch (e) {
+    if (e instanceof enroll.ParseError) return { error: e.message, file: path.basename(picked.file) };
+    throw e;
+  }
+});
+
+handle('joint:apply', (event, filePath, rows) => {
+  const doc = w.readDoc(filePath);
+  try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
+  const ok = joint.checkJointRows(doc, rows ?? [], readCurriculumSafe(filePath, doc)).filter((r) => !r.problem);
+  for (const r of ok) joint.addJoint(doc, r);
+  w.writeDoc(filePath, doc);
+  return { ok: true, added: ok.length };
+});
+
+handle('joint:category', (event, filePath, id, category) => {
+  const doc = w.readDoc(filePath);
+  if (!doc.joint.some((x) => x.id === id)) return { error: '그 공동교육과정 줄을 찾지 못했어요.' };
+  w.writeDoc(filePath, joint.setCategory(doc, id, category));
+  return { ok: true };
+});
+
 handle('joint:received', (event, filePath, id, on) => {
   const doc = w.readDoc(filePath);
   if (!doc.joint.some((x) => x.id === id)) return { error: '그 공동교육과정 줄을 찾지 못했어요.' };
@@ -155,19 +194,26 @@ handle('joint:received', (event, filePath, id, on) => {
 });
 
 // S2 수강신청 결과 파일 올리기
-handle('enroll:upload', async (event, filePath) => {
+// D4: 화면에 끌어다 놓은 파일은 경로로 받는다 (엑셀 파일만, 있는 파일만)
+async function pickExcel(win, given, title, extensions) {
+  if (given) {
+    if (!extensions.includes(path.extname(given).slice(1).toLowerCase()) || !fs.existsSync(given)) return { error: `엑셀 파일(${extensions.map((x) => `.${x}`).join(', ')})을 놓아 주세요.` };
+    return { file: given };
+  }
+  const pick = await dialog.showOpenDialog(win, { title, properties: ['openFile'], filters: [{ name: '엑셀', extensions }] });
+  return pick.canceled || !pick.filePaths[0] ? { canceled: true } : { file: pick.filePaths[0] };
+}
+
+handle('enroll:upload', async (event, filePath, opts = {}) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const doc = w.readDoc(filePath);
   try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
 
-  const pick = await dialog.showOpenDialog(win, {
-    title: '수강신청 결과 엑셀 고르기',
-    properties: ['openFile'],
-    filters: [{ name: '엑셀', extensions: ['xlsx', 'xls'] }],
-  });
-  if (pick.canceled || !pick.filePaths[0]) return { canceled: true };
+  const picked = await pickExcel(win, opts.path, '수강신청 결과 엑셀 고르기', ['xlsx', 'xls']);
+  if (!picked.file) return picked;
+  const pick = { filePaths: [picked.file] };
 
-  if (doc.enrollment.length > 0) {
+  if (doc.enrollment.length > 0 && !opts.confirmed) { // 화면에서 이미 물었으면 다시 묻지 않는다
     const answer = await dialog.showMessageBox(win, {
       type: 'warning',
       buttons: ['다시 올리기', '취소'],
@@ -183,29 +229,28 @@ handle('enroll:upload', async (event, filePath) => {
     const parsed = await enroll.readEnrollFile(pick.filePaths[0]);
     enroll.applyEnroll(doc, parsed, path.basename(pick.filePaths[0]));
     if (doc.promote_row.length) promote.matchPromote(doc); // 먼저 올려 둔 진급자료로 짝짓기 (S12)
+    doc.work.enroll_at = new Date().toISOString();
     w.writeDoc(filePath, doc);
     return { ok: true };
   } catch (e) {
-    if (e instanceof enroll.ParseError) return { error: e.message };
+    if (e instanceof enroll.ParseError) return { error: e.message, context: e.context ?? null, file: path.basename(pick.filePaths[0]) };
     throw e;
   }
 });
 
 // S3 진급반 결과 파일 올리기
-handle('promote:upload', async (event, filePath) => {
+handle('promote:upload', async (event, filePath, opts = {}) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const doc = w.readDoc(filePath);
   try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
 
-  const pick = await dialog.showOpenDialog(win, {
-    title: '진급반 결과(진급자료) 엑셀 고르기',
-    properties: ['openFile'],
-    filters: [{ name: '엑셀', extensions: ['xlsx', 'xls', 'xlsm'] }],
-  });
-  if (pick.canceled || !pick.filePaths[0]) return { canceled: true };
+  const picked = await pickExcel(win, opts.path, '진급반 결과(진급자료) 엑셀 고르기', ['xlsx', 'xls', 'xlsm']);
+  if (!picked.file) return picked;
+  const pick = { filePaths: [picked.file] };
 
   try {
     const rows = await promote.readPromoteFile(pick.filePaths[0]);
+    doc.work.promote_at = new Date().toISOString();
     w.writeDoc(filePath, promote.applyPromote(doc, rows, path.basename(pick.filePaths[0])));
     return { ok: true };
   } catch (e) {

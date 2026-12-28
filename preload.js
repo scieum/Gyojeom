@@ -1,10 +1,11 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 // 화면이 쓸 수 있는 기능은 이것뿐이다. 화면은 파일에 직접 손대지 못한다.
 contextBridge.exposeInMainWorld('gyojeom', {
   setCharacterColor: (color) => ipcRenderer.send('character:color', color),
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   listRecent: () => ipcRenderer.invoke('recent:list'),
+  pickWork: () => ipcRenderer.invoke('work:pick'),
   getSchool: () => ipcRenderer.invoke('school:get'),
   saveSchool: (input) => ipcRenderer.invoke('school:save', input),
   createWork: (input) => ipcRenderer.invoke('work:create', input),
@@ -20,10 +21,14 @@ contextBridge.exposeInMainWorld('gyojeom', {
   saveCurriculumPdf: (workFile, kind) => ipcRenderer.invoke('curriculum:pdf', workFile, kind),
   exportCurriculum: (workFile, kind) => ipcRenderer.invoke('curriculum:export', workFile, kind),
   getCurriculumYear: (workFile) => ipcRenderer.invoke('curriculum:year', workFile),
-  uploadEnroll: (filePath) => ipcRenderer.invoke('enroll:upload', filePath),
+  uploadEnroll: (filePath, opts) => ipcRenderer.invoke('enroll:upload', filePath, opts),
+  pathOf: (file) => webUtils.getPathForFile(file), // 끌어다 놓은 파일의 경로
   schoolTask: (...args) => ipcRenderer.invoke('school:task', ...args),
-  uploadPromote: (filePath) => ipcRenderer.invoke('promote:upload', filePath),
+  uploadPromote: (filePath, opts) => ipcRenderer.invoke('promote:upload', filePath, opts),
   addJoint: (filePath, input) => ipcRenderer.invoke('joint:add', filePath, input),
+  readJoint: (filePath, opts) => ipcRenderer.invoke('joint:read', filePath, opts),
+  applyJoint: (filePath, rows) => ipcRenderer.invoke('joint:apply', filePath, rows),
+  setJointCategory: (filePath, id, category) => ipcRenderer.invoke('joint:category', filePath, id, category),
   removeJoint: (filePath, id) => ipcRenderer.invoke('joint:remove', filePath, id),
   setJointReceived: (filePath, id, on) => ipcRenderer.invoke('joint:received', filePath, id, on),
   saveSections: (filePath, input) => ipcRenderer.invoke('sections:save', filePath, input),

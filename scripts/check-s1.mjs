@@ -27,14 +27,18 @@ try {
 
   // 2) 잘못된 학년도는 막는다
   await page.click('#new-work');
-  await page.fill('#school-year', '1999');
+  await page.fill('#entry-other', '1999');
+  await page.locator('#entry-other').dispatchEvent('change');
+  await page.click('.grade-card[data-v="1"]');
   await page.click('#create');
   assert.match(await page.locator('#form-error').innerText(), /학년도/);
   console.log('OK 2: 1999 입력 시 오류 문구');
 
   // 3) 완료 조건: 2027학년도 3학년으로 만들면 제목이 보이고 파일이 생긴다
-  await page.fill('#school-year', '2027');
-  await page.selectOption('#grade', '3');
+  await page.fill('#entry-other', '2025');
+  await page.locator('#entry-other').dispatchEvent('change');
+  await page.click('.grade-card[data-v="3"]');
+  assert.match(await page.locator('#new-summary').innerText(), /2025학년도 입학 · 3학년 \(2027학년도\)/);
   await page.click('#create');
   assert.equal(await page.locator('#work-title').innerText(), '2027학년도 3학년');
   const file = path.join(folder, '2027학년도_3학년.gyojeom');
@@ -45,14 +49,15 @@ try {
   // 4) 시작 화면의 최근 작업 목록에 보인다
   await page.click('text=처음으로');
   await page.locator('#recent-list').waitFor();
-  assert.match(await page.locator('#recent-list').innerText(), /2027학년도 3학년/);
+  assert.match(await page.locator('#recent-list').innerText(), /2025학년도 입학[\s\S]*3학년[\s\S]*2027학년도[\s\S]*고침/);
   console.log('OK 4: 최근 작업 목록에 표시');
 
   // 5) 같은 이름이면 덮어쓰기 전에 묻고, 취소하면 파일이 그대로다
   const before = fs.readFileSync(file, 'utf8');
   await page.click('#new-work');
-  await page.fill('#school-year', '2027');
-  await page.selectOption('#grade', '3');
+  await page.fill('#entry-other', '2025');
+  await page.locator('#entry-other').dispatchEvent('change');
+  await page.click('.grade-card[data-v="3"]');
   await page.click('#create');
   await page.waitForTimeout(300);
   assert.equal(await page.locator('#new-form').count(), 1);

@@ -31,8 +31,9 @@ try {
 
   // 완료 조건: 한 학생의 과목을 바꾼 파일을 다시 올린다
   await go(page, '#/work/upload/enroll');
-  await queue([changed], [0]); // 다시 올리기 확인 창 → '다시 올리기'
+  await queue([changed]);
   await page.click('#enroll-pick');
+  await page.click('#reupload-ok'); // D4: 앱 안 확인 창 → '다시 올리기'
   // 요약은 이미 떠 있으므로, 작업 파일에 새 파일 이름이 저장될 때까지 기다린다
   let after;
   for (let i = 0; i < 100; i++) {

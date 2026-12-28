@@ -15,8 +15,8 @@ body { background: #f3f3f3; color: #141414; font-size: 13px;
 #app th { font-size: 12px; font-weight: 600; color: #707070; }
 #app th, #app td { padding-top: 8px; padding-bottom: 8px; }
 #app tr, #app thead tr, #app tbody tr { border-color: #e0e0e0; }
-#app input:not([type=radio]):not([type=checkbox]), #app select { background: #f0f0f0; border: 0; border-radius: 8px; min-height: 32px; padding: 4px 10px; }
-#app input:focus, #app select:focus { outline: 2px solid #141414; outline-offset: 0; }
+#app input:not([type=radio]):not([type=checkbox]), #app select, [role="dialog"] input:not([type=radio]):not([type=checkbox]), [role="dialog"] select { background: #f0f0f0; border: 0; border-radius: 8px; min-height: 32px; padding: 4px 10px; }
+#app input:focus, #app select:focus, [role="dialog"] input:focus, [role="dialog"] select:focus { outline: 2px solid #141414; outline-offset: 0; }
 /* 작업 판 안의 구역: 흰 상자를 겹치지 않고 위쪽 선으로만 나눈다 */
 .gyo-panel { border-top: 1px solid #e0e0e0; padding-top: 16px; }
 .gyo-title + .gyo-panel { border-top: 0; padding-top: 0; }
@@ -25,6 +25,19 @@ body { background: #f3f3f3; color: #141414; font-size: 13px;
 /* D1 사이드바 접었을 때: 단축키 표시와 '저장됨' 글자는 숨기고 점만 */
 #side.compact kbd, #side.compact .save-label { display: none; }
 #side.compact #save-state { text-align: center; }
+
+/* D2 처음 화면 사이드바에 끼워지는 '사용법'(src/interaction.js)을 메뉴 줄처럼 */
+#side #tour-open { margin: 0; display: flex; align-items: center; height: 32px; min-height: 32px; padding: 0 8px 0 32px; font-weight: 400; text-align: left; }
+#side.compact #tour-open { font-size: 0; padding: 0; }
+
+/* D4 읽는 중 막대: 얼마나 남았는지 모르니 왼쪽에서 오른쪽으로 흐르게 */
+@keyframes gyo-progress { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+.gyo-progress { animation: gyo-progress 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .gyo-progress { animation: none; width: 100%; } }
+
+/* D4 띠 안내(피그마): 공통 알림 꾸밈(interaction.css)의 테두리·글자색을 덮는다 */
+#app .gyo-banner { border: 0 !important; margin: 0 0 16px !important; padding: 12px 16px !important; font-size: 13px !important; line-height: 1.5 !important; color: #141414 !important; border-radius: 8px !important; }
+#app #promote-miss.grid { background: none; border: 0; padding: 0; margin: 0; color: inherit; }
 
 /* S25 편제표 PDF: 메뉴·제목 줄·버튼은 빼고 편제표만 */
 @media print {
