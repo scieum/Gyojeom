@@ -1,5 +1,6 @@
 // S21 완료 조건 확인: npm run check:s21 — 과목 고치기·더하기·지우기, 정렬, 빈 표·지난해 편제표로 시작
 import assert from 'node:assert';
+import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { launch, newWork, go, ok } from './check-helpers.mjs';
@@ -65,10 +66,9 @@ try {
   assert.deepEqual(await names(), ['공통국어1', '대수', '지구과학']);
   ok('4: 학기순·교과(군)순 정렬 전환');
 
-  // 지우기 (확인 창에서 '지우기')
-  await page.click('.subject-edit:text("지구과학")');
+  // 지우기: 줄의 휴지통 → 확인 창에서 '지우기' (피그마 261:15690)
   await queue([], [0]);
-  await page.click('#subject-remove');
+  await page.click('.subject-del[aria-label="지구과학 삭제"]');
   await page.waitForFunction(() => !document.body.innerText.includes('지구과학'));
   assert.deepEqual(await names(), ['공통국어1', '대수']);
   ok('5: 지우기 전에 묻고 지움');
@@ -84,6 +84,22 @@ try {
   assert.match(await page.locator('#curriculum-total').innerText(), /창체 18/);
   await page.screenshot({ path: path.join(tmp, 's21.png'), fullPage: true });
   ok('6: 빈 표로 시작하면 과목 0개 + 바로 과목 더하기 칸, 창체 18');
+
+  // 초기화: 먼저 묻고, 지금 편제표는 '초기화 전' 파일로 남기고 시작 화면으로 (사용자 2026-12-29)
+  await go(page, '#/curriculum/standards');
+  await go(page, '#/curriculum');
+  await page.locator('#curriculum-reset').waitFor();
+  await queue([], [1]); // 취소하면 그대로
+  await page.click('#curriculum-reset');
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('#curriculum-start-empty').count(), 0);
+  await queue([], [0]);
+  await page.click('#curriculum-reset');
+  await page.locator('#curriculum-start-empty').waitFor();
+  const dir = path.join(tmp, 'works');
+  assert.ok(fs.readdirSync(dir).some((f) => /^2027학년도_입학_편제표 \(초기화 전 .+\)\.gyojeom$/.test(f)), '초기화 전 파일이 남아야 해요');
+  assert.ok(!fs.existsSync(path.join(dir, '2027학년도_입학_편제표.gyojeom')));
+  ok('7: 초기화는 묻고, 이전 편제표를 남긴 뒤 시작 화면으로');
 
   console.log(`\nS21 완료 조건 통과. 화면 캡처: ${path.join(tmp, 's21.png')}`);
 } finally {

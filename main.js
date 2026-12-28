@@ -710,6 +710,25 @@ handle('curriculum:remove-subject', async (event, workFile, id) => {
   return { ok: true };
 });
 
+// 편제표 초기화 (사용자 2026-12-29): 먼저 묻고, 지금 파일은 같은 폴더에 '초기화 전' 이름으로 옮겨 둔다 (되살릴 수 있게)
+handle('curriculum:reset', async (event, workFile) => {
+  const doc = w.readDoc(workFile);
+  const file = curriculum.curriculumPath(workFile, doc.work);
+  const cur = curriculum.readCurriculum(file);
+  if (!cur) return { error: '초기화할 편제표가 없어요.' };
+  const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '');
+  const backup = file.replace(/\.gyojeom$/, ` (초기화 전 ${stamp}).gyojeom`);
+  const answer = await dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender), {
+    type: 'warning', buttons: ['초기화', '취소'], defaultId: 1, cancelId: 1,
+    message: '편제표를 초기화할까요?',
+    detail: `과목 ${cur.subjects.length}개와 선택 그룹 ${cur.groups.length}개, 창체 시수를 모두 지우고 처음부터 시작해요.
+지금 편제표는 같은 폴더에 남겨 둬요: ${path.basename(backup)}`,
+  });
+  if (answer.response !== 0) return { canceled: true };
+  fs.renameSync(file, backup);
+  return { ok: true, backup };
+});
+
 // S22 선택 그룹 설정: 학급수, 그룹(이름·학기·택 n·학점), 과목별 개설반수·담당교과
 handle('curriculum:save-groups', (event, workFile, input) => {
   const doc = w.readDoc(workFile);

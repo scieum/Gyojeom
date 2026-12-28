@@ -407,9 +407,10 @@ async function showCurriculum(error, edit) {
         const editing = edit && x.id === edit.id;
         const tr = editing ? 'bg-[#edf2ff]' : ''; // 그룹 색은 줄 전체가 아니라 그 학기 칸에만 (사용자 결정)
         const last = i === part.length - 1 || part[i + 1].category !== x.category; // 교과(군) 끝 줄은 피그마처럼 1px 더 (구분선)
-        out += `<tr class="${tr} ${last ? 'gyo-last' : ''}">${pi === 0 && i === 0 ? lead : ''}${first ? `<td rowspan="${span}" class="${line} gyo-top whitespace-normal break-keep pl-2 pr-1"><div class="gyo-stick">${esc(x.category)}</div></td>` : ''}
+        out += `<tr class="${tr} ${editing ? '' : 'subj-row'} ${last ? 'gyo-last' : ''}">${pi === 0 && i === 0 ? lead : ''}${first ? `<td rowspan="${span}" class="${line} gyo-top whitespace-normal break-keep pl-2 pr-1"><div class="gyo-stick">${esc(x.category)}</div></td>` : ''}
           <td class="${line}">${typeTag(x.type)}</td>
-          <td class="${line} pl-2">${editing ? `<div class="flex items-center gap-1">${cellIn('f-name', v.name, 'text-left')}<button type="button" id="subject-remove" class="shrink-0 rounded-lg px-2 text-[12px] text-[#e03131] hover:bg-white">지우기</button></div>` : `<button type="button" class="subject-edit text-left hover:text-[#4c6ef5]" data-id="${x.id}">${esc(x.name)}</button>`}${marks(x)}</td>
+          <td class="${line} pl-2 ${editing ? '' : 'pr-1'}">${editing ? `${cellIn('f-name', v.name, 'text-left')}${marks(x)}` : `<div class="flex items-center gap-2"><span class="min-w-0 whitespace-normal break-keep"><button type="button" class="subject-edit text-left hover:text-[#4c6ef5]" data-id="${x.id}">${esc(x.name)}</button>${marks(x)}</span>
+            <span class="row-tools ml-auto flex shrink-0 gap-1"><button type="button" class="subject-pen" data-id="${x.id}" title="수정" aria-label="${esc(x.name)} 수정"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.5l3 3L6 13H3v-3z M9 4l3 3"/></svg></button><button type="button" class="subject-del" data-id="${x.id}" title="삭제" aria-label="${esc(x.name)} 삭제"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg></button></span></div>`}</td>
           <td class="${line} text-center tabular-nums">${editing ? cellIn('f-credit', v.credit) : x.credit}</td>
           ${editing ? v.sems.map((n, k) => `<td class="${line}">${cellIn(`f-sem-${k}`, n || '')}</td>`).join('') : merge ? (i === 0 ? semCells(part.length) : '') : x.sems.map((n, k) => (k === sem ? `<td class="${line} ${bg} text-center tabular-nums">${n || ''}</td>` : num(n))).join('')}
           <td class="${line}"></td></tr>`;
@@ -486,7 +487,7 @@ async function showCurriculum(error, edit) {
         <button id="curriculum-copy" class="${btnGhost}">지난해 편제표 복사</button>
         <button id="curriculum-start-empty" class="${btnGhost}">빈 표로 시작</button>
         <button id="curriculum-ai" class="${btnGhost}">다른 양식 편제표 읽기 (AI)</button></div></div></div>`;
-  app.replaceChildren(el(`<section class="gyo-full">${workHeader('편제표', { action: s ? `<a href="#/curriculum/view" id="curriculum-export" class="${btnGhost}">내보내기</a>` : '' })}
+  app.replaceChildren(el(`<section class="gyo-full">${workHeader('편제표', { action: s ? `<button type="button" id="curriculum-reset" class="${btnGhost}">초기화</button><a href="#/curriculum/view" id="curriculum-export" class="${btnGhost}">내보내기</a>` : '' })}
     ${error ? `<p id="curriculum-error" class="mx-4 mt-3 rounded-lg bg-[#fff0f0] p-3 text-[#e03131]" role="alert">${esc(error)}</p>` : ''}
     ${s ? (edit ? `<form id="subject-form" class="flex min-h-0 flex-1 flex-col">${view}</form>` : view) : empty}</section>`));
   const on = (id, fn) => document.getElementById(id)?.addEventListener('click', fn);
@@ -506,7 +507,9 @@ async function showCurriculum(error, edit) {
     const close = (e) => { if (e.key === 'Escape') { document.removeEventListener('keydown', close); if (document.getElementById('subject-form')) showCurriculum(); } };
     document.addEventListener('keydown', close);
   }
-  document.querySelectorAll('.subject-edit').forEach((b) => b.addEventListener('click', () => showCurriculum(null, { id: Number(b.dataset.id) })));
+  document.querySelectorAll('.subject-edit, .subject-pen').forEach((b) => b.addEventListener('click', () => showCurriculum(null, { id: Number(b.dataset.id) })));
+  document.querySelectorAll('.subject-del').forEach((b) => b.addEventListener('click', async () => { const res = await window.gyojeom.removeSubject(current.filePath, Number(b.dataset.id)); if (!res.canceled) showCurriculum(res.error); }));
+  on('curriculum-reset', async () => { const res = await window.gyojeom.resetCurriculum(current.filePath); if (!res.canceled) showCurriculum(res.error); });
   document.getElementById('f-area')?.addEventListener('change', (e) => {
     const pick = e.target.value === '학생선택';
     document.getElementById('f-group').disabled = !pick;
@@ -532,7 +535,6 @@ async function showCurriculum(error, edit) {
       list.innerHTML = candidates(hit.category);
     });
   }
-  on('subject-remove', async () => { const res = await window.gyojeom.removeSubject(current.filePath, subj.id); if (!res.canceled) showCurriculum(res.error); });
   document.getElementById('subject-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const val = (id) => document.getElementById(id).value;

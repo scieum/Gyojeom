@@ -148,6 +148,30 @@ const CASES = [
     },
   },
   {
+    // 피그마 261:15690: 과목 줄에 마우스를 올리면 줄 바탕과 수정·삭제 아이콘이 진해짐 (사용자 2026-12-29)
+    name: 'curriculum-hover', ref: 'curriculum-hover.png', max: 0.021, region: PANEL,
+    async setup(ctx) {
+      if (!current) await CASES[0].setup(ctx);
+      await ctx.page.keyboard.press('Escape');
+      await go(ctx.page, '#/curriculum/standards'); // 고치는 중이던 표를 새로 그리게 다른 탭에 다녀온다
+      await go(ctx.page, '#/curriculum');
+      await ctx.page.locator('#curriculum-table').waitFor();
+      const box = await ctx.page.locator('button.subject-edit:text-is("문학")').boundingBox();
+      await ctx.page.mouse.move(box.x + 300, box.y + box.height / 2);
+    },
+  },
+  {
+    // 제목 줄 오른쪽 초기화·내보내기 (116:378). 탭 개수는 사용자 결정으로 시안보다 많아 버튼 칸만 본다
+    name: 'curriculum-title', ref: 'curriculum.png', max: 0.021, region: { x: 820, y: 9, width: 171, height: 47 },
+    async setup(ctx) {
+      if (!current) await CASES[0].setup(ctx);
+      await go(ctx.page, '#/curriculum/standards');
+      await go(ctx.page, '#/curriculum');
+      await ctx.page.locator('#curriculum-table').waitFor();
+      await ctx.page.mouse.move(5, 715);
+    },
+  },
+  {
     name: 'curriculum-groups', ref: 'curriculum-groups.png', max: 0.021, region: PANEL,
     async setup(ctx) {
       if (!current) await CASES[0].setup(ctx);
