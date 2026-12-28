@@ -74,8 +74,8 @@ test('S6: 넣을 수 없는 과목은 미배정으로 남김', () => {
 test('S7: 시간 겹침과 분반 꽉 참을 구분해 이유를 붙임', () => {
   const doc = {
     student: [{ student_no: '1', name: '학생001' }, { student_no: '2', name: '학생002' }, { student_no: '3', name: '학생003' }],
-    subject: [{ id: 1, name: '물리학Ⅱ', group: 'G', pick: 2 }, { id: 2, name: '화학Ⅱ', group: 'G', pick: 2 }],
-    // 학생002·003이 화학Ⅱ 한 자리를 다툼 → 한 명은 꽉 참
+    subject: [{ id: 1, name: '역학과 에너지', group: 'G', pick: 2 }, { id: 2, name: '물질과 에너지', group: 'G', pick: 2 }],
+    // 학생002·003이 물질과 에너지 한 자리를 다툼 → 한 명은 꽉 참
     enrollment: [{ student_no: '1', subject_id: 1 }, { student_no: '1', subject_id: 2 }, { student_no: '2', subject_id: 2 }, { student_no: '3', subject_id: 2 }],
     section: [{ id: 1, subject_id: 1, index: 1, block: 1, max_size: null }, { id: 2, subject_id: 2, index: 1, block: 1, max_size: 1 }],
     block_group: [{ group: 'G', pick: 2, blocks: 2 }],
@@ -84,8 +84,8 @@ test('S7: 시간 겹침과 분반 꽉 참을 구분해 이유를 붙임', () => 
   s.assignStudents(doc);
   const d = s.unassignedDetails(doc);
   assert.equal(d.length, 2);
-  assert.ok(d.some((x) => /물리학Ⅱ ↔ 화학Ⅱ 시간 겹침|화학Ⅱ ↔ 물리학Ⅱ 시간 겹침/.test(x.reason)));
-  assert.ok(d.some((x) => ['2', '3'].includes(x.student_no) && x.reason === '화학Ⅱ 분반이 꽉 참'));
+  assert.ok(d.some((x) => /역학과 에너지 ↔ 물질과 에너지 시간 겹침|물질과 에너지 ↔ 역학과 에너지 시간 겹침/.test(x.reason)));
+  assert.ok(d.some((x) => ['2', '3'].includes(x.student_no) && x.reason === '물질과 에너지 분반이 꽉 참'));
 });
 
 test('S8: 같은 과목 안에서만, 시간 겹침·최대 인원이면 못 옮김', () => {

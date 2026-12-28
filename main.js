@@ -6,6 +6,7 @@ const enroll = require('./lib/enroll');
 const promote = require('./lib/promote');
 const sections = require('./lib/sections');
 const schedule = require('./lib/schedule');
+const curriculum = require('./lib/curriculum');
 const exporter = require('./lib/export');
 
 // 자동 확인(scripts/check-s1.mjs)이 실제 최근 작업 목록을 건드리지 않도록 저장 위치를 바꿀 수 있게 한다.
@@ -13,18 +14,33 @@ if (process.env.GYOJEOM_USER_DATA) app.setPath('userData', process.env.GYOJEOM_U
 
 const recentPath = () => path.join(app.getPath('userData'), 'recent.json');
 
+const { fileMessage } = require('./lib/feedback');
+
+function handle(channel, action) {
+  ipcMain.handle(channel, async (...args) => {
+    try {
+      return await action(...args);
+    } catch (error) {
+      const message = fileMessage(error, channel);
+      if (channel === 'groups:save' || channel === 'sections:save') return { errors: [message] };
+      if (channel === 'export:neis') return { error: message + ' 일부 파일만 저장됐을 수 있으니 새 폴더에 다시 내보내 주세요.' };
+      return { error: message };
+    }
+  });
+}
+
 function toItem(filePath) {
   try {
     const work = w.readWork(filePath);
     return { filePath, title: w.workTitle(work), work };
-  } catch {
-    return null;
+  } catch (error) {
+    return { filePath, title: path.basename(filePath), error: fileMessage(error) };
   }
 }
 
-ipcMain.handle('recent:list', () => w.loadRecent(recentPath()).map(toItem).filter(Boolean));
+handle('recent:list', () => w.loadRecent(recentPath()).map(toItem));
 
-ipcMain.handle('work:create', async (event, input) => {
+handle('work:create', async (event, input) => {
   const error = w.validateWork(input);
   if (error) return { error };
 
@@ -55,7 +71,7 @@ ipcMain.handle('work:create', async (event, input) => {
 });
 
 // 화면이 작업 내용을 다시 그릴 때 쓰는 요약
-ipcMain.handle('work:get', (event, filePath) => {
+handle('work:get', (event, filePath) => {
   const doc = w.readDoc(filePath);
   return {
     filePath, title: w.workTitle(doc.work), work: doc.work, students: doc.student,
@@ -69,7 +85,7 @@ ipcMain.handle('work:get', (event, filePath) => {
 });
 
 // S9 편성안 확정 / 확정 풀기
-ipcMain.handle('work:confirm', (event, filePath, on) => {
+handle('work:confirm', (event, filePath, on) => {
   const doc = w.readDoc(filePath);
   if (on) {
     if (doc.work.confirmed_at) return { ok: true };
@@ -81,7 +97,7 @@ ipcMain.handle('work:confirm', (event, filePath, on) => {
 });
 
 // S2 수강신청 결과 파일 올리기
-ipcMain.handle('enroll:upload', async (event, filePath) => {
+handle('enroll:upload', async (event, filePath) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const doc = w.readDoc(filePath);
   try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
@@ -118,7 +134,7 @@ ipcMain.handle('enroll:upload', async (event, filePath) => {
 });
 
 // S3 진급반 결과 파일 올리기
-ipcMain.handle('promote:upload', async (event, filePath) => {
+handle('promote:upload', async (event, filePath) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const doc = w.readDoc(filePath);
   try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
@@ -141,7 +157,7 @@ ipcMain.handle('promote:upload', async (event, filePath) => {
 });
 
 // S4 시간 묶음 개수와 과목별 분반 수 저장
-ipcMain.handle('sections:save', async (event, filePath, input) => {
+handle('sections:save', async (event, filePath, input) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const doc = w.readDoc(filePath);
   try { w.assertEditable(doc); } catch (e) { return { errors: [e.message] }; }
@@ -154,7 +170,7 @@ ipcMain.handle('sections:save', async (event, filePath, input) => {
       defaultId: 1,
       cancelId: 1,
       message: '이미 자동 편성한 결과가 있어요. 바꿀까요?',
-      detail: '분반 수나 시간 묶음을 바꾸면 이전 자동 편성 결과가 지워져요.',
+      detail: '저장하면 시간 묶음 배치와 학생 배정이 지워져요. 손으로 옮긴 결과도 사라져요.',
     });
     if (answer.response !== 0) return { canceled: true };
   }
@@ -163,7 +179,7 @@ ipcMain.handle('sections:save', async (event, filePath, input) => {
 });
 
 // S18 선택 묶음 고치기
-ipcMain.handle('groups:save', async (event, filePath, input) => {
+handle('groups:save', async (event, filePath, input) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const doc = w.readDoc(filePath);
   try { w.assertEditable(doc); } catch (e) { return { errors: [e.message] }; }
@@ -185,7 +201,7 @@ ipcMain.handle('groups:save', async (event, filePath, input) => {
 });
 
 // S5 분반을 시간 묶음에 놓기 (자동)
-ipcMain.handle('blocks:place', async (event, filePath) => {
+handle('blocks:place', async (event, filePath) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const doc = w.readDoc(filePath);
   try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
@@ -206,7 +222,7 @@ ipcMain.handle('blocks:place', async (event, filePath) => {
 });
 
 // S17 분반 하나를 손으로 시간 묶음에 놓기
-ipcMain.handle('blocks:set', async (event, filePath, sectionId, block) => {
+handle('blocks:set', async (event, filePath, sectionId, block) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const doc = w.readDoc(filePath);
   try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
@@ -228,7 +244,7 @@ ipcMain.handle('blocks:set', async (event, filePath, sectionId, block) => {
 });
 
 // S6 학생을 분반에 배정하고 미배정 세기
-ipcMain.handle('assign:run', async (event, filePath) => {
+handle('assign:run', async (event, filePath) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const doc = w.readDoc(filePath);
   try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
@@ -249,7 +265,7 @@ ipcMain.handle('assign:run', async (event, filePath) => {
 });
 
 // S11 나이스 학생편성 자료 저장 (확정된 작업만)
-ipcMain.handle('export:neis', async (event, filePath, opts) => {
+handle('export:neis', async (event, filePath, opts) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const doc = w.readDoc(filePath);
   if (!doc.work.confirmed_at) return { error: '먼저 편성안을 확정해 주세요.' };
@@ -257,14 +273,15 @@ ipcMain.handle('export:neis', async (event, filePath, opts) => {
     course: String(opts.course ?? '').trim(), track: String(opts.track ?? '').trim(),
     dept: String(opts.dept ?? '').trim(), pad: Boolean(opts.pad),
   };
-  if (!o.course || !o.track || !o.dept) return { error: '과정, 계열, 학과를 모두 넣어 주세요.' };
+  const missing = Object.entries({ course: '과정', track: '계열', dept: '학과' }).filter(([key]) => !o[key]);
+  if (missing.length) return { error: `비어 있는 칸에 값을 넣어 주세요. (${missing.map(([, label]) => label).join(' · ')})`, field: missing[0][0] };
   const pick = await dialog.showOpenDialog(win, { title: '나이스 자료를 저장할 폴더 고르기', properties: ['openDirectory', 'createDirectory'] });
   if (pick.canceled || !pick.filePaths[0]) return { canceled: true };
   const folder = path.join(pick.filePaths[0], `나이스_학생편성_${doc.work.school_year}학년도_${doc.work.grade}학년`);
   if (fs.existsSync(folder) && fs.readdirSync(folder).length > 0) {
     const answer = await dialog.showMessageBox(win, {
       type: 'warning', buttons: ['덮어쓰기', '취소'], defaultId: 1, cancelId: 1,
-      message: '이미 나이스 자료 폴더가 있어요. 덮어쓸까요?', detail: folder,
+      message: '이미 나이스 자료 폴더가 있어요. 덮어쓸까요?', detail: `같은 이름의 파일은 바뀌고 이전에 만든 다른 파일은 남아요. 따로 보관하려면 취소하고 새 폴더를 골라 주세요.\n${folder}`,
     });
     if (answer.response !== 0) return { canceled: true };
   }
@@ -276,15 +293,16 @@ ipcMain.handle('export:neis', async (event, filePath, opts) => {
 });
 
 // S8 한 학생의 분반 보기 / 같은 과목의 다른 분반으로 옮기기
-ipcMain.handle('assign:student', (event, filePath, no) => {
+handle('assign:student', (event, filePath, no) => {
   const doc = w.readDoc(filePath);
   const rows = schedule.studentPlan(doc, String(no).trim());
-  if (rows.length === 0) return { error: '그 학번으로 배정된 학생이 없어요.' };
+  if (!String(no).trim()) return { error: '수강신청 결과에 적힌 학번을 넣어 주세요.' };
+  if (rows.length === 0) return { error: '그 학번으로 배정된 학생이 없어요. 수강신청 결과의 학번과 일치하는지 확인해 주세요.' };
   const st = doc.student.find((s) => s.student_no === String(no).trim());
   return { name: st ? st.name : '', rows };
 });
 
-ipcMain.handle('assign:move', (event, filePath, no, subjectId, sectionId) => {
+handle('assign:move', (event, filePath, no, subjectId, sectionId) => {
   const doc = w.readDoc(filePath);
   try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
   const why = schedule.moveStudent(doc, String(no), Number(subjectId), Number(sectionId));
@@ -293,11 +311,47 @@ ipcMain.handle('assign:move', (event, filePath, no, subjectId, sectionId) => {
   return { ok: true };
 });
 
-ipcMain.handle('work:open', (event, filePath) => {
-  const item = toItem(filePath);
-  if (!item) return { error: '작업 파일을 열 수 없어요. 옮겨졌거나 지워졌을 수 있어요.' };
+handle('work:open', (event, filePath) => {
+  const work = w.readWork(filePath);
+  const item = { filePath, title: w.workTitle(work), work };
   w.addRecent(recentPath(), filePath);
   return item;
+});
+
+// S20 편제표: 입학년도마다 작업 파일과 같은 폴더에 하나 (decisions 18)
+handle('curriculum:get', (event, workFile) => {
+  const doc = w.readDoc(workFile);
+  const file = curriculum.curriculumPath(workFile, doc.work);
+  const cur = curriculum.readCurriculum(file);
+  return { entryYear: curriculum.entryYearOf(doc.work), file, summary: cur ? curriculum.curriculumSummary(cur) : null };
+});
+
+handle('curriculum:import', async (event, workFile) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const doc = w.readDoc(workFile);
+  const file = curriculum.curriculumPath(workFile, doc.work);
+  const pick = await dialog.showOpenDialog(win, {
+    title: '나이스에서 내려받은 편제 파일 고르기',
+    properties: ['openFile'],
+    filters: [{ name: '엑셀', extensions: ['xlsx'] }],
+  });
+  if (pick.canceled || !pick.filePaths[0]) return { canceled: true };
+  if (fs.existsSync(file)) {
+    const answer = await dialog.showMessageBox(win, {
+      type: 'warning', buttons: ['새로 읽기', '취소'], defaultId: 1, cancelId: 1,
+      message: '이미 만든 편제표가 있어요. 이 파일로 새로 읽을까요?',
+      detail: '지금 편제표는 이 파일 내용으로 바뀌어요.',
+    });
+    if (answer.response !== 0) return { canceled: true };
+  }
+  try {
+    const parsed = await curriculum.readCurriculumFile(pick.filePaths[0]);
+    curriculum.writeCurriculum(file, curriculum.newCurriculum(curriculum.entryYearOf(doc.work), parsed, path.basename(pick.filePaths[0])));
+    return { ok: true };
+  } catch (e) {
+    if (e instanceof enroll.ParseError) return { error: e.message };
+    throw e;
+  }
 });
 
 const characterColors = Object.keys(require('./src/brand/characters').colors);

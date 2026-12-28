@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gyojeom · Windows 설치 미리보기</title>
 <style>
+/*MOTION*/
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eef0f4;color:#141414;font:14px/1.6 "IBM Plex Sans KR",Pretendard,"Malgun Gothic",sans-serif;word-break:keep-all}
 button,select,input{font:inherit;cursor:pointer;color:inherit}
@@ -20,6 +21,7 @@ main{width:min(640px,calc(100vw - 32px));margin:24px auto}
 .brand::after{left:-17px;bottom:-161px}
 .brand .logo{position:absolute;top:26px;left:24px;width:112.5px}
 .brand .mascot{width:190px;display:block}
+.mascot svg{display:block;width:100%;height:auto}
 .brand small{position:absolute;bottom:24px;left:26px;font-size:12px;color:#58698d}
 .brand i{position:absolute;background:#a8c2ff;width:7px;height:7px;border-radius:50%;left:38px;top:281px}
 .brand i:last-child{left:176px;top:116px;width:9px;height:9px}
@@ -66,6 +68,14 @@ const assets = /*ASSETS*/ {};
 const scene = document.querySelector('#scene'), view = document.querySelector('#view');
 const prefs = { desktop:true, associate:false };
 let value = 0, timer, state, result;
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
+function syncBlocks(){
+  if(state!=='running'||motion.matches)return;
+  for(const animation of view.querySelector('.mascot').getAnimations({subtree:true})){
+    if(animation.playState==='paused')animation.currentTime=value*10;
+  }
+}
+motion.addEventListener('change',syncBlocks);
 const option = (id, label) => '<label><input type="checkbox" id="'+id+'" '+(prefs[id]?'checked':'')+'>'+label+'</label>';
 const button = (to,label,primary=false) => '<button data-go="'+to+'" class="'+(primary?'primary':'')+'">'+label+'</button>';
 const note = (title, text) => '<div class="note"><strong>'+title+'</strong>'+text+'</div>';
@@ -87,12 +97,13 @@ const views = {
     button('closed','닫기')+button('retry','다시 시도',true)],
 };
 function update(){
+  syncBlocks();
   document.querySelector('progress').value=value;
-  document.querySelector('#percent').textContent=value+'%';
+  document.querySelector('#percent').textContent=Math.floor(value)+'%';
   document.querySelector('#task').textContent=value<18?'설치 준비 중':value<78?'프로그램 파일 복사 중':value<94?'시작 메뉴 등록 중':'설치 마무리 중';
 }
 function show(next, focus=true){
-  clearInterval(timer);
+  cancelAnimationFrame(timer);
   const prev=state;
   if(next==='retry'){value=0;next='running'}
   if(next==='launch'){result='교점을 여는 단계입니다.';next='closed'}
@@ -103,12 +114,19 @@ function show(next, focus=true){
     view.innerHTML='<div class="end"><h1>미리보기 종료</h1><p>'+result+'<br>실제 설치와 실행은 하지 않았어요.</p>'+button('start','처음부터 보기',true)+'</div>';
   }else{
     const [pose,title,desc,detail,actions]=views[next]();
-    view.innerHTML='<div class="brand"><img class="logo" alt="Gyojeom" src="'+assets.logo+'"><img class="mascot" alt="" src="'+assets[pose]+'"><small>Windows　·　v'+assets.version+'</small><i></i><i></i></div>'+
+    view.innerHTML='<div class="brand"><img class="logo" alt="Gyojeom" src="'+assets.logo+'"><div class="mascot" data-pose="'+pose+'">'+assets[pose]+'</div><small>Windows　·　v'+assets.version+'</small><i></i><i></i></div>'+
       '<div class="content"><div class="top"><button class="close" aria-label="닫기" data-go="'+(next==='running'?'cancel':next==='cancel'?'running':'closed')+'">×</button></div>'+
       '<h1 tabindex="-1">'+title+'</h1><p>'+desc+'</p><div class="detail">'+detail+'</div><footer>'+actions+'</footer></div>';
     if(next==='running'){
       update();
-      timer=setInterval(()=>{value=Math.min(100,value+1);update();if(value===100)show('done')},85);
+      const start=performance.now()-value*85;
+      function advance(){
+        value=Math.min(100,(performance.now()-start)/85);
+        update();
+        if(value===100)show('done');
+        else timer=requestAnimationFrame(advance);
+      }
+      timer=requestAnimationFrame(advance);
     }
   }
   if(focus)(view.querySelector('h1[tabindex]')||view.querySelector('.primary')).focus({preventScroll:true});

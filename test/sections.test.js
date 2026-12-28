@@ -5,8 +5,8 @@ const { validateSections, applySections, sectionsSummary } = require('../lib/sec
 const doc = () => ({
   work: {},
   subject: [
-    { id: 1, name: '물리학Ⅱ', group: '1학기 [택2]', pick: 2 },
-    { id: 2, name: '화학Ⅱ', group: '1학기 [택2]', pick: 2 },
+    { id: 1, name: '역학과 에너지', group: '1학기 [택2]', pick: 2 },
+    { id: 2, name: '물질과 에너지', group: '1학기 [택2]', pick: 2 },
     { id: 3, name: '기하', group: '1학기 [택2]', pick: 2 },
   ],
   enrollment: [{ student_no: 'a', subject_id: 1 }, { student_no: 'a', subject_id: 2 }, { student_no: 'b', subject_id: 1 }],
@@ -23,8 +23,8 @@ test('시간 묶음 기본값은 고를 개수', () => {
 
 test('시간 묶음이 고를 개수보다 적거나 분반 수가 비면 막음', () => {
   assert.match(validateSections(doc(), input('1')).join(), /고를 개수\(2\)보다 적어요/);
-  assert.match(validateSections(doc(), input('2', ['', '1', '0'])).join(), /물리학Ⅱ: 분반 수/);
-  assert.match(validateSections(doc(), input('2', ['1', '0', '0'])).join(), /화학Ⅱ: 분반 수를 1 이상/); // 신청자가 있는데 0개
+  assert.match(validateSections(doc(), input('2', ['', '1', '0'])).join(), /역학과 에너지: 분반 수/);
+  assert.match(validateSections(doc(), input('2', ['1', '0', '0'])).join(), /물질과 에너지: 분반 수를 1 이상/); // 신청자가 있는데 0개
   assert.deepEqual(validateSections(doc(), input('3')), []);
 });
 
@@ -44,7 +44,7 @@ test('S16: 분반별 정원 — 고르게 나눈 값, 하나 또는 분반 수�
   assert.deepEqual(evenSplit(30, 3), [10, 10, 10]);
   assert.match(validateSections(doc(), input('3', ['2', '1', '0'], ['1, 2, 3', '', ''])).join(), /분반 수\(2\)만큼/);
   assert.match(validateSections(doc(), input('3', ['2', '1', '0'], ['1, 0', '', ''])).join(), /1 이상의 숫자/);
-  const d = doc(); // 물리학Ⅱ 신청 2명
+  const d = doc(); // 역학과 에너지 신청 2명
   applySections(d, input('3', ['2', '1', '0'], ['1, 1', '', '']));
   assert.deepEqual(d.section.filter((x) => x.subject_id === 1).map((x) => x.max_size), [null, null]); // 고르게 나눈 값 그대로
   applySections(d, { ...input('3', ['2', '1', '0'], ['2, 1', '', '']), classSize: '25' });

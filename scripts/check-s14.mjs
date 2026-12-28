@@ -26,14 +26,14 @@ try {
   }
   ok('1: 어느 작업 화면이든 왼쪽에 주제별 메뉴 8개');
 
-  // 아무 메뉴나 바로 열림 (아직 없는 기능은 '준비 중')
+  // 수강신청 결과가 있어도 편제표를 별도로 시작할 수 있다.
   await page.click('#nav-curriculum');
-  await page.locator('#soon').waitFor();
+  await page.locator('#curriculum-empty #curriculum-import').waitFor();
   await page.click('#nav-sections');
   await page.locator('#sections-form').waitFor();
   await page.click('#nav-export');
   await page.waitForFunction(() => location.hash === '#/work/export');
-  ok('2: 편제표(준비 중) → 분반 → 내보내기를 순서 없이 바로 엶');
+  ok('2: 편제표 → 분반 → 내보내기를 순서 없이 바로 엶');
 
   // 미배정이 있으면 배정 옆 빨간 숫자 + 맨 아래 '다음: 미배정 N명 배정'
   await page.locator('#nav-count-assign').waitFor();

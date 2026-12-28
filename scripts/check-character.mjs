@@ -19,6 +19,7 @@ try {
   await page.locator('#recent-empty').waitFor();
   await capture('welcome');
   await page.click('#profile-open');
+  await page.locator('#color-picker input').first().waitFor({ state: 'attached' });
   const choices = page.locator('#color-picker input');
   assert.equal(await choices.count(), 6);
   for (const [id, [name, light]] of Object.entries(art.colors)) {

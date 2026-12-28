@@ -8,15 +8,19 @@
   <link rel="icon" type="image/svg+xml" href="brand/icon.svg" sizes="any">
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="brand/appearance.css">
+  <link rel="stylesheet" href="brand/motion.css">
+  <link rel="stylesheet" href="interaction.css">
 </head>
-<body class="bg-gray-50 text-gray-900">
+<body>
   <div class="flex min-h-screen">
     <nav id="side" hidden class="sticky top-0 flex h-screen w-[180px] shrink-0 flex-col gap-0.5 bg-[#f3f3f3] p-2 text-[13px]" aria-label="메뉴"></nav>
-    <main id="app" class="mx-auto w-full max-w-2xl p-8"></main>
+    <main id="app" class="min-w-0 flex-1"></main>
   </div>
   <script src="brand/characters.js"></script>
   <script src="brand/appearance.js"></script>
   <script src="brand/navigation.js"></script>
+  <dialog id="tour" aria-labelledby="tour-title"></dialog>
+  <script src="interaction.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

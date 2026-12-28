@@ -1,0 +1,113 @@
+// Synthetic school test. The fixture and all exported files stay in a temporary profile.
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import fs from 'node:fs';
+import { launch } from './check-helpers.mjs';
+import fixtures from './fixtures.js';
+import schedule from '../lib/schedule.js';
+
+const ctx = await launch('interactions');
+const {page, tmp, app, queue} = ctx;
+const errors = [];
+page.on('pageerror', e => errors.push(e.message));
+page.setDefaultTimeout(8500);
+const see = s => page.locator(s).first().waitFor();
+const shot = async name => {
+  if (process.env.GYOJEOM_PREVIEWS) {
+    await page.waitForFunction(()=>!document.getAnimations().some(a=>a.effect?.getTiming().duration<=200 && a.playState==='running'));
+    await page.screenshot({path:path.join(process.env.GYOJEOM_PREVIEWS, name + '.png')});
+  }
+};
+const next = () => page.click('#tour [data-action=next]');
+const width = n => page.waitForFunction(w=>document.getElementById('side').offsetWidth===w,n);
+try {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await see('#intro');
+  await shot('home');
+  await page.click('#intro-tour');
+  await next();
+  await page.waitForFunction(()=>document.querySelector('#tour-title').innerText.includes('학생 자료'));
+  await page.waitForFunction(()=>document.querySelector('#tour').getAnimations().length===0);
+  await shot('guide');
+  await page.click('#tour [data-action=back]');
+  await page.keyboard.press('Escape');
+  await page.click('#intro-skip');
+  await page.reload();
+  await see('#recent-empty');
+  assert.equal(await page.locator('#intro').count(),0);
+  await page.click('#tour-open');
+  await next(); await next(); await next();
+  await see('#new-form');
+  console.log('OK: onboarding, back, Esc, dismissal, replay and direct start');
+  const enroll = path.join(tmp,'test.xlsx'), promote = path.join(tmp,'promotion.xlsx');
+  await fixtures.makeEnrollXlsx(enroll);
+  await fixtures.makePromoteXlsx(promote);
+  await queue([tmp,promote,enroll]);
+  await page.fill('#school-year','2027');
+  await page.selectOption('#grade','3');
+  await page.click('#create');
+  await page.click('#side-toggle');
+  await width(48);
+  await page.click('#nav-students');
+  await see('#enroll-pick');
+  await width(48);
+  await shot('rail');
+  await page.click('a[href="#/work/upload/promote"]');
+  await page.click('#promote-pick');
+  await see('#promote-waiting');
+  await page.click('#nav-students');
+  await page.click('#enroll-pick');
+  await see('#enroll-summary');
+  assert.match(await page.innerText('#enroll-summary'),/201명/);
+  await page.click('#side-toggle');
+  await width(180);
+  await page.click('#nav-sections');
+  await page.fill('#blocks-0','7');
+  await page.fill('#blocks-1','6');
+  await page.fill('#sec-1','2');
+  assert(await page.locator('#exp-1').evaluate(n=>n.getAnimations().some(a=>a.id==='change')));
+  for (const input of await page.locator('input[id^="sec-"]').all()) await input.fill('2');
+  await page.click('#sections-save');
+  await see('#sections-saved');
+  assert.match(await page.innerText('#nav-next'),/시간 묶음/);
+  assert(await page.locator('#notice').evaluate(n=>n.getBoundingClientRect().bottom<=document.querySelector('#group-edit').getBoundingClientRect().top));
+  await shot('save');
+  await page.locator('#notice').waitFor({state:'hidden'});
+  console.log('OK: 48/180px sidebar, reverse upload, estimated class size, auto-dismissed save notice');
+  await page.click('#nav-next');
+  await page.click('#blocks-run');
+  await see('#blocks-result h2');
+  await page.click('#nav-assign');
+  await page.click('#assign-run');
+  await see('#assign-unassigned');
+  const file = path.join(tmp,'2027학년도_3학년.gyojeom');
+  const doc = JSON.parse(fs.readFileSync(file,'utf8'));
+  let move;
+  for (const a of doc.assignment) {
+    const plan = schedule.studentPlan(doc,a.student_no).find(x=>x.subject_id===a.subject_id);
+    const dest = plan.options.find(o=>!schedule.moveStudent(structuredClone(doc),a.student_no,a.subject_id,o.id));
+    if (dest) { move = {...a,to:dest.id}; break; }
+  }
+  assert(move);
+  await page.fill('#move-no',move.student_no);
+  await page.click('#move-form button');
+  const row = '#move-table tr[data-subject="'+move.subject_id+'"]';
+  await page.selectOption(row+' select',String(move.to));
+  await page.click(row+' button');
+  await see('#move-msg');
+  const changed = await page.evaluate(()=>[...document.querySelectorAll('tr')].filter(n=>n.getAnimations().some(a=>a.id==='change')).map(n=>n.dataset.section||'student'));
+  assert.deepEqual(changed.sort(),['student',String(move.section_id),String(move.to)].sort());
+  await shot('moved');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.click('#nav-sections');
+  await page.fill('#sec-1','3');
+  assert.equal(await page.locator('#exp-1').evaluate(n=>n.getAnimations().length),0);
+  await page.click('#side-toggle');
+  await width(48);
+  await page.click('#side a[title="처음으로"]');
+  await see('#recent-list');
+  await page.click('#tour-open');
+  assert.equal(await page.locator('#tour').evaluate(n=>n.getAnimations({subtree:true}).length),0);
+  assert.deepEqual(errors,[]);
+  console.log('OK: moved student, both class rows, reduced motion, collapsed home and help');
+} finally { await app.close(); }

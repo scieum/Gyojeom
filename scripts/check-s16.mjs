@@ -20,7 +20,7 @@ try {
   // 드롭다운으로 원하는 반 인원을 고르면 분반 수와 정원이 채워진다
   await page.selectOption('#class-size', '25');
   assert.equal(await page.inputValue('#sec-1'), String(Math.ceil(c / 25)));
-  ok(`1: 반 인원 25명 → 물리학Ⅱ(신청 ${c}명) 분반 ${Math.ceil(c / 25)}개`);
+  ok(`1: 반 인원 25명 → 역학과 에너지(신청 ${c}명) 분반 ${Math.ceil(c / 25)}개`);
 
   // 분반 2를 넣으면 고르게 나눈 정원이 미리 채워진다
   await page.fill('#sec-1', '2');
