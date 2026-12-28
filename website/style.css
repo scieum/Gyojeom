@@ -63,7 +63,9 @@ figcaption{font-weight:650;font-size:17px;margin-top:16px}
 dialog{border:0;padding:10px;max-width:98vw;max-height:95vh}
 dialog::backdrop{background:#07152fc9}
 dialog form{text-align:right;padding:0 6px 8px}
-dialog img{width:min(1250px,92vw);max-width:none}
+dialog video{display:block;width:min(1250px,92vw);max-height:83vh}
+#play{display:block;margin:20px auto 0;color:#164cb7;font-weight:650;font-size:14px;padding:6px 12px}
+#screen{display:block;background:white}
 .questions{margin-top:48px}
 summary{list-style:none;cursor:pointer;font-size:20px;font-weight:650;align-items:center}
 summary::-webkit-details-marker{display:none}
