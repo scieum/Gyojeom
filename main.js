@@ -564,6 +564,7 @@ function createWindow() {
       sandbox: true,
     },
   });
+  require('./lib/update-controller').attach(app,win,dialog,require('electron').net,ipcMain);
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
 }
 

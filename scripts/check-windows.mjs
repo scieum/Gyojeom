@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import assert from 'node:assert/strict';
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'gyojeom-preview-'));
+fs.mkdirSync(path.join(tmp,'userdata'));
+fs.writeFileSync(path.join(tmp,'userdata','school.json'),JSON.stringify({name:'○○고등학교',kind:'일반고',office:'강원특별자치도교육청',classes:[8,8,8],neis:{course:'주간',track:'일반계',dept:'일반학과'}}));
 const app=await electron.launch({executablePath:path.resolve(process.argv[2]),env:{...process.env,GYOJEOM_USER_DATA:path.join(tmp,'userdata')}});
 try {
   const page=await app.firstWindow();
@@ -24,7 +26,7 @@ try {
   const snap=async name=>{
     await page.mouse.move(1,1);
     await page.waitForTimeout(420);
-    await page.screenshot({path:'website/assets/'+name+'.png'});
+    await page.screenshot({path:path.join(tmp,name+'.png')});
   };
   await prepare({page,tmp,queue},'assign',{enrollFile,promoteFile,blocks:['6','6']});
   await snap('assignment');

@@ -2,8 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { createHash } = require('node:crypto');
-const archiver = require('archiver');
+const os=require('node:os');
 
 async function build() {
   if (process.platform !== 'win32' || process.arch !== 'x64') throw Error('Use Windows x64.');
@@ -14,17 +13,19 @@ async function build() {
   const lock = require('../package-lock.json');
   const out = path.resolve('website/downloads');
   fs.mkdirSync(out,{recursive:true});
-  const name = 'Gyojeom-Windows-x64.zip';
-  const zip = archiver('zip',{zlib:{level:6}});
-  const stream = fs.createWriteStream(path.join(out,name+'.part'));
-  const done = new Promise((resolve,reject)=>{
-    stream.on('close',resolve).on('error',reject);
-    zip.on('warning',reject).on('error',reject);
-  });
-  zip.pipe(stream);
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'gyo-build-'));
+  const stage=path.join(tmp,'Gyojeom');
+  const files=[],dirs=new Set();
+  function target(dest) {
+    const name=path.join(stage,dest);
+    fs.mkdirSync(path.dirname(name),{recursive:true});
+    files.push(dest);
+    for(let folder=path.dirname(dest);folder!=='.';folder=path.dirname(folder)) dirs.add(folder);
+    return name;
+  }
   function add(file,dest) {
     if (!fs.lstatSync(file).isFile() || /\.(gyojeom|xlsx?|xlsm|csv|env)$/i.test(file)) throw Error('Unexpected file: '+file);
-    zip.file(file,{name:'Gyojeom/'+dest});
+    fs.copyFileSync(file,target(dest));
   }
   function walk(folder,prefix,skip) {
     for(const item of fs.readdirSync(folder,{withFileTypes:true})) {
@@ -36,9 +37,9 @@ async function build() {
   }
   walk('node_modules/electron/dist','',n=>n==='default_app.asar');
   const base='resources/app/';
-  zip.append(JSON.stringify({name:pkg.name,productName:'Gyojeom',version:pkg.version,main:pkg.main}),{name:'Gyojeom/'+base+'package.json'});
+  fs.writeFileSync(target(base+'package.json'),JSON.stringify({name:pkg.name,productName:'Gyojeom',version:pkg.version,main:pkg.main}));
   for(const file of git('ls-files','-z','--','main.js','preload.js','src','lib').split('\0').filter(Boolean).concat('src/app.css')) {
-    if (!/\.(css|js|mjs|ico|png|svg|html)$/.test(file)) throw Error('Review '+file);
+    if (!/\.(css|js|mjs|ico|png|svg|html|woff2|txt)$/.test(file)) throw Error('Review '+file);
     add(file,base+file);
   }
   for(const [dir,dep] of Object.entries(lock.packages)) {
@@ -48,14 +49,14 @@ async function build() {
     if(installed.version!==dep.version) throw Error('Run npm ci for '+dir);
     walk(dir,base+dir+'/',n=>['node_modules','.git','.bin','test','tests','__tests__','example','examples'].includes(n));
   }
-  await zip.finalize();
-  await done;
-  const file=path.join(out,name);
-  fs.renameSync(file+'.part',file);
-  const hash=createHash('sha256');
-  for await(const chunk of fs.createReadStream(file)) hash.update(chunk);
-  const meta={version:pkg.version,bytes:fs.statSync(file).size,sha256:hash.digest('hex'),file:name};
-  fs.writeFileSync(path.join(out,'release.js'),'window.gyoRelease = '+JSON.stringify(meta)+';\n');
-  console.log(meta);
+  const cleanup=path.join(tmp,'uninstall.nsh');
+  const line=(op,file)=>op+' "$INSTDIR\\'+file.replaceAll('/','\\').replaceAll('$','$$$$')+'"';
+  fs.writeFileSync(cleanup,files.map(f=>line('Delete',f)).concat([...dirs].sort((a,b)=>b.length-a.length).map(f=>line('RMDir',f))).join('\r\n')+'\r\n');
+  const nsis=process.env.MAKENSIS||'makensis.exe';
+  const output=path.join(out,'Gyojeom-Setup.exe');
+  execFileSync(nsis,['/INPUTCHARSET','UTF8','/V2','/DVERSION='+pkg.version,'/DSTAGE='+stage,'/DOUTPUT='+output,
+    '/DCLEANUP='+cleanup,path.resolve('scripts/installer.nsi')],{stdio:'inherit',windowsHide:true});
+  console.log('Built',output,fs.statSync(output).size);
+  fs.rmSync(tmp,{recursive:true,force:true});
 }
 build().catch(error=>{console.error(error);process.exitCode=1;});

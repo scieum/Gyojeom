@@ -38,17 +38,26 @@ function showErrors(button, id, errors) {
   list.scrollIntoView({ block: 'nearest' });
 }
 
+async function checkUpdate(event) {
+  const button=event.currentTarget;
+  button.disabled=true;
+  button.textContent='확인 중…';
+  try { await window.gyojeom.checkUpdate(); }
+  finally { button.disabled=false; button.textContent='업데이트 확인'; }
+}
+
 async function showHome(error) {
   if (!(await window.gyojeom.getSchool()).school) { location.hash = '#/settings/school'; return; }
   app.replaceChildren(el(`
     <section>
       ${appearance.header()}
-      <a href="#/work/new" id="new-work" class="${btn}">새 작업 만들기</a> <a href="#/settings/school" id="school-link" class="${btnGhost} ml-2">학교 정보</a>
+      <a href="#/work/new" id="new-work" class="${btn}">새 작업 만들기</a> <a href="#/settings/school" id="school-link" class="${btnGhost} ml-2">학교 정보</a> <button class="${btnGhost} ml-2" id="check-update">업데이트 확인</button>
       <h2 class="mt-8 mb-2 font-semibold">최근 작업</h2>
       <div id="recent">불러오는 중…</div>
     </section>`));
   appearance.bind();
   ui.home();
+  document.getElementById('check-update').onclick=checkUpdate;
   const list = await window.gyojeom.listRecent();
   const box = document.getElementById('recent');
   if (!box) return;
@@ -1376,6 +1385,10 @@ function route() {
   else if (h === '#/curriculum/check') showCurriculumCheck();
   else if (h === '#/curriculum/view') showCurriculumView();
   else if (h === '#/curriculum/year') showCurriculumYear();
+  else if (h === '#/work/versions' && current) {
+    app.innerHTML='<section>'+workHeader('교점 업데이트')+'<p class="my-4">새 버전을 5회 미루거나 첫 안내 후 14일이 지나면 자동으로 받습니다. 작업을 마치고 바로가기로 다시 열면 적용됩니다.</p><button id="check-update" class="'+btn+'">업데이트 확인</button></section>';
+    document.getElementById('check-update').onclick=checkUpdate;
+  }
   else if (h in SOON) showSoon(SOON[h]);
   else showHome();
   pendingStudent = undefined;
