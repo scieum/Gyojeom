@@ -109,7 +109,7 @@ function showNew() {
 
 // S14: 주제별 메뉴 (decisions 17, design.md 공통 화면 틀). 번호·자물쇠 없이 아무 메뉴나 바로 연다.
 const MENU = [
-  { key: 'curriculum', name: '편제표', href: '#/curriculum' },
+  { key: 'curriculum', name: '편제표', tabs: [['#/curriculum', '과목표'], ['#/curriculum/groups', '선택 그룹'], ['#/curriculum/standards', '학점 기준']] },
   { key: 'students', name: '학생 자료', tabs: [['#/work/upload/enroll', '수강신청 결과'], ['#/work/upload/promote', '진급반 자료']] },
   { key: 'promote', name: '진급반', href: '#/promote' },
   { key: 'sections', name: '분반', tabs: [['#/work/sections', '분반 수'], ['#/work/blocks', '시간 묶음'], ['#/work/headcount', '인원표']] },
@@ -119,7 +119,7 @@ const MENU = [
   { key: 'export', name: '내보내기', href: '#/work/export' },
 ];
 const MORE = [{ key: 'versions', name: '버전', href: '#/work/versions' }, { key: 'backup', name: '백업', href: '#/work/backup' }, { key: 'ai', name: 'AI 연결', href: '#/settings/ai' }, { key: 'profile', name: '프로필', href: '#/settings/profile' }];
-const SOON = Object.fromEntries([...MENU, ...MORE].filter((m) => m.href && !['#/work/export', '#/settings/profile', '#/curriculum'].includes(m.href)).map((m) => [m.href, m.name]));
+const SOON = Object.fromEntries([...MENU, ...MORE].filter((m) => m.href && !['#/work/export', '#/settings/profile'].includes(m.href)).map((m) => [m.href, m.name]));
 const menuOf = (hash) => [...MENU, ...MORE].find((m) => m.href === hash || m.tabs?.some(([h]) => h === hash));
 
 // 권장 순서에서 아직 안 한 첫 일. 막지 않고 안내만 한다.
@@ -139,7 +139,7 @@ function nextStep(d) {
 async function renderSide(snapshot) {
   const side = document.getElementById('side');
   const hash = location.hash || '#/';
-  if (!current || !(hash.startsWith('#/work/') && hash !== '#/work/new' || hash === '#/work' || hash === '#/settings/profile' || hash === '#/curriculum' || hash in SOON)) { side.hidden = true; return; }
+  if (!current || !(hash.startsWith('#/work/') && hash !== '#/work/new' || hash === '#/work' || hash === '#/settings/profile' || hash.startsWith('#/curriculum') || hash in SOON)) { side.hidden = true; return; }
   const d = snapshot ?? await window.gyojeom.getWork(current.filePath);
   if ((location.hash || '#/') !== hash) return;
   if (d.error) { side.hidden = true; return; }
@@ -193,11 +193,18 @@ async function showHeadcount() {
 
 // S20 편제표 — 상태: 아직 없음(나이스 파일로 시작) / 과목표(학교 지정 위, 학생 선택 그룹별 아래, 모든 과목 한 줄씩)
 const SEM_NAMES = ['1-1', '1-2', '2-1', '2-2', '3-1', '3-2'];
-async function showCurriculum(error) {
+let curriculumSort = 'category'; // S21: 교과(군)순 / 학기순
+async function showCurriculum(error, edit) {
   if (!current) { location.hash = '#/'; return; }
   const c = await window.gyojeom.getCurriculum(current.filePath);
   if (readFailed(c)) return;
   const s = c.summary;
+  // S21 정렬: 교과(군) 목록 순서 또는 처음 학점이 있는 학기 순서 (같으면 원래 순서)
+  const catOrder = (x) => c.options.category.indexOf(x.category);
+  const semOrder = (x) => { const i = x.sems.findIndex((n) => n > 0); return i < 0 ? 9 : i; };
+  const sortKey = curriculumSort === 'semester' ? (x) => [semOrder(x), catOrder(x), x.id] : (x) => [catOrder(x), x.id];
+  const sorted = (list) => [...list].sort((a, b) => { const ka = sortKey(a); const kb = sortKey(b); for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i]; return 0; });
+  if (s) { s.school = sorted(s.school); s.groups.forEach((g) => { g.subjects = sorted(g.subjects); }); }
   const cells = (sems) => sems.map((n) => `<td class="px-2 text-right">${n || ''}</td>`).join('');
   // 기존 엑셀 편제표처럼 한 표로 길게 (사용자 결정 2026-12-28): 구분 칸은 '학교 지정'·'학생 선택' 두 칸만 합치고,
   // 학생 선택은 그룹 칸을 그룹마다 합쳐 같은 그룹끼리 묶고 옅은 색을 칠한다. 교과(군)도 같은 교과끼리 합친다.
@@ -207,15 +214,21 @@ async function showCurriculum(error) {
     let span = 1;
     while (first && i + span < list.length && list[i + span].category === x.category) span++;
     return `<tr class="border-b ${bg}">${i === 0 && area ? area : ''}${i === 0 && group ? group(list.length) : ''}${first ? `<td rowspan="${span}" class="py-1 pl-2 pr-2 align-top text-[#707070]">${esc(x.category)}</td>` : ''}<td class="pr-2 text-[#707070]">${esc(x.type.replace(/과목|선택$/, ''))}</td>
-      <td class="pr-2">${esc(x.name)}${x.note ? ` <span class="text-xs text-[#707070]">${esc(x.note)}</span>` : ''}</td><td class="px-2 text-right">${x.credit}</td>${semCells ? (i === 0 ? semCells(list.length) : '') : cells(x.sems)}</tr>`;
+      <td class="pr-2"><button type="button" class="subject-edit text-left hover:underline" data-id="${x.id}">${esc(x.name)}</button>${x.note ? ` <span class="text-xs text-[#707070]">${esc(x.note)}</span>` : ''}</td><td class="px-2 text-right">${x.credit}</td>${semCells ? (i === 0 ? semCells(list.length) : '') : cells(x.sems)}</tr>`;
   }).join('');
   const areaCell = (label, n) => `<td rowspan="${n}" class="area-cell border-r border-[#e0e0e0] bg-white py-2 pr-2 align-top font-semibold">${label}</td>`;
   const body = !s
     ? `<div id="curriculum-empty" class="gyo-note py-6">${appearance.art('upload')}<div><p class="mb-1 font-semibold">${c.entryYear}학년도 입학 편제표가 아직 없어요.</p>
-        <p class="mb-4 text-[#707070]">나이스 '입학생 학교교육과정 조회'에서 저장한 엑셀을 올리면 과목표를 만들어요.</p>
-        <button id="curriculum-import" class="${btn}">나이스 파일로 시작</button></div></div>`
+        <p class="mb-4 text-[#707070]">시작 방법을 하나 골라 주세요.</p>
+        <div class="flex flex-wrap gap-2"><button id="curriculum-import" class="${btn}">나이스 파일로 시작</button>
+          <button id="curriculum-copy" class="${btnGhost}">지난해 편제표 복사</button>
+          <button id="curriculum-start-empty" class="${btnGhost}">빈 표로 시작</button></div></div></div>`
     : `<p class="mb-3 text-[#707070]">${s.entryYear}학년도 입학 · 파일: ${esc(s.file)} · 학교 지정 ${s.school.length}과목 · 학생 선택 ${s.groups.reduce((a, g) => a + g.subjects.length, 0)}과목
         <button id="curriculum-import" class="${btnGhost} ml-2">다시 읽기</button></p>
+      <div class="mb-3 flex items-center gap-2"><div class="inline-flex gap-1 rounded-lg bg-[#f3f3f3] p-1">
+        <button type="button" id="sort-category" class="rounded-md px-3 py-1 ${curriculumSort === 'category' ? 'bg-white font-semibold' : 'text-[#707070]'}">교과(군)순</button>
+        <button type="button" id="sort-semester" class="rounded-md px-3 py-1 ${curriculumSort === 'semester' ? 'bg-white font-semibold' : 'text-[#707070]'}">학기순</button></div>
+        <button type="button" id="subject-add" class="${btnGhost} ml-auto">과목 더하기</button></div>
       <table id="curriculum-table" class="w-full text-sm">
         <thead><tr class="border-b text-left"><th class="py-1">구분</th><th class="pl-2">그룹</th><th class="pl-2">교과(군)</th><th>유형</th><th>과목</th><th class="px-2 text-right">학점</th>${SEM_NAMES.map((n) => `<th class="px-2 text-right">${n}</th>`).join('')}</tr></thead>
         <tbody>
@@ -231,13 +244,183 @@ async function showCurriculum(error) {
         <tfoot><tr class="font-semibold"><td colspan="6" class="py-2">교과 ${s.total} · 창체 ${s.ccaTotals.reduce((a, n) => a + n, 0)} · 총 ${s.total + s.ccaTotals.reduce((a, n) => a + n, 0)}</td>${s.totals.map((n) => `<td class="px-2 text-right">${n}</td>`).join('')}</tr></tfoot>
       </table>
       ${s.fileTotals && s.fileTotals.join() !== s.totals.join() ? `<p id="curriculum-mismatch" class="mt-2 text-[#e03131]">나이스 파일의 학기별 합계(${s.fileTotals.join('·')})와 계산한 합계가 달라요. 교차·무학기 과목을 확인해 주세요.</p>` : ''}`;
+  // S21 과목 고치기 칸: edit = { id } 고치기 / { id: null } 더하기, errors·typed는 저장 실패 때 넣은 값
+  const subj = edit && s ? [...s.school, ...s.groups.flatMap((g) => g.subjects)].find((x) => x.id === edit.id) : null;
+  const v = edit?.typed ?? subj ?? { area: '학교지정', group: s?.groups[0]?.name ?? '', category: c.options.category[0], type: c.options.type[0], kind: '', name: '', note: '', credit: 4, sems: ['', '', '', '', '', ''] };
+  const opt = (list, cur, label = (x) => x) => list.map((x) => `<option value="${esc(x)}" ${x === cur ? 'selected' : ''}>${esc(label(x) || '학교에서 여는 과목')}</option>`).join('');
+  const form = !edit || !s ? '' : `
+    <form id="subject-form" class="gyo-panel mt-4 space-y-3">
+      <h2>${subj ? `"${esc(subj.name)}" 고치기` : '과목 더하기'}</h2>
+      <div class="grid grid-cols-4 gap-2">
+        <label>구분<select id="f-area" class="mt-1 flex w-full">${opt(['학교지정', '학생선택'], v.area, (x) => (x === '학교지정' ? '학교 지정' : '학생 선택'))}</select></label>
+        <label>그룹<select id="f-group" class="mt-1 flex w-full" ${v.area === '학생선택' ? '' : 'disabled'}>${opt(s.groups.map((g) => g.name), v.group)}</select></label>
+        <label>교과(군)<select id="f-category" class="mt-1 flex w-full">${opt(c.options.category, v.category)}</select></label>
+        <label>과목유형<select id="f-type" class="mt-1 flex w-full">${opt(c.options.type, v.type)}</select></label>
+        <label class="col-span-2">과목<input id="f-name" class="block w-full" value="${esc(v.name)}"></label>
+        <label>과목구분<select id="f-kind" class="mt-1 flex w-full">${opt(c.options.kind, v.kind ?? '')}</select></label>
+        <label>비고<input id="f-note" class="block w-full" value="${esc(v.note ?? '')}" placeholder="예: 교차, 무학기"></label>
+      </div>
+      <div class="grid grid-cols-7 gap-2"><label>학점<input id="f-credit" class="block w-full text-right" value="${esc(v.credit)}"></label>
+        ${SEM_NAMES.map((n, i) => `<label>${n}<input id="f-sem-${i}" class="block w-full text-right" value="${esc(v.sems[i] || '')}"></label>`).join('')}</div>
+      ${edit.errors?.length ? `<ul id="subject-errors" class="list-disc rounded-lg bg-[#fff0f0] p-3 pl-8 text-[#e03131]">${edit.errors.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      <div class="flex gap-2"><button id="subject-save" class="${btn}">저장</button><button type="button" id="subject-cancel" class="${btnGhost}">취소</button>
+        ${subj ? `<button type="button" id="subject-remove" class="${btnGhost} ml-auto text-[#e03131]">지우기</button>` : ''}</div>
+    </form>`;
   app.replaceChildren(el(`<section>${workHeader('편제표')}
     ${error ? `<p id="curriculum-error" class="mb-3 rounded-lg bg-[#fff0f0] p-3 text-[#e03131]" role="alert">${esc(error)}</p>` : ''}
-    <div class="gyo-panel">${body}</div></section>`));
-  document.getElementById('curriculum-import').addEventListener('click', async (e) => {
-    e.target.disabled = true;
-    const res = await window.gyojeom.importCurriculum(current.filePath);
-    showCurriculum(res.error);
+    <div class="gyo-panel">${body}</div>${form}</section>`));
+  const on = (id, fn) => document.getElementById(id)?.addEventListener('click', fn);
+  on('curriculum-import', async (e) => { e.target.disabled = true; const res = await window.gyojeom.importCurriculum(current.filePath); showCurriculum(res.error); });
+  on('curriculum-copy', async () => { const res = await window.gyojeom.startCurriculum(current.filePath, 'copy'); showCurriculum(res.error); });
+  on('curriculum-start-empty', async () => { const res = await window.gyojeom.startCurriculum(current.filePath, 'empty'); showCurriculum(res.error, res.ok ? { id: null } : undefined); });
+  on('sort-category', () => { curriculumSort = 'category'; showCurriculum(null, edit); });
+  on('sort-semester', () => { curriculumSort = 'semester'; showCurriculum(null, edit); });
+  on('subject-add', () => showCurriculum(null, { id: null }));
+  on('subject-cancel', () => showCurriculum());
+  document.querySelectorAll('.subject-edit').forEach((b) => b.addEventListener('click', () => showCurriculum(null, { id: Number(b.dataset.id) })));
+  document.getElementById('f-area')?.addEventListener('change', (e) => { document.getElementById('f-group').disabled = e.target.value !== '학생선택'; });
+  on('subject-remove', async () => { const res = await window.gyojeom.removeSubject(current.filePath, subj.id); if (!res.canceled) showCurriculum(res.error); });
+  document.getElementById('subject-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const val = (id) => document.getElementById(id).value;
+    const input = { id: subj?.id, area: val('f-area'), group: val('f-group'), category: val('f-category'), type: val('f-type'), kind: val('f-kind'),
+      name: val('f-name'), note: val('f-note'), credit: val('f-credit'), sems: SEM_NAMES.map((_, i) => val(`f-sem-${i}`).trim()) };
+    const res = await window.gyojeom.saveSubject(current.filePath, input);
+    if (res.errors) showCurriculum(null, { id: subj?.id ?? null, errors: res.errors, typed: input });
+    else showCurriculum();
+  });
+}
+
+// S22 선택 그룹 설정 — 상태: 편제표 없음(과목표에서 시작) / 그룹 표 + 과목별 개설반수·담당교과 표
+async function showCurriculumGroups(notice) {
+  if (!current) { location.hash = '#/'; return; }
+  const c = await window.gyojeom.getCurriculum(current.filePath);
+  if (readFailed(c)) return;
+  const s = c.summary;
+  const num = (cls, v, extra = '') => `<input class="${cls} block w-16 text-right" value="${esc(v ?? '')}" ${extra}>`;
+  const semSelect = (sem) => `<select class="g-sem flex w-24">${SEM_NAMES.map((n, i) => `<option value="${i}" ${i === sem ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+  const groupRow = (g) => `<tr class="group-row border-b" data-from="${esc(g.from ?? '')}">
+      <td class="py-1 pr-2"><input class="g-name block w-full" value="${esc(g.name)}"></td><td class="pr-2">${semSelect(g.sem)}</td>
+      <td class="pr-2">${num('g-min', g.min)}</td><td class="pr-2">${num('g-max', g.max)}</td><td class="pr-2">${num('g-credits', g.credits)}</td>
+      <td class="pr-2 text-right text-[#707070]">${g.count}</td>
+      <td class="text-right"><button type="button" class="group-remove text-[#e03131] hover:underline disabled:text-[#adadad] disabled:no-underline" ${g.count ? 'disabled title="과목이 있는 그룹은 과목을 옮긴 뒤 지울 수 있어요"' : ''}>지우기</button></td></tr>`;
+  const semText = (x, g) => (g ? SEM_NAMES[g.sem] ?? '' : SEM_NAMES.filter((_, i) => x.sems[i] > 0).join('·'));
+  const detailRow = (x, g) => `<tr class="detail-row border-b" data-id="${x.id}"><td class="py-1 pr-2 text-[#707070]">${g ? esc(g.name) : '학교 지정'}</td>
+      <td class="pr-2">${esc(x.name)}</td><td class="px-2 text-right">${x.credit}</td><td class="pr-2">${semText(x, g)}</td><td class="pr-2 text-xs text-[#707070]">${esc(x.note)}</td>
+      <td class="pr-2">${num('d-classes', x.classes, g ? '' : `placeholder="${esc(s.classes ?? '')}"`)}</td>
+      <td><input class="d-dept block w-28" value="${esc(x.dept ?? '')}" placeholder="${esc(x.category.replace(/\(.*\)/, ''))}"></td></tr>`;
+  const body = !s
+    ? `<div id="groups-empty" class="gyo-panel gyo-note">${appearance.art('upload')}<div><p class="mb-1 font-semibold">${c.entryYear}학년도 입학 편제표가 아직 없어요.</p>
+        <a href="#/curriculum" class="text-[#4c6ef5] hover:underline">과목표에서 시작하기</a></div></div>`
+    : `<form id="groups-form" class="gyo-panel">
+        <label class="mb-4 flex items-center gap-2">학급수 ${num('', s.classes, 'id="g-classes"')} <span class="text-[#707070]">학교 지정 과목의 개설반수를 비워 두면 이 값을 써요.</span></label>
+        <h2 class="mb-2">선택 그룹</h2>
+        <table id="groups-table" class="w-full text-sm">
+          <thead><tr class="border-b text-left"><th class="py-1">그룹 이름</th><th>학기</th><th>택 최소</th><th>택 최대</th><th>그룹 학점</th><th class="text-right">과목</th><th></th></tr></thead>
+          <tbody>${s.groups.map((g) => groupRow({ ...g, from: g.name, count: g.subjects.length })).join('')}</tbody>
+        </table>
+        <button type="button" id="group-add" class="${btnGhost} mt-3">그룹 더하기</button>
+      <div class="mt-6 border-t border-[#e0e0e0] pt-6">
+        <h2 class="mb-1">과목별 개설반수·담당교과</h2>
+        <p class="mb-3 text-[#707070]">비고에 "교차"라고 쓴 과목은 그 학기 학점을 반으로 세요. 비고는 과목표에서 고쳐요.</p>
+        <table id="details-table" class="w-full text-sm">
+          <thead><tr class="border-b text-left"><th class="py-1">구분</th><th>과목</th><th class="px-2 text-right">학점</th><th>학기</th><th>비고</th><th>개설반수</th><th>담당교과</th></tr></thead>
+          <tbody>${s.school.map((x) => detailRow(x)).join('')}${s.groups.flatMap((g) => g.subjects.map((x) => detailRow(x, g))).join('')}</tbody>
+        </table>
+      </div>
+      <div id="groups-errors"></div>
+      <div class="mt-4 flex items-center gap-3"><button id="groups-save" class="${btn}">저장</button>${notice ? `<span id="groups-saved" class="text-[#2f9e44]">${esc(notice)}</span>` : ''}</div>
+    </form>`;
+  app.replaceChildren(el(`<section>${workHeader('편제표')}${body}</section>`));
+  const tbody = document.querySelector('#groups-table tbody');
+  if (!tbody) return;
+  const bindRemove = (row) => row.querySelector('.group-remove').addEventListener('click', () => row.remove());
+  tbody.querySelectorAll('.group-row').forEach(bindRemove);
+  document.getElementById('group-add').addEventListener('click', () => {
+    // 새 그룹 이름: 아직 안 쓴 첫 글자로 '2-1 C그룹'
+    const used = [...tbody.querySelectorAll('.g-name')].map((i) => i.value.match(/([A-Z])그룹/)?.[1]);
+    const letter = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].find((l) => !used.includes(l)) ?? '';
+    const row = el(`<table><tbody>${groupRow({ name: `2-1 ${letter}그룹`, sem: 2, min: 1, max: 1, credits: '', count: 0 })}</tbody></table>`).querySelector('tr');
+    tbody.append(row);
+    bindRemove(row);
+    row.querySelector('.g-sem').addEventListener('change', (e) => { // 학기를 바꾸면 이름 앞 학기도 따라 바꾼다
+      const name = row.querySelector('.g-name');
+      name.value = name.value.replace(/^[123]-[12]/, SEM_NAMES[e.target.value]);
+    });
+    row.querySelector('.g-name').focus();
+  });
+  document.getElementById('groups-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = (row, cls) => row.querySelector(cls).value.trim();
+    const input = {
+      classes: document.getElementById('g-classes').value.trim(),
+      groups: [...tbody.querySelectorAll('.group-row')].map((r) => ({ from: r.dataset.from || null, name: v(r, '.g-name'), sem: v(r, '.g-sem'), min: v(r, '.g-min'), max: v(r, '.g-max'), credits: v(r, '.g-credits') })),
+      details: [...document.querySelectorAll('.detail-row')].map((r) => ({ id: Number(r.dataset.id), classes: v(r, '.d-classes'), dept: v(r, '.d-dept') })),
+    };
+    const res = await window.gyojeom.saveCurriculumGroups(current.filePath, input);
+    if (res.errors) { // 넣은 값을 지우지 않도록 다시 그리지 않고 오류만 보인다
+      document.getElementById('groups-errors').replaceChildren(el(`<ul id="groups-error-list" class="mt-4 list-disc rounded-lg bg-[#fff0f0] p-3 pl-8 text-[#e03131]" role="alert">${res.errors.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`));
+    } else showCurriculumGroups('저장했어요.');
+  });
+}
+
+// S23 학점 기준 — 상태: 편제표 없음(과목표에서 시작) / 학기별 합계 + 창체 시수 + 기준 숫자 + 필수 이수 학점 + 과목 기준표
+async function showCurriculumStandards(notice) {
+  if (!current) { location.hash = '#/'; return; }
+  const c = await window.gyojeom.getCurriculum(current.filePath);
+  if (readFailed(c)) return;
+  const s = c.summary;
+  const num = (cls, v, extra = '') => `<input class="${cls} block w-16 text-right" value="${esc(v ?? '')}" ${extra}>`;
+  const sum = (list) => list.reduce((a, n) => a + n, 0);
+  const section = (title, html, note = '') => `<div class="mt-6 border-t border-[#e0e0e0] pt-6"><h2 class="mb-1">${title}</h2>${note ? `<p class="mb-3 text-[#707070]">${note}</p>` : ''}${html}</div>`;
+  const semHead = (first, last = '합계') => `<thead><tr class="border-b text-left"><th class="py-1">${first}</th>${SEM_NAMES.map((n) => `<th class="px-2 text-right">${n}</th>`).join('')}<th class="px-2 text-right">${last}</th></tr></thead>`;
+  const body = !s
+    ? `<div id="standards-empty" class="gyo-panel gyo-note">${appearance.art('upload')}<div><p class="mb-1 font-semibold">${c.entryYear}학년도 입학 편제표가 아직 없어요.</p>
+        <a href="#/curriculum" class="text-[#4c6ef5] hover:underline">과목표에서 시작하기</a></div></div>`
+    : (() => {
+      const st = s.standards;
+      const all = [...s.school.map((x) => [x, '학교 지정']), ...s.groups.flatMap((g) => g.subjects.map((x) => [x, g.name]))];
+      return `<form id="standards-form" class="gyo-panel">
+      <h2 class="mb-2">학기별 학점 합계</h2>
+      <table id="sem-totals" class="w-full text-sm">${semHead('구분')}
+        <tbody>${[['교과', s.totals], ['창체', s.ccaTotals], ['계', s.totals.map((n, i) => n + s.ccaTotals[i])]].map(([name, list]) =>
+          `<tr class="border-b ${name === '계' ? 'font-semibold' : ''}"><td class="py-1">${name}</td>${list.map((n) => `<td class="px-2 text-right">${n}</td>`).join('')}<td class="px-2 text-right font-semibold">${sum(list)}</td></tr>`).join('')}</tbody>
+      </table>
+      <p class="mt-2 text-[#707070]">기준: 교과 ${st.subject} · 창체 ${st.cca} · 총 ${st.total}학점 이상. 맞는지 따져 보기는 점검에서 해요.</p>
+      ${section('창체 학기별 시수', `<table id="cca-table" class="w-full text-sm">${semHead('활동')}
+        <tbody>${s.cca.map((r) => `<tr class="cca-row border-b"><td class="py-1 pr-2">${esc(r.name)}</td>${r.sems.map((n) => `<td class="px-2">${num('cca-sem', n || '')}</td>`).join('')}<td class="px-2 text-right">${r.credit}</td></tr>`).join('')}</tbody>
+        </table>`, '학기마다 창체 합은 9 이하로 넣어요.')}
+      ${section('기준 학점', `<div class="flex flex-wrap gap-6">
+        ${[['total', '총 이수', st.total], ['subject', '교과', st.subject], ['cca', '창체', st.cca], ['kme_max', '국·수·영 합 상한', st.kme_max]].map(([k, label, v]) =>
+          `<label class="flex items-center gap-2">${label} ${num('', v, `id="st-${k}"`)}</label>`).join('')}</div>`, '2022 개정 교육과정 기본값이에요. 시·도 지침이 다르면 고쳐 주세요.')}
+      ${section('교과(군)별 필수 이수 학점', `<div class="flex flex-wrap gap-6">
+        ${s.areas.map((a) => `<label class="flex items-center gap-2">${a} ${num('st-req', st.required[a], `data-area="${esc(a)}"`)}</label>`).join('')}</div>`,
+        `합계 ${sum(s.areas.map((a) => st.required[a]))}학점. 한국사는 사회와 따로, 기술·가정/정보·제2외국어/한문·교양은 생활·교양으로 세요.`)}
+      ${section('과목 기준표', `<table id="base-table" class="w-full text-sm">
+        <thead><tr class="border-b text-left"><th class="py-1">구분</th><th>과목</th><th>교과(군)</th><th class="px-2 text-right">편성 학점</th><th class="pl-2">기준 학점</th><th>최소</th><th>최대</th></tr></thead>
+        <tbody>${all.map(([x, where]) => `<tr class="base-row border-b" data-id="${x.id}"><td class="py-1 pr-2 text-[#707070]">${esc(where)}</td><td class="pr-2">${esc(x.name)}</td>
+          <td class="pr-2 text-[#707070]">${esc(x.category)}</td><td class="px-2 text-right">${x.credit}</td>
+          <td class="px-2">${num('b-base', x.base)}</td><td class="pr-2">${num('b-min', x.min_credit)}</td><td>${num('b-max', x.max_credit)}</td></tr>`).join('')}</tbody>
+        </table>`, '과목마다 운영할 수 있는 최소·최대 학점을 넣으면 점검에서 편성 학점이 그 안에 있는지 봐요. 비워 두면 보지 않아요.')}
+      <div id="standards-errors"></div>
+      <div class="mt-4 flex items-center gap-3"><button id="standards-save" class="${btn}">저장</button>${notice ? `<span id="standards-saved" class="text-[#2f9e44]">${esc(notice)}</span>` : ''}</div>
+    </form>`;
+    })();
+  app.replaceChildren(el(`<section>${workHeader('편제표')}${body}</section>`));
+  document.getElementById('standards-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const val = (id) => document.getElementById(id).value.trim();
+    const v = (row, cls) => row.querySelector(cls).value.trim();
+    const input = {
+      total: val('st-total'), subject: val('st-subject'), cca: val('st-cca'), kme_max: val('st-kme_max'),
+      required: Object.fromEntries([...document.querySelectorAll('.st-req')].map((i) => [i.dataset.area, i.value.trim()])),
+      ccaRows: [...document.querySelectorAll('.cca-row')].map((r) => ({ sems: [...r.querySelectorAll('.cca-sem')].map((i) => i.value.trim()) })),
+      subjects: [...document.querySelectorAll('.base-row')].map((r) => ({ id: Number(r.dataset.id), base: v(r, '.b-base'), min: v(r, '.b-min'), max: v(r, '.b-max') })),
+    };
+    const res = await window.gyojeom.saveCurriculumStandards(current.filePath, input);
+    if (res.errors) { // 넣은 값을 지우지 않도록 다시 그리지 않고 오류만 보인다
+      document.getElementById('standards-errors').replaceChildren(el(`<ul id="standards-error-list" class="mt-4 list-disc rounded-lg bg-[#fff0f0] p-3 pl-8 text-[#e03131]" role="alert">${res.errors.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`));
+    } else showCurriculumStandards('저장했어요.');
   });
 }
 
@@ -756,6 +939,8 @@ function route() {
   else if (h === '#/work/headcount') showHeadcount();
   else if (h === '#/settings/profile') showProfile();
   else if (h === '#/curriculum') showCurriculum();
+  else if (h === '#/curriculum/groups') showCurriculumGroups();
+  else if (h === '#/curriculum/standards') showCurriculumStandards();
   else if (h in SOON) showSoon(SOON[h]);
   else showHome();
   pendingStudent = undefined;

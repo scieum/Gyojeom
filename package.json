@@ -27,6 +27,9 @@
     "check:s18": "npm run css && node scripts/check-s18.mjs",
     "check:s19": "npm run css && node scripts/check-s19.mjs",
     "check:s20": "npm run css && node scripts/check-s20.mjs",
+    "check:s21": "npm run css && node scripts/check-s21.mjs",
+    "check:s22": "npm run css && node scripts/check-s22.mjs",
+    "check:s23": "npm run css && node scripts/check-s23.mjs",
     "check:design": "node scripts/check-design.mjs"
   },
   "devDependencies": {

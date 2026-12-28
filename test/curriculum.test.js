@@ -34,3 +34,93 @@ test('S20: 편제표 파일은 입학년도마다 작업 파일과 같은 폴더
 test('S20: 이상한 파일은 알아듣게 거절', async () => {
   await assert.rejects(c.readCurriculumFile(path.join(tmp, 'x.xls')), ParseError);
 });
+
+test('S21: 과목 더하기·고치기·지우기 — 고를 수 있는 값만, 합계 다시 계산', async () => {
+  const f = path.join(tmp, 'c21.xlsx');
+  await makeCurriculumXlsx(f);
+  const cur = c.newCurriculum(2025, await c.readCurriculumFile(f), 'c21.xlsx');
+  const base = { area: '학교지정', category: '과학', type: '일반선택', kind: '', name: '지구과학', note: '', credit: 4, sems: ['', '', '', '', '4', ''] };
+  assert.deepEqual(c.validateSubject(cur, base), []);
+  assert.match(c.validateSubject(cur, { ...base, category: '물리' }).join(), /교과\(군\)를 목록에서/);
+  assert.match(c.validateSubject(cur, { ...base, sems: ['', '', '', '', '', ''] }).join(), /적어도 한 학기/);
+  assert.match(c.validateSubject(cur, { ...base, area: '학생선택', group: '없는 그룹' }).join(), /그룹을 골라/);
+  assert.match(c.validateSubject(cur, { ...base, name: '공통국어1' }).join(), /이미 있어요/);
+
+  c.upsertSubject(cur, base);
+  let sum = c.curriculumSummary(cur);
+  assert.equal(sum.totals[4], 4);
+  assert.equal(sum.fileTotals, null); // 고치면 나이스 합계와 비교하지 않음
+  const added = cur.subjects.find((s) => s.name === '지구과학');
+  c.upsertSubject(cur, { ...base, id: added.id, credit: 2, sems: ['', '', '', '', '2', ''] });
+  assert.equal(c.curriculumSummary(cur).totals[4], 2);
+  c.removeSubject(cur, added.id);
+  assert.equal(c.curriculumSummary(cur).totals[4], 0);
+  assert.equal(cur.subjects.length, 14);
+});
+
+test('S21: 빈 표로 시작, 지난해 편제표 복사', () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'prev-'));
+  const empty = c.emptyCurriculum(2026);
+  assert.deepEqual([empty.subjects.length, c.curriculumSummary(empty).ccaTotals.join()], [0, '3,3,3,3,3,3']);
+  assert.equal(c.findPreviousCurriculum(dir, 2026), null);
+  c.writeCurriculum(path.join(dir, '2024학년도_입학_편제표.gyojeom'), c.emptyCurriculum(2024));
+  c.writeCurriculum(path.join(dir, '2025학년도_입학_편제표.gyojeom'), c.upsertSubject(c.emptyCurriculum(2025),
+    { area: '학교지정', category: '국어', type: '공통과목', name: '공통국어1', credit: 4, sems: [4, 0, 0, 0, 0, 0] }));
+  const prev = c.findPreviousCurriculum(dir, 2026);
+  assert.equal(prev.year, 2025); // 가장 가까운 앞 해
+  const copy = c.copyCurriculum(c.readCurriculum(prev.file), 2026);
+  assert.deepEqual([copy.entry_year, copy.subjects[0].name, copy.source_file], [2026, '공통국어1', '2025학년도 입학 편제표 복사']);
+});
+
+test('S22: 선택 그룹 고치기 — 이름·학기·택 n·학점, 과목 있는 그룹은 못 지움, 개설반수·담당교과', async () => {
+  const f = path.join(tmp, 'c22.xlsx');
+  await makeCurriculumXlsx(f);
+  const cur = c.newCurriculum(2025, await c.readCurriculumFile(f), 'c22.xlsx');
+  const A = { from: '2-1 A그룹', name: '3-1 A그룹', sem: '4', min: '2', max: '2', credits: '8' };
+  const B = { from: '2-2 B그룹', name: '2-2 B그룹', sem: '3', min: '1', max: '1', credits: '4' };
+  const D = { from: null, name: '3-2 D그룹', sem: '5', min: '2', max: '3', credits: '6' };
+  assert.match(c.validateGroups(cur, { groups: [A] }).join(), /"2-2 B그룹"에 과목이 \d+개/);
+  assert.match(c.validateGroups(cur, { groups: [A, B, { ...D, name: '3-1 A그룹' }] }).join(), /두 번/);
+  assert.match(c.validateGroups(cur, { groups: [A, B, { ...D, min: '4' }] }).join(), /최소가 최대보다/);
+  assert.match(c.validateGroups(cur, { groups: [A, B, { ...D, sem: '' }] }).join(), /학기를 골라/);
+  assert.match(c.validateGroups(cur, { classes: '0', groups: [A, B] }).join(), /학급수/);
+
+  const chem = cur.subjects.find((s) => s.name === '화학');
+  const input = { classes: '8', groups: [A, B, D], details: [{ id: chem.id, classes: '2', dept: '과학' }] };
+  assert.deepEqual(c.validateGroups(cur, input), []);
+  c.applyGroups(cur, input);
+  const sum = c.curriculumSummary(cur);
+  assert.equal(chem.group, '3-1 A그룹'); // 이름을 바꾸면 그 그룹 과목도 따라감
+  assert.deepEqual(sum.totals, [17, 11, 4, 4, 8, 6]); // 8학점이 2-1에서 3-1로, 새 그룹 6학점은 3-2
+  assert.deepEqual(sum.groups.map((g) => [g.name, g.sem, g.subjects.length]), [['3-1 A그룹', 4, 3], ['2-2 B그룹', 3, sum.groups[1].subjects.length], ['3-2 D그룹', 5, 0]]);
+  assert.equal(sum.fileTotals, null);
+  assert.deepEqual([sum.classes, chem.classes, chem.dept], [8, 2, '과학']);
+  assert.deepEqual(c.validateGroups(cur, { classes: '8', groups: [{ ...A, from: '3-1 A그룹' }, { ...B }] }), []); // 빈 그룹 D는 지울 수 있음
+});
+
+test('S23: 학점 기준 — 2022 개정 기본값, 고치기, 창체 학기별 시수, 과목 기준·최소·최대 학점', async () => {
+  const f = path.join(tmp, 'c23.xlsx');
+  await makeCurriculumXlsx(f);
+  const cur = c.newCurriculum(2025, await c.readCurriculumFile(f), 'c23.xlsx');
+  const st = c.curriculumSummary(cur).standards;
+  assert.deepEqual([st.total, st.subject, st.cca, st.kme_max], [192, 174, 18, 81]);
+  assert.equal(Object.values(st.required).reduce((a, n) => a + n, 0), 84); // decisions 21: 필수 84
+  assert.deepEqual(['한국사', '통합사회1', '정보', '일본어'].map((name, i) => c.requiredArea({ name, category: ['사회(역사/도덕 포함)', '사회(역사/도덕 포함)', '기술·가정/정보', '제2외국어/한문'][i] })), ['한국사', '사회', '생활·교양', '생활·교양']);
+
+  const chem = cur.subjects.find((s) => s.name === '화학');
+  const input = { ...st, required: { ...st.required, 한국사: '5' }, ccaRows: cur.cca.map((r) => ({ sems: r.sems.map(String) })), subjects: [{ id: chem.id, base: '4', min: '3', max: '5' }] };
+  assert.deepEqual(c.validateStandards(cur, input), []);
+  assert.match(c.validateStandards(cur, { ...input, total: '' }).join(), /총 이수 학점/);
+  assert.match(c.validateStandards(cur, { ...input, subjects: [{ id: chem.id, base: '4', min: '5', max: '3' }] }).join(), /최소 학점이 최대보다/);
+  const big = cur.cca.map((r) => ({ sems: r.sems.map(String) }));
+  big[0].sems[0] = '8';
+  assert.match(c.validateStandards(cur, { ...input, ccaRows: big }).join(), /1-1 창체 합이 10/);
+
+  input.ccaRows[0].sems = ['2', '2', '1', '1', '0', ''];
+  c.applyStandards(cur, input);
+  const sum = c.curriculumSummary(cur);
+  assert.equal(sum.standards.required.한국사, 5);
+  assert.deepEqual(sum.ccaTotals, [4, 4, 3, 3, 2, 2]);
+  assert.equal(cur.cca[0].credit, 6);
+  assert.deepEqual([chem.base, chem.min_credit, chem.max_credit], [4, 3, 5]);
+});

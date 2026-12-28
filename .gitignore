@@ -7,3 +7,6 @@ ref/
 # 설치되는 도구와 만들어지는 파일
 node_modules/
 src/app.css
+
+# 이 PC에서만 쓰는 Claude 설정 (권한 등)
+.claude/settings.local.json

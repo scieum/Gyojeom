@@ -1,0 +1,91 @@
+// S21 완료 조건 확인: npm run check:s21 — 과목 고치기·더하기·지우기, 정렬, 빈 표·지난해 편제표로 시작
+import assert from 'node:assert';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { launch, newWork, go, ok } from './check-helpers.mjs';
+
+const c = createRequire(import.meta.url)('../lib/curriculum.js');
+const ctx = await launch('s21');
+const { page, tmp, queue } = ctx;
+const names = () => page.locator('#curriculum-table .subject-edit').allInnerTexts();
+const total = async (i) => Number((await page.locator('#curriculum-table tfoot td').nth(1 + i).innerText()).trim());
+try {
+  const workFile = await newWork(ctx); // 2027학년도 3학년 → 2025학년도 입학
+  // 같은 폴더에 2024학년도 입학 편제표를 미리 둔다 (지난해 편제표)
+  const prev = c.emptyCurriculum(2024);
+  c.upsertSubject(prev, { area: '학교지정', category: '국어', type: '공통과목', name: '공통국어1', credit: 4, sems: [4, 0, 0, 0, 0, 0] });
+  c.upsertSubject(prev, { area: '학교지정', category: '수학', type: '일반선택', name: '대수', credit: 4, sems: [0, 0, 4, 0, 0, 0] });
+  c.writeCurriculum(path.join(path.dirname(workFile), '2024학년도_입학_편제표.gyojeom'), prev);
+
+  await go(page, '#/curriculum');
+  await page.locator('#curriculum-copy').waitFor();
+  await page.click('#curriculum-copy');
+  await page.locator('#curriculum-table').waitFor();
+  assert.deepEqual(await names(), ['공통국어1', '대수']);
+  ok('1: 지난해(2024학년도 입학) 편제표 복사로 시작');
+
+  // 과목 더하기 (고르기 목록)
+  await page.click('#subject-add');
+  await page.locator('#subject-form').waitFor();
+  await page.click('#subject-save');
+  await page.locator('#subject-errors').waitFor();
+  assert.match(await page.locator('#subject-errors').innerText(), /과목 이름을 넣어 주세요/);
+  await page.fill('#f-name', '지구과학');
+  await page.selectOption('#f-category', '과학');
+  await page.selectOption('#f-type', '일반선택');
+  await page.fill('#f-credit', '4');
+  await page.fill('#f-sem-4', '4');
+  await page.click('#subject-save');
+  await page.waitForFunction(() => !document.getElementById('subject-form') && document.body.innerText.includes('지구과학'));
+  assert.equal(await total(4), 4);
+  ok('2: 빈 이름은 막고, 지구과학(3-1, 4학점)을 더하면 3-1 합계 4');
+
+  // 고치기
+  await page.click('.subject-edit:text("지구과학")');
+  await page.fill('#f-credit', '2');
+  await page.fill('#f-sem-4', '2');
+  await page.click('#subject-save');
+  await page.waitForFunction(() => !document.getElementById('subject-form'));
+  assert.equal(await total(4), 2);
+  ok('3: 지구과학을 2학점으로 고치면 3-1 합계 2');
+
+  // 정렬: 교과(군)순은 국어·수학·과학, 학기순은 1-1·2-1·3-1
+  assert.deepEqual(await names(), ['공통국어1', '대수', '지구과학']);
+  await page.click('#sort-semester');
+  await page.locator('#sort-semester.bg-white').waitFor();
+  assert.deepEqual(await names(), ['공통국어1', '대수', '지구과학']);
+  await page.click('.subject-edit:text("공통국어1")');
+  await page.fill('#f-sem-0', '');
+  await page.fill('#f-sem-5', '4');
+  await page.click('#subject-save');
+  await page.waitForFunction(() => !document.getElementById('subject-form'));
+  assert.deepEqual(await names(), ['대수', '지구과학', '공통국어1']); // 학기순: 2-1, 3-1, 3-2
+  await page.click('#sort-category');
+  await page.locator('#sort-category.bg-white').waitFor();
+  assert.deepEqual(await names(), ['공통국어1', '대수', '지구과학']);
+  ok('4: 학기순·교과(군)순 정렬 전환');
+
+  // 지우기 (확인 창에서 '지우기')
+  await page.click('.subject-edit:text("지구과학")');
+  await queue([], [0]);
+  await page.click('#subject-remove');
+  await page.waitForFunction(() => !document.body.innerText.includes('지구과학'));
+  assert.deepEqual(await names(), ['공통국어1', '대수']);
+  ok('5: 지우기 전에 묻고 지움');
+
+  // 빈 표로 시작 (다른 입학년도 작업)
+  await go(page, '#/');
+  await newWork(ctx, '2029', '3'); // 2027학년도 입학
+  await go(page, '#/curriculum');
+  await page.locator('#curriculum-start-empty').waitFor();
+  await page.click('#curriculum-start-empty');
+  await page.locator('#subject-form').waitFor();
+  assert.equal(await page.locator('#curriculum-table .subject-edit').count(), 0);
+  assert.match(await page.locator('#curriculum-table tfoot').innerText(), /창체 18/);
+  await page.screenshot({ path: path.join(tmp, 's21.png'), fullPage: true });
+  ok('6: 빈 표로 시작하면 과목 0개 + 바로 과목 더하기 칸, 창체 18');
+
+  console.log(`\nS21 완료 조건 통과. 화면 캡처: ${path.join(tmp, 's21.png')}`);
+} finally {
+  await ctx.app.close();
+}

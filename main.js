@@ -323,7 +323,73 @@ handle('curriculum:get', (event, workFile) => {
   const doc = w.readDoc(workFile);
   const file = curriculum.curriculumPath(workFile, doc.work);
   const cur = curriculum.readCurriculum(file);
-  return { entryYear: curriculum.entryYearOf(doc.work), file, summary: cur ? curriculum.curriculumSummary(cur) : null };
+  return { entryYear: curriculum.entryYearOf(doc.work), file, summary: cur ? curriculum.curriculumSummary(cur) : null, options: curriculum.OPTIONS };
+});
+
+// S21 편제표 시작: 빈 표 / 지난해(같은 폴더의 앞 입학년도) 편제표 복사
+handle('curriculum:start', (event, workFile, how) => {
+  const doc = w.readDoc(workFile);
+  const file = curriculum.curriculumPath(workFile, doc.work);
+  const entryYear = curriculum.entryYearOf(doc.work);
+  if (fs.existsSync(file)) return { error: '이미 편제표가 있어요. 과목표에서 고쳐 주세요.' };
+  if (how === 'empty') { curriculum.writeCurriculum(file, curriculum.emptyCurriculum(entryYear)); return { ok: true }; }
+  const prev = curriculum.findPreviousCurriculum(path.dirname(workFile), entryYear);
+  if (!prev) return { error: `작업 파일과 같은 폴더에 ${entryYear}학년도보다 앞선 입학년도 편제표가 없어요. 나이스 파일이나 빈 표로 시작해 주세요.` };
+  curriculum.writeCurriculum(file, curriculum.copyCurriculum(curriculum.readCurriculum(prev.file), entryYear));
+  return { ok: true, from: prev.year };
+});
+
+// S21 과목 더하기·고치기
+handle('curriculum:save-subject', (event, workFile, input) => {
+  const doc = w.readDoc(workFile);
+  const file = curriculum.curriculumPath(workFile, doc.work);
+  const cur = curriculum.readCurriculum(file);
+  if (!cur) return { errors: ['먼저 편제표를 시작해 주세요.'] };
+  const errors = curriculum.validateSubject(cur, input);
+  if (errors.length) return { errors };
+  curriculum.writeCurriculum(file, curriculum.upsertSubject(cur, input));
+  return { ok: true };
+});
+
+// S21 과목 지우기 (되돌릴 수 없으니 먼저 묻는다)
+handle('curriculum:remove-subject', async (event, workFile, id) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const doc = w.readDoc(workFile);
+  const file = curriculum.curriculumPath(workFile, doc.work);
+  const cur = curriculum.readCurriculum(file);
+  const subject = cur?.subjects.find((s) => s.id === id);
+  if (!subject) return { error: '그 과목을 찾지 못했어요.' };
+  const answer = await dialog.showMessageBox(win, {
+    type: 'warning', buttons: ['지우기', '취소'], defaultId: 1, cancelId: 1,
+    message: `"${subject.name}"을(를) 편제표에서 지울까요?`,
+  });
+  if (answer.response !== 0) return { canceled: true };
+  curriculum.writeCurriculum(file, curriculum.removeSubject(cur, id));
+  return { ok: true };
+});
+
+// S22 선택 그룹 설정: 학급수, 그룹(이름·학기·택 n·학점), 과목별 개설반수·담당교과
+handle('curriculum:save-groups', (event, workFile, input) => {
+  const doc = w.readDoc(workFile);
+  const file = curriculum.curriculumPath(workFile, doc.work);
+  const cur = curriculum.readCurriculum(file);
+  if (!cur) return { errors: ['먼저 편제표를 시작해 주세요.'] };
+  const errors = curriculum.validateGroups(cur, input);
+  if (errors.length) return { errors };
+  curriculum.writeCurriculum(file, curriculum.applyGroups(cur, input));
+  return { ok: true };
+});
+
+// S23 학점 기준: 총·교과·창체·국수영 상한, 교과(군)별 필수 이수 학점, 창체 학기별 시수, 과목별 기준·최소·최대 학점
+handle('curriculum:save-standards', (event, workFile, input) => {
+  const doc = w.readDoc(workFile);
+  const file = curriculum.curriculumPath(workFile, doc.work);
+  const cur = curriculum.readCurriculum(file);
+  if (!cur) return { errors: ['먼저 편제표를 시작해 주세요.'] };
+  const errors = curriculum.validateStandards(cur, input);
+  if (errors.length) return { errors };
+  curriculum.writeCurriculum(file, curriculum.applyStandards(cur, input));
+  return { ok: true };
 });
 
 handle('curriculum:import', async (event, workFile) => {
