@@ -110,7 +110,7 @@ function showNew() {
 // S14: 주제별 메뉴 (decisions 17, design.md 공통 화면 틀). 번호·자물쇠 없이 아무 메뉴나 바로 연다.
 const MENU = [
   { key: 'curriculum', name: '편제표', tabs: [['#/curriculum', '과목표'], ['#/curriculum/groups', '선택 그룹'], ['#/curriculum/standards', '학점 기준'], ['#/curriculum/check', '점검'], ['#/curriculum/view', '보기'], ['#/curriculum/year', '학년도 보기']] },
-  { key: 'students', name: '학생 자료', tabs: [['#/work/upload/enroll', '수강신청 결과'], ['#/work/upload/promote', '진급반 자료']] },
+  { key: 'students', name: '학생 자료', tabs: [['#/work/upload/enroll', '수강신청 결과'], ['#/work/upload/promote', '진급반 자료'], ['#/work/upload/joint', '공동교육과정'], ['#/work/credits', '학생별 이수학점']] },
   { key: 'promote', name: '진급반', href: '#/promote' },
   { key: 'sections', name: '분반', tabs: [['#/work/sections', '분반 수'], ['#/work/blocks', '시간 묶음'], ['#/work/headcount', '인원표']] },
   { key: 'assign', name: '배정', tabs: [['#/work/assign', '학생 배정'], ['#/work/unassigned', '미배정'], ['#/work/confirm', '확정']] },
@@ -579,6 +579,104 @@ async function showCurriculumYear() {
     <h2 class="mb-1">${esc(y.schoolYear)}학년도 1~3학년 편제표</h2>
     <p class="mb-4 text-[#707070]">학년마다 그 학년이 입학한 해의 편제표에서 이번 학년도 두 학기만 보여요.</p>
     <div id="year-view" class="grid grid-cols-3 gap-3">${y.grades.map(card).join('')}</div></div></section>`));
+}
+
+// S29 공동교육과정 — 상태: 아직 없음 / 학생별 목록(성적·세특 받음 표시). 명단 파일 올리기는 도교육청 명단 예시를 받은 뒤에.
+async function showJoint(error, typed) {
+  if (!current) { location.hash = '#/'; return; }
+  const d = await window.gyojeom.getWork(current.filePath);
+  if (readFailed(d)) return;
+  const j = d.joint;
+  const v = typed ?? { student_no: '', subject: '', type: j.types[0], category: '', school: '', when: '', credit: '' };
+  const input = (id, label, val, extra = '') => `<label>${label}<input id="${id}" class="block w-full" value="${esc(val)}" ${extra}></label>`;
+  const subjects = [...new Set(d.enroll.subjects.map((x) => x.name))];
+  const list = !j.list.length
+    ? `<div class="gyo-note mt-4">${appearance.art('upload')}<p id="joint-empty" class="text-[#707070]">아직 공동교육과정 학생이 없어요. 위에서 한 명씩 더해 주세요.</p></div>`
+    : `<p id="joint-count" class="mt-6 mb-2 font-semibold">${new Set(j.list.map((x) => x.student_no)).size}명 · ${j.list.length}과목 · 성적·세특 받음 ${j.received}/${j.list.length}${j.region ? ` <span class="font-normal text-[#707070]">· ${esc(j.region)}</span>` : ""}</p>
+      <table id="joint-table" class="w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1">학번</th><th>이름</th><th>과목</th><th>교과(군)</th><th>유형</th><th>개설학교</th><th>요일·시간</th>
+        <th class="px-2 text-right">학점</th><th>이동반</th><th>성적·세특 받음</th><th></th></tr></thead>
+      <tbody>${j.list.map((x) => `<tr class="joint-row border-b" data-id="${x.id}"><td class="py-1 pr-2">${esc(x.student_no)}</td><td class="pr-2">${esc(x.name)}</td><td class="pr-2">${esc(x.subject)}</td><td class="pr-2 text-[#707070]">${esc(x.category ?? '')}</td>
+        <td class="pr-2 text-[#707070]">${esc(x.type)}</td><td class="pr-2">${esc(x.school)}</td><td class="pr-2">${esc(x.when)}</td><td class="px-2 text-right">${x.credit ?? ''}</td>
+        <td class="pr-2">${x.fromEnroll ? `<span class="rounded-md bg-[#f3f3f3] px-2 py-0.5 text-xs text-[#707070]" title="수강신청의 '${esc(x.fromEnroll)}'을(를) 이동반 배정에서 뺐어요">배정에서 뺌</span>` : ''}</td>
+        <td><input type="checkbox" class="joint-received" aria-label="${esc(x.student_no)} ${esc(x.subject)} 성적·세특 받음" ${x.received ? 'checked' : ''}></td>
+        <td class="text-right"><button type="button" class="joint-remove text-[#e03131] hover:underline">지우기</button></td></tr>`).join('')}</tbody></table>`;
+  app.replaceChildren(el(`<section>${workHeader('공동교육과정')}<div class="gyo-panel">
+    <p class="mb-3 text-[#707070]">다른 학교·온라인·대학·학교 밖에서 듣는 과목이에요. 수강신청에도 같은 과목이 있으면 이동반 배정에서 빼요. 성적·세특은 거점학교에서 받아요.</p>
+    <div class="mb-4 flex items-center gap-2"><label class="flex items-center gap-2">우리 시·도에서 부르는 이름<input id="joint-region" class="block w-56" value="${esc(j.region)}" placeholder="예: 꿈 더하기 공동교육과정"></label>
+      <button type="button" id="joint-region-save" class="${btnGhost}">저장</button></div>
+    <form id="joint-form" class="rounded-lg border border-[#e0e0e0] p-3">
+      <h2 class="mb-2">학생 더하기</h2>
+      <div class="grid grid-cols-6 gap-2">
+        ${input('j-no', '학번', v.student_no, 'list="j-students" inputmode="numeric"')}
+        <div class="col-span-2">${input('j-subject', '과목', v.subject, 'list="j-subjects"')}</div>
+        <label class="col-span-2">유형<select id="j-type" class="mt-1 flex w-full">${j.types.map((t) => `<option ${t === v.type ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+        ${input('j-credit', '학점', v.credit, 'inputmode="numeric"')}
+        <label class="col-span-2">교과(군)<select id="j-category" class="mt-1 flex w-full"><option value="">고르기</option>${j.categories.map((t) => `<option ${t === v.category ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+        <div class="col-span-2">${input('j-school', '개설(거점)학교', v.school)}</div>
+        <div class="col-span-2">${input('j-when', '요일·시간', v.when, 'placeholder="예: 화 7~8교시, 토 오전"')}</div>
+      </div>
+      <datalist id="j-students">${d.students.map((s) => `<option value="${esc(s.student_no)}">${esc(s.name)}</option>`).join('')}</datalist>
+      <datalist id="j-subjects">${[...new Set([...subjects, ...j.known.map((x) => x.name)])].map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist>
+      ${error ? `<ul id="joint-errors" class="mt-3 list-disc rounded-lg bg-[#fff0f0] p-3 pl-8 text-[#e03131]" role="alert">${[].concat(error).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      <button id="joint-add" class="${btn} mt-3">더하기</button>
+    </form>
+    ${list}</div></section>`));
+  const val = (id) => document.getElementById(id).value;
+  document.getElementById('joint-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const t = { student_no: val('j-no'), subject: val('j-subject'), type: val('j-type'), category: val('j-category'), school: val('j-school'), when: val('j-when'), credit: val('j-credit') };
+    const res = await window.gyojeom.addJoint(current.filePath, t);
+    if (res.errors) showJoint(res.errors, t);
+    else { showJoint(); ui.saved(`${t.student_no} 학생의 ${t.subject}을(를) 더했어요.`); }
+  });
+  // 편제표에 같은 이름의 과목이 있으면 교과(군)·학점을 미리 채운다 (띄어쓰기 차이 무시)
+  document.getElementById('j-subject').addEventListener('change', (e) => {
+    const n = e.target.value.replace(/\s+/g, '');
+    const k = j.known.find((x) => x.name.replace(/\s+/g, '') === n);
+    if (!k) return;
+    document.getElementById('j-category').value = k.category;
+    if (!val('j-credit')) document.getElementById('j-credit').value = k.credit;
+  });
+  document.getElementById('joint-region-save').addEventListener('click', async () => {
+    const res = await window.gyojeom.saveJointRegion(current.filePath, val('joint-region'));
+    if (res.errors) showJoint(res.errors); else ui.saved('시·도 이름을 저장했어요.');
+  });
+  document.querySelectorAll('.joint-row').forEach((row) => {
+    const id = Number(row.dataset.id);
+    row.querySelector('.joint-received').addEventListener('change', async (e) => {
+      const res = await window.gyojeom.setJointReceived(current.filePath, id, e.target.checked);
+      if (res.error) { e.target.checked = !e.target.checked; return; }
+      showJoint();
+    });
+    row.querySelector('.joint-remove').addEventListener('click', async () => {
+      const res = await window.gyojeom.removeJoint(current.filePath, id);
+      if (!res.canceled) showJoint(res.errors);
+    });
+  });
+}
+
+// S29 보강: 학생별 이수학점 — 교과(군)별 학점, 국·수·영 합 상한 초과 (공동교육과정 포함)
+async function showCredits() {
+  if (!current) { location.hash = '#/'; return; }
+  const d = await window.gyojeom.getWork(current.filePath);
+  if (readFailed(d)) return;
+  const c = d.credits;
+  const body = !c
+    ? `<div id="credits-empty" class="gyo-note">${appearance.art('inspect')}<p class="text-[#707070]">편제표와 수강신청 결과가 있어야 학생별 이수학점을 셀 수 있어요.
+        <a href="#/curriculum" class="text-[#4c6ef5] hover:underline">편제표</a> · <a href="#/work/upload/enroll" class="text-[#4c6ef5] hover:underline">수강신청 결과</a></p></div>`
+    : `<div class="mb-3 flex items-center gap-4"><p id="credits-summary" class="font-semibold">국·수·영 합 ${c.kmeMax}학점 초과 <span class="${c.over ? 'text-[#e03131]' : 'text-[#2f9e44]'}">${c.over}명</span> / ${c.rows.length}명</p>
+        <label class="flex items-center gap-1 text-sm"><input type="checkbox" id="credits-over-only"> 초과 학생만 보기</label></div>
+      <p class="mb-3 text-sm text-[#707070]">${c.entryYear}학년도 입학 편제표의 학교 지정 과목(3년) + 이번 학년도 수강신청 선택 과목 + 공동교육과정 과목을 더했어요. 다른 학년도에 고른 선택 과목은 아직 들어가지 않아요.</p>
+      <div class="overflow-x-auto"><table id="credits-table" class="w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1 pr-2">학번</th><th class="pr-2">이름</th>
+        ${c.areas.map((a) => `<th class="px-1 text-right">${esc(a)}</th>`).join('')}<th class="px-2 text-right">국·수·영</th><th class="px-2 text-right">계</th><th class="px-2 text-right">공동</th><th>확인</th></tr></thead>
+        <tbody>${c.rows.map((r) => `<tr class="credit-row border-b" data-over="${r.over}" data-no="${esc(r.student_no)}"><td class="py-1 pr-2">${esc(r.student_no)}</td><td class="pr-2">${esc(r.name)}</td>
+          ${c.areas.map((a) => `<td class="px-1 text-right">${r.areas[a] || ''}</td>`).join('')}
+          <td class="px-2 text-right font-semibold ${r.over ? 'text-[#e03131]' : ''}">${r.kme}${r.over ? ' 초과' : ''}</td><td class="px-2 text-right">${r.total}</td><td class="px-2 text-right">${r.joint || ''}</td>
+          <td class="text-xs text-[#f59f00]" title="${esc(r.unknown.join(', '))}">${r.unknown.length ? `학점 모름 ${r.unknown.length}` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+  app.replaceChildren(el(`<section>${workHeader('학생별 이수학점')}<div class="gyo-panel">${body}</div></section>`));
+  document.getElementById('credits-over-only')?.addEventListener('change', (e) => {
+    document.querySelectorAll('.credit-row').forEach((row) => { row.hidden = e.target.checked && row.dataset.over !== 'true'; });
+  });
 }
 
 // 프로필: 캐릭터 색상 고르기. 작업을 열지 않아도 처음 화면에서 들어올 수 있다.
@@ -1131,6 +1229,8 @@ function route() {
     });
   }
   else if (h === '#/work/upload/promote') showPromote();
+  else if (h === '#/work/upload/joint') showJoint();
+  else if (h === '#/work/credits') showCredits();
   else if (h === '#/work/sections') showSections();
   else if (h === '#/work/blocks') showBlocks();
   else if (h === '#/work/assign') showAssign(null, pendingStudent);

@@ -8,6 +8,8 @@ const sections = require('./lib/sections');
 const schedule = require('./lib/schedule');
 const curriculum = require('./lib/curriculum');
 const curriculumExport = require('./lib/curriculum-export');
+const joint = require('./lib/joint');
+const { studentCredits } = require('./lib/credits');
 const exporter = require('./lib/export');
 
 // 자동 확인(scripts/check-s1.mjs)이 실제 최근 작업 목록을 건드리지 않도록 저장 위치를 바꿀 수 있게 한다.
@@ -73,16 +75,13 @@ handle('work:create', async (event, input) => {
 
 // 화면이 작업 내용을 다시 그릴 때 쓰는 요약
 // S28 편제표가 있으면 수강신청 과목과 맞춰 본다. 편제표 파일이 없거나 읽을 수 없으면 맞춰 보지 않는다.
-function curriculumMatch(filePath, doc) {
-  if (!doc.subject?.length) return null;
-  try {
-    const cur = curriculum.readCurriculum(curriculum.curriculumPath(filePath, doc.work));
-    return cur ? curriculum.matchEnrollment(cur, doc.subject, Number(doc.work.grade)) : null;
-  } catch { return null; }
+function readCurriculumSafe(filePath, doc) {
+  try { return curriculum.readCurriculum(curriculum.curriculumPath(filePath, doc.work)); } catch { return null; }
 }
 
 handle('work:get', (event, filePath) => {
   const doc = w.readDoc(filePath);
+  const cur = readCurriculumSafe(filePath, doc);
   return {
     filePath, title: w.workTitle(doc.work), work: doc.work, students: doc.student,
     enroll: enroll.enrollSummary(doc), promote: promote.promoteSummary(doc), sections: sections.sectionsSummary(doc),
@@ -91,7 +90,9 @@ handle('work:get', (event, filePath) => {
     unassigned: schedule.unassignedDetails(doc),
     headcount: schedule.headcountTable(doc),
     blockers: w.confirmBlockers({ assign: schedule.assignSummary(doc), promote: promote.promoteSummary(doc) }),
-    curriculumMatch: curriculumMatch(filePath, doc),
+    curriculumMatch: cur && doc.subject.length ? curriculum.matchEnrollment(cur, doc.subject, Number(doc.work.grade)) : null,
+    joint: joint.jointSummary(doc, cur),
+    credits: studentCredits(doc, cur),
   };
 });
 
@@ -104,6 +105,48 @@ handle('work:confirm', (event, filePath, on) => {
     if (blockers.length) return { error: `확정할 수 없어요: ${blockers.join(', ')}` };
   }
   w.writeDoc(filePath, w.setConfirmed(doc, on));
+  return { ok: true };
+});
+
+// S29 공동교육과정: 더하기·지우기는 배정을 바꾸므로 확정 뒤에는 막고, '성적·세특 받음' 표시는 확정 뒤에도 한다
+handle('joint:add', (event, filePath, input) => {
+  const doc = w.readDoc(filePath);
+  try { w.assertEditable(doc); } catch (e) { return { errors: [e.message] }; }
+  const errors = joint.validateJoint(doc, input);
+  if (errors.length) return { errors };
+  w.writeDoc(filePath, joint.addJoint(doc, input));
+  return { ok: true };
+});
+
+handle('joint:remove', async (event, filePath, id) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const doc = w.readDoc(filePath);
+  try { w.assertEditable(doc); } catch (e) { return { errors: [e.message] }; }
+  const item = doc.joint.find((x) => x.id === id);
+  if (!item) return { errors: ['그 공동교육과정 줄을 찾지 못했어요.'] };
+  const answer = await dialog.showMessageBox(win, {
+    type: 'warning', buttons: ['지우기', '취소'], defaultId: 1, cancelId: 1,
+    message: `${item.student_no} 학생의 "${item.subject}"을(를) 공동교육과정에서 지울까요?`,
+    detail: '수강신청에도 있는 과목이면 그 과목은 다시 이동반 배정 대상(미배정·다시 확인)이 돼요.',
+  });
+  if (answer.response !== 0) return { canceled: true };
+  w.writeDoc(filePath, joint.removeJoint(doc, id));
+  return { ok: true };
+});
+
+handle('joint:received', (event, filePath, id, on) => {
+  const doc = w.readDoc(filePath);
+  if (!doc.joint.some((x) => x.id === id)) return { error: '그 공동교육과정 줄을 찾지 못했어요.' };
+  w.writeDoc(filePath, joint.setReceived(doc, id, on));
+  return { ok: true };
+});
+
+handle('joint:region', (event, filePath, text) => {
+  const v = String(text ?? '').trim();
+  if (v.length > 30) return { errors: ['시·도 이름은 30자 안으로 넣어 주세요.'] };
+  const doc = w.readDoc(filePath);
+  doc.work.joint_region = v;
+  w.writeDoc(filePath, doc);
   return { ok: true };
 });
 
