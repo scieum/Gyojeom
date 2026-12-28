@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @source "./index.html";
 @source "./renderer.js";
+@source "./ai.mjs";
+@source "./help.mjs";
 
 /* S19: 2차 시안 공통 모양 (docs/design/design.md '공통 화면 틀'·Components).
    화면마다 고치지 않고 여기서 한 번에 바꾼다. 층(layer) 밖에 두어 화면 코드의 옛 꾸밈보다 앞선다. */

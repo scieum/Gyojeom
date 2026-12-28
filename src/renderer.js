@@ -171,6 +171,7 @@ function renderHomeSide(side, hash) {
     ${it('#/settings/school', 'side-school', 'school', '학교 정보')}
     ${it('#/settings/ai', 'side-ai', 'ai', 'AI 연결')}
     ${it('#/settings/profile', 'profile-open', 'profile', '프로필')}
+    ${it('#/settings/help', 'side-help', 'help', '도움말')}
     <p id="side-note" class="mt-auto px-2 pb-1 text-[12px] text-gray-600">학생 자료는 이 PC에만 있어요</p>`;
   document.getElementById('side-open').addEventListener('click', pickAndOpen);
   ui.sidebar();
@@ -211,7 +212,7 @@ async function renderSide(snapshot) {
   const hash = location.hash || '#/';
   // D2: 처음 화면·새 작업, 작업을 열기 전의 설정 화면은 처음 화면 사이드바
   if (hash === '#/' || hash === '#/work/new' || (!current && hash.startsWith('#/settings/'))) { renderHomeSide(side, hash); return; }
-  if (!current || !(hash.startsWith('#/work/') && hash !== '#/work/new' || hash === '#/work' || hash === '#/settings/profile' || hash === '#/settings/school' || hash.startsWith('#/curriculum') || hash.startsWith('#/timetable') || hash in SOON)) { side.hidden = true; return; }
+  if (!current || !(hash.startsWith('#/work/') && hash !== '#/work/new' || hash === '#/work' || hash === '#/settings/profile' || hash === '#/settings/school' || hash === '#/settings/help' || hash.startsWith('#/curriculum') || hash.startsWith('#/timetable') || hash in SOON)) { side.hidden = true; return; }
   const d = snapshot ?? await window.gyojeom.getWork(current.filePath);
   if ((location.hash || '#/') !== hash) return;
   if (d.error) { side.hidden = true; return; }
@@ -270,7 +271,7 @@ function openSearch() {
   if (!current || document.getElementById('search-dialog')) return;
   const d = lastWork;
   const flat = (s) => String(s).replace(/\s+/g, '').toLowerCase();
-  const menus = [{ label: '학교 정보', sub: '학교 이름·교육청·나이스 값', go: () => { location.hash = '#/settings/school'; } }, ...[...MENU, ...MORE].flatMap((m) => (m.tabs ? m.tabs.map(([h, n]) => ({ label: `${m.name} · ${n}`, sub: '', go: () => { location.hash = h; } })) : [{ label: m.name, sub: '', go: () => { location.hash = m.href; } }]))];
+  const menus = [{ label: '학교 정보', sub: '학교 이름·교육청·나이스 값', go: () => { location.hash = '#/settings/school'; } }, { label: '도움말', sub: '쓰는 법 · 교점 업데이트', go: () => { location.hash = '#/settings/help'; } }, ...[...MENU, ...MORE].flatMap((m) => (m.tabs ? m.tabs.map(([h, n]) => ({ label: `${m.name} · ${n}`, sub: '', go: () => { location.hash = h; } })) : [{ label: m.name, sub: '', go: () => { location.hash = m.href; } }]))];
   const subjects = (d?.enroll.subjects ?? []).map((x) => ({ label: x.name, sub: `${x.group} · 신청 ${x.count}명`, go: () => { location.hash = '#/work/sections'; } }));
   const students = (d?.students ?? []).map((x) => ({ label: x.name, sub: x.student_no, key: x.student_no, go: () => { pendingStudent = x.student_no; if (location.hash === '#/work/assign') route(); else location.hash = '#/work/assign'; } }));
   const dlg = el(`<div id="search-dialog" role="dialog" aria-modal="true" aria-label="찾기" class="fixed inset-0 z-50 flex items-start justify-center bg-black/20 pt-[72px]">
@@ -1857,6 +1858,8 @@ function route() {
     app.innerHTML='<section>'+workHeader('교점 업데이트')+'<p class="my-4">새 버전을 5회 미루거나 첫 안내 후 14일이 지나면 자동으로 받습니다. 작업을 마치고 바로가기로 다시 열면 적용됩니다.</p><button id="check-update" class="'+btn+'">업데이트 확인</button></section>';
     document.getElementById('check-update').onclick=checkUpdate;
   }
+  else if (h === '#/settings/ai') import('./ai.mjs').then(({ openAi }) => { if (location.hash === h) openAi({ app, esc, btn, btnGhost, workHeader, banner, confirmBox }); });
+  else if (h === '#/settings/help') import('./help.mjs').then(({ openHelp }) => { if (location.hash === h) openHelp({ app, esc, btnGhost, workHeader, checkUpdate }); });
   else if (h in SOON) showSoon(SOON[h]);
   else showHome();
   pendingStudent = undefined;

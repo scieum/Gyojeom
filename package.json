@@ -63,7 +63,8 @@
     "check:timetable": "npm run css && node scripts/check-timetable.mjs",
     "check:school-info": "npm run css && node scripts/check-school-info.mjs",
     "check:design": "node scripts/check-design.mjs",
-    "check:match": "npm run css && node scripts/check-match.mjs"
+    "check:match": "npm run css && node scripts/check-match.mjs",
+    "check:ai": "npm run css && node scripts/check-ai.mjs"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.5",
