@@ -98,14 +98,14 @@ const modelName = (m) => (m ? ` · ${m === 'gpt-5' ? 'GPT-5' : m[0].toUpperCase(
 export const answeredBy = (a) => `${NAMES[a.key]}${modelName(a.model)}으로 답했어요`;
 
 // 2번 시안: 보내기 전에 보낼 글을 그대로 보여 준다. 보내면 true
-export function sendBox({ key, purpose, text, count, esc, btn, btnGhost }) {
+export function sendBox({ key, purpose, text, count, note = '', esc, btn, btnGhost }) {
   return new Promise((resolve) => {
     const box = document.createElement('div');
     box.innerHTML = `<div id="ai-send-dialog" role="dialog" aria-modal="true" aria-labelledby="ai-send-title" class="fixed inset-0 z-50 flex items-center justify-center bg-black/20">
       <div class="w-[480px] rounded-xl border border-[#e0e0e0] bg-white p-6 shadow-xl"><h2 id="ai-send-title" class="mb-2 text-[18px]! font-bold">AI에 이렇게 보내요</h2>
         <p class="mb-3 text-[#505768]">아래 내용만 ${NAMES[key]}에 보내요. ${esc(purpose)}</p>
         <pre id="ai-send-text" tabindex="0" class="max-h-[200px] overflow-y-auto whitespace-pre-wrap rounded-lg bg-[#f3f3f3] px-4 py-3 font-[inherit] text-[12px] leading-[22px] text-[#505768]">${esc(text)}</pre>
-        <p class="mt-2 text-[12px] text-[#707070]">${esc(count)}</p>
+        <p class="mt-2 text-[12px] text-[#707070]">${esc(count)}</p>${note ? `<p class="mt-2 rounded-lg bg-[#fff8e6] px-3 py-2 text-[13px]"><b class="text-[#f59f00]">●</b> ${esc(note)}</p>` : ''}
         <p class="mt-3 rounded-lg bg-[#ebfbee] px-3 py-2 font-semibold text-[#2f9e44]"><span aria-hidden="true">● </span>학생 이름·학번·성적은 들어 있지 않아요</p>
         <div class="mt-5 flex justify-end gap-2"><button type="button" id="ai-send-cancel" class="${btnGhost}">취소</button><button type="button" id="ai-send-ok" class="${btn}">보내기</button></div></div></div>`;
     const dlg = box.firstElementChild;
@@ -120,9 +120,9 @@ export function sendBox({ key, purpose, text, count, esc, btn, btnGhost }) {
 }
 
 // 보내고 답 받기. 답이 오면 사용량 표시도 새로 그린다
-export async function send(text) {
+export async function send(text, opts) {
   let res;
-  try { res = await window.gyojeom.ai('ask', text); } catch (e) { res = { error: e.message }; }
+  try { res = await window.gyojeom.ai('ask', text, opts); } catch (e) { res = { error: e.message }; }
   meter();
   return res;
 }
@@ -304,10 +304,14 @@ export async function curriculumAiRead({ app, file, esc, btn, btnGhost, workHead
   const picked = await cur('file');
   if (picked.canceled) return;
   if (picked.error) { done(picked.error); return; }
-  const text = `${await cur('prompt', file)}\n${picked.text}`;
-  if (!(await sendBox({ key, purpose: '예전 양식 편제표를 교점 편제표로 바꿔 달라고 해요.', text, count: `${picked.name} · 글 ${picked.text.length.toLocaleString()}자 · 긴 숫자는 가렸어요`, esc, btn, btnGhost }))) return;
+  if (picked.pdf && !(await window.gyojeom.ai('usage')).some((u) => u.key === 'claude')) { done('PDF는 Claude로만 읽을 수 있어요. Claude를 연결하거나, 편제표를 엑셀(xlsx)로 저장해 올려 주세요.'); return; }
+  // PDF는 글로 바꿀 수 없어 파일을 그대로 붙인다 (Claude만, lib/ai.js ask attach)
+  const text = `${await cur('prompt', file)}\n${picked.pdf ? '같은 폴더의 편제표.pdf 파일을 읽어서 바꿔 주세요.' : picked.text}`;
+  const count = picked.pdf ? `${picked.name} · PDF ${Math.ceil(picked.size / 1024).toLocaleString()}KB를 그대로 붙여요` : `${picked.name} · 글 ${picked.text.length.toLocaleString()}자 · 긴 숫자는 가렸어요`;
+  const note = picked.pdf ? 'PDF 안의 내용은 그대로 가요. 학생 정보가 없는 편제표인지 확인해 주세요.' : '';
+  if (!(await sendBox({ key: picked.pdf ? 'claude' : key, purpose: '예전 양식 편제표를 교점 편제표로 바꿔 달라고 해요.', text, count, note, esc, btn, btnGhost }))) return;
   app.innerHTML = `<section>${workHeader('편제표')}<div id="curriculum-ai-wait" class="gyo-note m-6 py-6" aria-live="polite"><p class="font-semibold">AI가 편제표를 읽고 있어요…</p><p class="text-[#707070]">과목이 많으면 1~3분쯤 걸려요. 다른 메뉴로 가도 괜찮아요.</p></div></section>`;
-  const res = await send(text);
+  const res = await send(text, { pdf: !!picked.pdf });
   if (location.hash !== '#/curriculum') return;
   if (res.limit) { done(`${NAMES[res.key]} 구독 사용 한도가 다 찼어요. 풀리면 다시 해 주세요.`); return; }
   if (res.error) { done(res.error); return; }

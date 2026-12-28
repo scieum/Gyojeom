@@ -788,16 +788,24 @@ handle('ai:status', async () => ({ online: require('electron').net.isOnline(), .
 handle('ai:set', (event, key, input) => { ai().set(key, input); return { ok: true }; });
 handle('ai:login', (event, key) => ai().login(key));
 handle('ai:cancel', () => ai().cancel());
-handle('ai:ask', (event, text) => ai().ask(String(text)));
+// PDF는 방금 고른 그 파일만 붙일 수 있다 (화면이 다른 경로를 넘길 수 없게)
+let pickedPdf = null;
+handle('ai:ask', (event, text, opts) => ai().ask(String(text), opts?.pdf && pickedPdf ? { attach: pickedPdf } : {}));
 handle('ai:ping', (event, key) => ai().ping(key));
 handle('ai:usage', () => ai().usage());
 // 다른 양식 편제표 읽기: 파일 고르기 → 보낼 글 → (화면이 AI에 보냄) → 초안 → 과목표에 저장. 초안은 저장 전까지 여기에만 둔다
 const drafts = new Map();
 handle('curriculum:ai-file', async (event) => {
-  const pick = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), { title: '예전 양식 편제표 고르기', properties: ['openFile'], filters: [{ name: '엑셀', extensions: ['xlsx'] }] });
+  const pick = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), { title: '예전 양식 편제표 고르기', properties: ['openFile'], filters: [{ name: '편제표 (엑셀·PDF)', extensions: ['xlsx', 'xls', 'pdf'] }] });
   if (pick.canceled || !pick.filePaths[0]) return { canceled: true };
   const cd = require('./lib/curriculum-draft');
-  return { name: path.basename(pick.filePaths[0]), text: await cd.workbookText(pick.filePaths[0]) };
+  const src = pick.filePaths[0];
+  const name = path.basename(src);
+  if (/\.pdf$/i.test(src)) { pickedPdf = src; return { name, pdf: true, size: fs.statSync(src).size }; }
+  if (!/\.xls$/i.test(src)) return { name, text: await cd.workbookText(src) };
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'gyojeom-xls-'));
+  try { return { name, text: await cd.workbookText(await cd.xlsToXlsx(src, path.join(dir, 'converted.xlsx'))) }; }
+  finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 handle('curriculum:ai-prompt', (event, workFile) => require('./lib/curriculum-draft').PROMPT(curriculum.entryYearOf(w.readDoc(workFile).work)));
 handle('curriculum:ai-draft', (event, workFile, answer, name) => {
