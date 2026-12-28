@@ -98,6 +98,21 @@ export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, ren
       });
       on('save-dates',()=>run('schedule',readDates()));
       on('allocate',()=>run('allocate',readDates()));
+      if (data.stale) $('task-error').textContent='명단이나 일정이 달라졌어요. 다시 확인하고 실을 배정해 주세요.';
+      if (slots.length) {
+        $('preview').insertAdjacentHTML('beforebegin',`<div id="output">${button('exam-book','시험 시간표와 고사실 출석부 저장')}</div>`);
+        on('exam-book',()=>run('attendance','고사실'));
+        for (const slot of slots) for (const g of slot.groups) {
+          const panel=document.createElement('details');
+          panel.innerHTML=`<summary>${esc(slot.id)} · ${g.kind} ${esc(g.name)} · ${esc(g.course)} · ${g.people.length}명</summary>`+
+            table('좌석|학번|이름|실 이동',g.people.map((s,i)=>[i+1,esc(s.no),esc(s.name),
+              `<select aria-label="실 이동"><option value="">이동할 실</option>${rooms.filter(r=>r.kind===g.kind&&r.name!==g.name).map(r=>'<option>'+esc(r.name)+'</option>').join('')}</select>`]));
+          panel.querySelectorAll('select').forEach((select,i)=>select.onchange=()=>{
+            if(select.value) run('seat',{slot:slot.id,from:g.name,to:select.value,id:g.people[i].id});
+          });
+          $('preview').append(panel);
+        }
+      }
       return;
     }
     const { students, courses, selected, weights, conversions, levels, skipped } = data;

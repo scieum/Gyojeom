@@ -138,3 +138,25 @@ test('S44 과목 분리, 정원 부족, 여러 방 조합',()=>{
   const groups=splitRooms(courses,[7,5,3].map(capacity=>({capacity})));
   assert.deepEqual(groups.map(g=>g.people.length),[5,3,7]);
 });
+
+const { moveSeat, attendance }=require('../lib/exam');
+const slots=()=>allocate(examRoster(exams(),2),rooms,[entry]);
+test('S45 응시와 자습 전원 일치',()=>{
+  const groups=slots()[0].groups;
+  assert.equal(groups[1].people.length,3);
+  assert.equal(new Set(groups.flatMap(g=>g.people.map(p=>p.id))).size,4);
+  assert.throws(()=>allocate(examRoster(exams(),2),[rooms[0]],[entry]),/자습실/);
+});
+test('S46 빈 실 이동과 용도 제한',()=>{
+  const slot=slots()[0];
+  assert.throws(()=>moveSeat(slot,rooms,{from:'가',to:'나',id:'10117'}));
+  moveSeat(slot,[...rooms,{...rooms[0],name:'다'}],{from:'가',to:'다',id:'10117'});
+  assert.equal(slot.groups.find(g=>g.name==='다').people[0].no,'10117');
+});
+test('S47 고사실 출석부 엑셀 다시 읽기',async()=>{
+  const book=new Excel.Workbook();
+  await book.xlsx.load(await attendance(slots()).xlsx.writeBuffer());
+  assert.equal(book.worksheets[0].getCell('D2').text,'가');
+  assert.equal(book.worksheets[1].getCell('C4').text,'학생017');
+  assert.equal(book.worksheets.length,2);
+});
