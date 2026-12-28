@@ -93,6 +93,27 @@ try {
   assert.ok(fs.statSync(out).size > 0);
   ok('6: 교사별 시간표와 교사 시간표 엑셀 저장');
 
+  await go(page, '#/timetable/classes');
+  await page.click('#tt-print');
+  await page.locator('.tt-paper h2', { hasText: '2학년 1반' }).waitFor();
+  assert.match(await page.locator('.tt-paper').innerText(), /창체/);
+  await page.check('#tt-print-all');
+  await page.locator('.tt-paper').nth(1).waitFor();
+  assert.equal(await page.locator('.tt-paper').count(), 2);
+  const pdf = path.join(tmp, '학급 시간표.pdf');
+  await app.evaluate(({ dialog }, p) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: p }); }, pdf);
+  await page.click('#tt-pdf');
+  await page.locator('#tt-print-status', { hasText: '저장했어요' }).waitFor();
+  assert.ok(fs.readFileSync(pdf).subarray(0, 4).toString() === '%PDF');
+  await go(page, '#/timetable/print/all');
+  await page.locator('.tt-print-all tbody tr').nth(2).waitFor();
+  assert.equal(await page.locator('.tt-print-all tbody tr').count(), 3);
+  await page.screenshot({ path: path.join(tmp, 'timetable-print-all.png') });
+  await go(page, '#/timetable/print/teacher');
+  await page.locator('.tt-paper h2', { hasText: '국어' }).waitFor();
+  await page.screenshot({ path: path.join(tmp, 'timetable-print-teacher.png') });
+  ok('7: 학급·교사·전체 교사 시간표 인쇄 화면, 모든 반 한 번에 2장, PDF 저장');
+
   console.log(`\n시간표 화면 확인 통과. 화면 캡처: ${path.join(tmp, 'timetable-classes.png')}`);
 } finally {
   await app.close();

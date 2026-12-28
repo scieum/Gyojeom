@@ -697,3 +697,4 @@ handle('school:task', (event, ...args) =>
   require('./lib/school')(dialog, BrowserWindow.fromWebContents(event.sender), ...args));
 // 시간표는 학년도 시간표 파일과 같은 폴더의 학년 자료로 처리한다 (decisions 34).
 handle('timetable:task', (event, ...args) => require('./lib/timetable-task')({ dialog, win: BrowserWindow.fromWebContents(event.sender), classCounts: schoolInfo.readSchool(schoolPath())?.classes ?? [] }, ...args));
+handle('timetable:pdf', (event, opts) => require('./lib/timetable-print')(dialog, BrowserWindow.fromWebContents(event.sender), event.sender, opts));

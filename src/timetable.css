@@ -65,3 +65,39 @@
 .tt-section { display: grid; gap: 8px; padding-bottom: 16px; border-bottom: 1px solid #f0f0f0; }
 .tt-section h3 { font-size: 14px; font-weight: 600; }
 .tt-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* 시간표 인쇄 (S73): 화면에서는 종이 미리보기, 인쇄·PDF에서는 종이만 */
+.tt-seg a { padding: 4px 12px; border-radius: 8px; color: #707070; }
+.tt-seg a.on { background: #fff; color: #141414; font-weight: 600; }
+.tt-print-bar { display: flex; gap: 12px; align-items: center; padding: 12px 16px 0; }
+.tt-pages { flex: 1; overflow: auto; padding: 12px 16px 16px; display: grid; gap: 16px; align-content: start; }
+.tt-paper { background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; padding: 16px; }
+.tt-paper header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+.tt-paper h2 { font-size: 15px; font-weight: 700; }
+.tt-paper header span, .tt-note { font-size: 12px; color: #707070; }
+.tt-note { margin-top: 8px; }
+.tt-print-grid, .tt-print-all { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.tt-print-grid th, .tt-print-grid td, .tt-print-all th, .tt-print-all td { border: 1px solid #e0e0e0; }
+.tt-print-grid th { height: 24px; background: #f3f3f3; font-size: 12px; font-weight: 600; }
+.tt-print-grid tbody th { width: 40px; }
+.tt-print-grid td { height: 56px; padding: 6px 8px; vertical-align: top; font-size: 12px; }
+.tt-print-grid td b { display: block; font-size: 13px; font-weight: 600; }
+.tt-print-grid td span { color: #707070; }
+.tt-print-grid .tt-on, .tt-print-all .tt-on { background: #edf2ff; }
+.tt-print-grid .tt-off, .tt-print-all .tt-common { background: #f6f6f6; }
+.tt-print-all { font-size: 8px; }
+.tt-print-all th { background: #f3f3f3; font-weight: 600; height: 18px; }
+.tt-print-all tbody th { width: 72px; text-align: left; padding: 0 4px; font-size: 9px; }
+.tt-print-all td { height: 20px; text-align: center; }
+@media print {
+  .gyo-full { height: auto; margin: 0; }
+  .tt-pages { padding: 0; overflow: visible; }
+  .tt-paper { border: 0; padding: 0; break-after: page; }
+  .tt-paper:last-child { break-after: auto; }
+}
+/* 고정 표 너비는 첫 줄 칸이 정한다 */
+.tt-print-grid thead th:first-child { width: 40px; }
+.tt-print-all thead tr:first-child th:first-child { width: 72px; }
+.tt-print-all thead tr:first-child th:last-child { width: 32px; }
+.tt-print-all th, .tt-print-all td { white-space: nowrap; overflow: hidden; }
+#app .tt-print-all td { font-size: 9px; padding: 0; letter-spacing: -0.4px; }

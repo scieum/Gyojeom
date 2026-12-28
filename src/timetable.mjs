@@ -42,6 +42,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
   draw();
 
   function draw() {
+    if (hash.startsWith('#/timetable/print')) { import('./timetable-print.mjs').then((m) => m.drawPrint({ app, esc, btn, btnGhost, v, state, hash })); return; }
     const action = `<select id="tt-term" class="tt-select" aria-label="학기">${[1, 2].map((t) => `<option value="${t}" ${t === state.term ? 'selected' : ''}>${v.year}학년도 ${t}학기</option>`).join('')}</select>
       <button type="button" id="tt-solve" class="${btn}">시간표 만들기</button>`;
     const body = hash === '#/timetable/teachers' ? teachersTab() : hash === '#/timetable/rules' ? rulesTab()
@@ -191,7 +192,8 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
     if (!list.includes(state[key])) state[key] = list[0] ?? null;
     const label = (x) => (kind === 'class' ? `${x}반` : teacher(x).name);
     const pick = list.length ? `<select id="tt-pick" class="tt-select" aria-label="${kind === 'class' ? '학급' : '교사'}">${list.map((x) => `<option value="${esc(x)}" ${x === state[key] ? 'selected' : ''}>${esc(label(x))}</option>`).join('')}</select>` : '';
-    const exportBtn = kind === 'teacher' ? `<button type="button" id="tt-export" class="${btnGhost}">교사 시간표 엑셀 저장</button>` : '';
+    const exportBtn = `<a href="#/timetable/print${kind === 'teacher' ? '/teacher' : ''}" id="tt-print" class="${btnGhost}">인쇄</a>` +
+      (kind === 'teacher' ? `<button type="button" id="tt-export" class="${btnGhost}">교사 시간표 엑셀 저장</button>` : '');
     if (!r) return `<div class="tt-main"><div class="tt-top">${pick}<span class="tt-grow"></span>${exportBtn}</div><p class="tt-sub" id="tt-empty">위의 '시간표 만들기'를 누르면 조건을 지키며 시간표를 짜요.</p></div>`;
     const byId = new Map(v.lessons.map((l) => [l.id, l]));
     const P = Math.max(...v.periods);
