@@ -378,8 +378,14 @@ async function showCurriculum(error, edit) {
   const GROUP_BG = ['bg-[#edf2ff]', 'bg-[#ebfbee]', 'bg-[#fff8e6]', 'bg-[#fff0f0]', 'bg-[#f3f3f3]']; // design.md 옅은 색만
   const line = 'border-b border-[#f0f0f0]';
   const num = (n) => `<td class="${line} text-center tabular-nums">${n || ''}</td>`;
+  // 유형 칸: 공통·일반·진로·융합마다 색이 다른 둥근 사각형 (사용자 결정, 둥글기는 design.md의 8)
+  const TYPE_TAG = { 공통: 'bg-[#f3f3f3] text-[#707070]', 일반: 'bg-[#edf2ff] text-[#4c6ef5]', 진로: 'bg-[#ebfbee] text-[#2f9e44]', 융합: 'bg-[#fff8e6] text-[#d97757]' };
+  const typeTag = (t) => { const k = t.replace(/과목|선택$/, ''); return `<span class="type-tag inline-flex h-5 w-[34px] items-center justify-center rounded-lg text-[12px] ${TYPE_TAG[k] ?? 'text-[#707070]'}">${esc(k)}</span>`; };
+  // 교차·무학기·고시외는 과목 이름 뒤에 '*교차'처럼 붙이고 그 표시만 색을 달리 (사용자 결정): 교차·무학기 주황, 고시외 초록
+  const marks = (x) => [...String(x.note ?? '').split(/[\s,·]+/).filter(Boolean).map((t) => [t, /교차|무학기/.test(t) ? 'text-[#d97757]' : 'text-[#707070]']), ...(x.outside ? [['고시외', 'text-[#2f9e44]']] : [])]
+    .map(([t, c]) => ` <span class="subject-mark text-[12px] ${c}">*${esc(t)}</span>`).join('');
   // 한 덩어리(학교 지정 또는 그룹 하나)의 줄들. 고치는 과목 줄 바로 아래에 고치기 줄을 넣고, 교과(군)·그룹 학기 칸은 그 앞뒤로 나눠 합친다
-  const block = (list, { lead, bg = '', semCells }) => {
+  const block = (list, { lead, bg = '', sem = null, semCells }) => {
     const at = list.findIndex((x) => edit && x.id === edit.id);
     const parts = at < 0 ? [list] : [list.slice(0, at + 1), list.slice(at + 1)];
     const merge = semCells && at < 0; // 고치는 과목이 있는 그룹은 학기 칸을 줄마다 둔다 (고치기 줄이 그 칸을 지나가야 해서)
@@ -390,13 +396,13 @@ async function showCurriculum(error, edit) {
         let span = 1;
         while (first && i + span < part.length && part[i + span].category === x.category) span++;
         const editing = edit && x.id === edit.id;
-        const tr = editing ? 'bg-[#edf2ff]' : bg;
+        const tr = editing ? 'bg-[#edf2ff]' : ''; // 그룹 색은 줄 전체가 아니라 그 학기 칸에만 (사용자 결정)
         const last = i === part.length - 1 || part[i + 1].category !== x.category; // 교과(군) 끝 줄은 피그마처럼 1px 더 (구분선)
         out += `<tr class="${tr} ${last ? 'gyo-last' : ''}">${pi === 0 && i === 0 ? lead : ''}${first ? `<td rowspan="${span}" class="${line} gyo-top pl-2"><div class="gyo-stick">${esc(x.category)}</div></td>` : ''}
-          <td class="${line} text-[#707070]">${esc(x.type.replace(/과목|선택$/, ''))}</td>
-          <td class="${line} pl-2">${editing ? `<div class="flex items-center gap-1">${cellIn('f-name', v.name, 'text-left')}<button type="button" id="subject-remove" class="shrink-0 rounded-lg px-2 text-[12px] text-[#e03131] hover:bg-white">지우기</button></div>` : `<button type="button" class="subject-edit text-left hover:text-[#4c6ef5]" data-id="${x.id}">${esc(x.name)}</button>`}${x.note ? ` <span class="text-[12px] text-[#707070]">${esc(x.note)}</span>` : ''}</td>
+          <td class="${line}">${typeTag(x.type)}</td>
+          <td class="${line} pl-2">${editing ? `<div class="flex items-center gap-1">${cellIn('f-name', v.name, 'text-left')}<button type="button" id="subject-remove" class="shrink-0 rounded-lg px-2 text-[12px] text-[#e03131] hover:bg-white">지우기</button></div>` : `<button type="button" class="subject-edit text-left hover:text-[#4c6ef5]" data-id="${x.id}">${esc(x.name)}</button>`}${marks(x)}</td>
           <td class="${line} text-center tabular-nums">${editing ? cellIn('f-credit', v.credit) : x.credit}</td>
-          ${editing ? v.sems.map((n, k) => `<td class="${line}">${cellIn(`f-sem-${k}`, n || '')}</td>`).join('') : merge ? (i === 0 ? semCells(part.length) : '') : x.sems.map(num).join('')}
+          ${editing ? v.sems.map((n, k) => `<td class="${line}">${cellIn(`f-sem-${k}`, n || '')}</td>`).join('') : merge ? (i === 0 ? semCells(part.length) : '') : x.sems.map((n, k) => (k === sem ? `<td class="${line} ${bg} text-center tabular-nums">${n || ''}</td>` : num(n))).join('')}
           <td class="${line}"></td></tr>`;
         if (editing) out += editRow();
       });
@@ -446,8 +452,8 @@ async function showCurriculum(error, edit) {
           ${s.groups.map((g, gi) => block(g.subjects, {
             lead: `${gi === 0 ? areaTd('학생 선택', studentRows, 'select') : ''}<td rowspan="${plus(g.subjects)}" class="group-cell gyo-top pl-2 text-[13px] font-semibold"><div class="gyo-stick">${esc(g.name)}</div></td>`,
             // 기존 엑셀처럼 그 그룹 학기 칸 하나에 '택n / 그룹 학점'을 쓰고, 과목마다 학기 학점은 쓰지 않는다
-            semCells: g.sem == null ? null : (n) => SEM_NAMES.map((_, k) => `<td rowspan="${n}" class="${k === g.sem ? 'group-sem' : ''} text-center align-middle font-semibold">${k === g.sem ? `택${g.min === g.max ? g.min : `${g.min}~${g.max}`}<div class="tabular-nums">${g.credits}</div>` : ''}</td>`).join(''),
-            bg: GROUP_BG[gi % GROUP_BG.length],
+            semCells: g.sem == null ? null : (n) => SEM_NAMES.map((_, k) => `<td rowspan="${n}" class="${k === g.sem ? `group-sem ${GROUP_BG[gi % GROUP_BG.length]}` : ''} text-center align-middle font-semibold">${k === g.sem ? `택${g.min === g.max ? g.min : `${g.min}~${g.max}`}<div class="tabular-nums">${g.credits}</div>` : ''}</td>`).join(''),
+            bg: GROUP_BG[gi % GROUP_BG.length], sem: g.sem,
           })).join('')}
           ${edit && !subj ? `<tr class="bg-[#edf2ff]"><td colspan="4" class="${line} pl-4 text-[12px] font-semibold">새 과목</td>
             <td class="${line} pl-2">${cellIn('f-name', v.name, 'text-left')}</td><td class="${line}">${cellIn('f-credit', v.credit)}</td>${v.sems.map((n, k) => `<td class="${line}">${cellIn(`f-sem-${k}`, n || '')}</td>`).join('')}<td class="${line}"></td></tr>${editRow(true)}` : ''}

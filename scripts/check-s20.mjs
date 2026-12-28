@@ -41,11 +41,11 @@ try {
   const semCol = await sem.nth(0).evaluate((td) => td.getBoundingClientRect().left);
   const head21 = await page.locator('#curriculum-table thead th').nth(cols.indexOf('2-1')).evaluate((th) => th.getBoundingClientRect().left);
   assert.ok(Math.abs(semCol - head21) < 2, '택2 칸이 2-1 열에 있어야 함');
-  // 같은 그룹 줄은 같은 옅은 색, 그룹끼리는 다른 색
-  const bg = (i) => page.locator('#curriculum-table tbody tr').nth(i).evaluate((el) => getComputedStyle(el).backgroundColor);
-  assert.equal(await bg(9), await bg(11));
-  assert.notEqual(await bg(9), await bg(12));
-  assert.notEqual(await bg(9), 'rgba(0, 0, 0, 0)');
+  // 그룹 색은 줄 전체가 아니라 그 그룹 학기 칸('택n')에만, 그룹끼리는 다른 색 (사용자 결정)
+  const bg = (el) => el.evaluate((e) => getComputedStyle(e).backgroundColor);
+  assert.equal(await bg(page.locator('#curriculum-table tbody tr').nth(9)), 'rgba(0, 0, 0, 0)');
+  assert.notEqual(await bg(sem.nth(0)), 'rgba(0, 0, 0, 0)');
+  assert.notEqual(await bg(sem.nth(0)), await bg(sem.nth(1)));
   assert.match(await page.locator('#curriculum-total').innerText(), /교과 44 · 창체 18 · 총 62/);
   assert.equal(await page.locator('#curriculum-mismatch').count(), 0);
   assert.ok(fs.existsSync(path.join(path.dirname(workFile), '2025학년도_입학_편제표.gyojeom')));
