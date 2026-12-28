@@ -9,20 +9,17 @@
 .gyo-art[data-size="32"] { width:32px }
 .gyo-art[data-size="48"] { width:48px }
 .gyo-art[data-size="144"] { width:144px }
-.gyo-toggle, .gyo-close, #color-dialog label { cursor:pointer; border-radius:8px }
+.gyo-toggle, .gyo-close, #color-picker label { cursor:pointer; border-radius:8px }
 .gyo-toggle { background:white; padding:7px 10px; font-size:13px; gap:7px; border:1px solid #e0e0e0 }
-.gyo-toggle:hover, .gyo-close:hover, #color-dialog label:hover { background:#f3f5fb }
-#color-dialog { margin:auto; border:1px solid #e0e0e0; width:min(440px,94vw); padding:20px; border-radius:12px; color:#141414; background:#fff }
-#color-dialog::backdrop { background:rgb(16 19 44 / 24%) }
-#color-dialog .gyo-head { margin-bottom:12px; font-size:17px; font-weight:600 }
+.gyo-toggle:hover, .gyo-close:hover, #color-picker label:hover { background:#f3f5fb }
 .gyo-close { width:32px; height:32px; line-height:1; font-size:22px; font-weight:400 }
 .gyo-preview, .gyo-welcome { display:grid; justify-items:center; gap:8px; padding:20px; background:#f7f8fb; border-radius:12px; font-size:14px }
-#color-dialog fieldset { display:grid; grid-template-columns:repeat(6,1fr); gap:4px; margin:16px 0; border:0; padding:0 }
-#color-dialog label { position:relative; display:grid; justify-items:center; gap:6px; padding:10px 0 7px; font-size:12px; border:1px solid transparent }
-#color-dialog label:has(:checked) { border-color:#4c6ef5; background:#f1f4ff; font-weight:700 }
-#color-dialog label:focus-within { outline:2px solid #354cc5; outline-offset:1px }
-#color-dialog input { position:absolute; opacity:0; inset:0; width:100%; height:100%; cursor:pointer }
-#color-dialog label svg { width:30px }
+#color-picker fieldset { display:grid; grid-template-columns:repeat(6,1fr); gap:4px; margin:16px 0; border:0; padding:0 }
+#color-picker label { position:relative; display:grid; justify-items:center; gap:6px; padding:10px 0 7px; font-size:12px; border:1px solid transparent }
+#color-picker label:has(:checked) { border-color:#4c6ef5; background:#f1f4ff; font-weight:700 }
+#color-picker label:focus-within { outline:2px solid #354cc5; outline-offset:1px }
+#color-picker input { position:absolute; opacity:0; inset:0; width:100%; height:100%; cursor:pointer }
+#color-picker label svg { width:30px }
 #color-save { font-size:12px; color:#626878; text-align:center }
 .gyo-welcome { padding:38px 15px; background:white; border:1px solid #e0e0e0; color:#505768 }
 .gyo-welcome strong { color:#141414; font-size:17px }

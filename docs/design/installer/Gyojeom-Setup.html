@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gyojeom · Windows 설치 미리보기</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eef0f4;color:#141414;font:14px/1.6 "IBM Plex Sans KR",Pretendard,"Malgun Gothic",sans-serif;word-break:keep-all}
+button,select,input{font:inherit;cursor:pointer;color:inherit}
+button,select{background:white;border:1px solid #dedfe4;border-radius:8px;font-size:13px;font-weight:600;min-height:36px;padding:0 18px}
+button:hover{background:#f5f6f9}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #93b1ff;outline-offset:3px}
+.primary{background:#4c6ef5;color:white;border-color:transparent;min-width:108px}
+.primary:hover{background:#395be1}
+main{width:min(640px,calc(100vw - 32px));margin:24px auto}
+.window{display:grid;grid-template-columns:220px 1fr;min-height:400px;background:white;overflow:hidden;border-radius:12px;outline:1px solid #dfe2e8}
+.brand{background:linear-gradient(155deg,#f3f7ff,#e6eeff 72%,#e2eaff);position:relative;overflow:hidden;display:grid;place-items:center;isolation:isolate}
+.brand::before,.brand::after{content:"";position:absolute;width:440px;height:440px;border-radius:50%;border:1px solid #cedcff;z-index:-1}
+.brand::before{left:-215px;top:-153px}
+.brand::after{left:-17px;bottom:-161px}
+.brand .logo{position:absolute;top:26px;left:24px;width:112.5px}
+.brand .mascot{width:190px;display:block}
+.brand small{position:absolute;bottom:24px;left:26px;font-size:12px;color:#58698d}
+.brand i{position:absolute;background:#a8c2ff;width:7px;height:7px;border-radius:50%;left:38px;top:281px}
+.brand i:last-child{left:176px;top:116px;width:9px;height:9px}
+.content{display:flex;flex-direction:column;padding:0 32px 28px;min-width:0}
+.top{height:60px;display:flex;justify-content:flex-end;align-items:start}
+.close{padding:0;margin:8px -24px 0 0;width:36px;font:20px/1 Arial;color:#585e69;border:none}
+.close:hover{background:#fff1f0;color:#b3261e}
+h1{font-size:23px;line-height:1.4;margin:0 0 10px;font-weight:700}
+p{margin:0;color:#545a66;font-size:14px}
+.detail{margin:28px 0;display:grid;gap:12px}
+label{display:flex;align-items:center;gap:10px;cursor:pointer}
+input{margin:0;width:16px;height:16px;accent-color:#4c6ef5}
+.location{font-size:12px;color:#6b7280;margin-top:4px;overflow-wrap:anywhere}
+footer{display:flex;justify-content:flex-end;gap:8px;margin-top:auto}
+.line{display:flex;justify-content:space-between;align-items:center;font-size:13px}
+.line b{color:#3e5bd2;font-variant-numeric:tabular-nums}
+progress{appearance:none;width:100%;height:8px;border:none;background:#edf0f6;border-radius:4px;overflow:hidden;accent-color:#4c6ef5}
+progress::-webkit-progress-bar{background:#edf0f6}
+progress::-webkit-progress-value{background:#4c6ef5;border-radius:4px}
+.note{border-radius:8px;padding:14px 16px;background:#f5f6f9;font-size:13px;color:#494f5d}
+.note strong{display:block;margin-bottom:4px;color:#141414}
+nav{display:flex;align-items:center;gap:12px;margin-bottom:16px;font-size:13px;color:#515b70}
+nav select{margin-left:auto;min-height:32px;padding:0 8px}
+nav span{font-size:12px}
+.end{display:grid;justify-items:center;align-content:center;gap:18px;grid-column:1/-1;text-align:center;padding:24px}
+@media(max-width:620px){
+  .window{grid-template-columns:1fr}.brand{height:128px}.brand .mascot{width:132px;margin-left:auto;margin-right:12px}
+  .content{padding:0 22px 22px;min-height:340px}.top{height:44px}.close{margin-right:-14px}
+  nav{flex-wrap:wrap}nav span{width:100%;order:3}.brand i{display:none}
+}
+</style>
+<main>
+  <nav aria-label="시안 보기"><strong>설치 미리보기</strong><span>실제 파일이나 PC 설정은 바뀌지 않아요.</span>
+    <select id="scene" aria-label="화면 선택">
+      <option value="start">시작</option><option value="running">설치 중</option>
+      <option value="done">완료</option><option value="cancel">취소 확인</option>
+      <option value="error">설치 오류</option><option value="closed">종료</option>
+    </select>
+  </nav>
+  <section class="window" id="view" aria-label="교점 설치"></section>
+</main>
+<script>
+const assets = {"version":"0.1.0","logo":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2MDAgMTI4IiB3aWR0aD0iNjAwIiBoZWlnaHQ9IjEyOCI+DQogIDxkZWZzPg0KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iYmx1ZSIgY3g9Ii4zMiIgY3k9Ii4yNCIgcj0iLjgxIj4NCiAgICAgIDxzdG9wIHN0b3AtY29sb3I9IiM5M2MyZmYiLz4NCiAgICAgIDxzdG9wIG9mZnNldD0iLjUyIiBzdG9wLWNvbG9yPSIjNjY4ZmZmIi8+DQogICAgICA8c3RvcCBvZmZzZXQ9Ii44MiIgc3RvcC1jb2xvcj0iIzRjNmVmNSIvPg0KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMzg0Y2Q3Ii8+DQogICAgPC9yYWRpYWxHcmFkaWVudD4NCiAgPC9kZWZzPg0KICA8cGF0aCBmaWxsPSJ1cmwoI2JsdWUpIiBkPSJNNTggMjhDNjcgMjggNzMgNCA5NCA0QzExMCA0IDEyMiAxNyAxMTkgMzRDMTE3IDQ2IDEwNCA1MyAxMDQgNjBDMTA0IDY5IDEyNSA3NCAxMjUgOTFDMTI1IDEwNyAxMTMgMTE5IDk2IDExOEM4MiAxMTcgNzUgMTA0IDY4IDEwNEM1OSAxMDQgNTIgMTI0IDMyIDEyNEMxNSAxMjQgNCAxMTAgNyA5M0M5IDgwIDIzIDczIDIzIDY2QzIzIDU4IDMgNTIgMyAzNUMzIDE5IDE3IDkgMzIgMTFDNDYgMTIgNTEgMjggNTggMjhaIi8+DQogIDxnIHRyYW5zZm9ybT0icm90YXRlKC04IDY0IDY0KSI+DQogICAgPHJlY3QgZmlsbD0iIzEwMTMyYyIgeD0iNDAiIHk9IjQ5IiB3aWR0aD0iMTQiIGhlaWdodD0iMjkiIHJ4PSI3Ii8+DQogICAgPHBhdGggZD0iTTc1IDU1TDg5IDY0TDc1IDczIiBmaWxsPSJub25lIiBzdHJva2U9IiMxMDEzMmMiIHN0cm9rZS13aWR0aD0iMTAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPg0KICA8L2c+DQogIDwhLS0gR3lvamVvbSB8IFByZXRlbmRhcmQgTWVkaXVtIC0tPg0KICA8ZyBmaWxsPSIjMTQxNDE0IiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxNDYgOTUuNzI4KSBzY2FsZSgwLjA1Nzc5MTU0IC0wLjA1Nzc5MTU0KSI+DQogICAgPHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoLTEwMCAwKSIgZD0iTTc1MCAxMjY2UTYyNyAxMjY2IDUyOC41IDEyMDIuNVE0MzAgMTEzOSAzNzQuMCAxMDE2LjVRMzE4IDg5NCAzMTggNzI0UTMxOCA1NTMgMzc0LjUgNDMxLjBRNDMxIDMwOSA1MzEuMCAyNDUuNVE2MzEgMTgyIDc2MCAxODJRODc1IDE4MiA5NjIuMCAyMjguMFExMDQ5IDI3NCAxMDk3LjUgMzU5LjVRMTE0NiA0NDUgMTE0OCA1NjBINzkyVjc0MkgxMzYyVjU3OFExMzYyIDM5OCAxMjg1LjAgMjYyLjVRMTIwOCAxMjcgMTA3MC41IDUzLjVROTMzIC0yMCA3NTggLTIwUTU2MyAtMjAgNDE0LjAgNzAuNVEyNjUgMTYxIDE4Mi41IDMyOS41UTEwMCA0OTggMTAwIDcyNFExMDAgOTUwIDE4My4wIDExMTguNVEyNjYgMTI4NyA0MTMuNSAxMzc3LjVRNTYxIDE0NjggNzQ4IDE0NjhROTAzIDE0NjggMTAzMS41IDE0MDcuNVExMTYwIDEzNDcgMTI0My41IDEyMzguNVExMzI3IDExMzAgMTM1MiA5OTBIMTEyNlExMDg1IDExMjEgOTg4LjUgMTE5My41UTg5MiAxMjY2IDc1MCAxMjY2WiIvPg0KICAgIDxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEzMTcgMCkiIGQ9Ik0xNDggLTQwMlYtMjI0UTE5NiAtMjI4IDI0NCAtMjI4UTI4NSAtMjI4IDMxMi4wIC0yMjAuMFEzMzkgLTIxMiAzNjUuNSAtMTgxLjBRMzkyIC0xNTAgNDE2IC04Nkw0NDIgLTE0TDQ0IDEwODZIMjcyTDU0NiAyNDRINTU4TDgzMiAxMDg2SDEwNjJMNjE0IC0xNDRRNTY3IC0yNzUgNDgwLjUgLTM0MS41UTM5NCAtNDA4IDI2MiAtNDA4UTE5MCAtNDA4IDE0OCAtNDAyWiIvPg0KICAgIDxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIzNzIgMCkiIGQ9Ik04MiA1MzhRODIgNzA2IDE0NS4wIDgzMy4wUTIwOCA5NjAgMzIzLjAgMTAzMC4wUTQzOCAxMTAwIDU5MCAxMTAwUTc0MSAxMTAwIDg1Ni4wIDEwMzAuMFE5NzEgOTYwIDEwMzMuNSA4MzIuNVExMDk2IDcwNSAxMDk2IDUzOFExMDk2IDM3MSAxMDMzLjUgMjQ0LjVROTcxIDExOCA4NTYuMCA0OC4wUTc0MSAtMjIgNTkwIC0yMlE0MzggLTIyIDMyMy4wIDQ4LjBRMjA4IDExOCAxNDUuMCAyNDQuNVE4MiAzNzEgODIgNTM4Wk04ODAgNTM4UTg4MCA2NDUgODQ3LjUgNzMyLjVRODE1IDgyMCA3NDkuNSA4NzIuMFE2ODQgOTI0IDU5MCA5MjRRNDk0IDkyNCA0MjcuNSA4NzIuMFEzNjEgODIwIDMyOC41IDczMi41UTI5NiA2NDUgMjk2IDUzOFEyOTYgNDMxIDMyOC41IDM0NC41UTM2MSAyNTggNDI3LjUgMjA3LjBRNDk0IDE1NiA1OTAgMTU2UTY4NSAxNTYgNzUwLjAgMjA3LjBRODE1IDI1OCA4NDcuNSAzNDQuNVE4ODAgNDMxIDg4MCA1MzhaIi8+DQogICAgPHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzQ5NyAwKSIgZD0iTTM0NCAxMDg2Vi03MFEzNDQgLTIzNSAyNTUuMCAtMzIxLjVRMTY2IC00MDggLTIgLTQwOFEtMzAgLTQwOCAtNDYgLTQwNlYtMjI0SC0xMlE2MSAtMjI0IDk1LjUgLTE4NC41UTEzMCAtMTQ1IDEzMCAtNjhWMTA4NlpNMTAwIDEzODBRMTAwIDE0MTQgMTE4LjUgMTQ0My4wUTEzNyAxNDcyIDE2OC41IDE0ODkuMFEyMDAgMTUwNiAyMzYgMTUwNlEyNzIgMTUwNiAzMDIuNSAxNDg5LjBRMzMzIDE0NzIgMzUxLjUgMTQ0My4wUTM3MCAxNDE0IDM3MCAxMzgwUTM3MCAxMzQ2IDM1MS41IDEzMTcuMFEzMzMgMTI4OCAzMDIuNSAxMjcxLjBRMjcyIDEyNTQgMjM2IDEyNTRRMjAwIDEyNTQgMTY4LjUgMTI3MS4wUTEzNyAxMjg4IDExOC41IDEzMTcuMFExMDAgMTM0NiAxMDAgMTM4MFoiLz4NCiAgICA8cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzOTIwIDApIiBkPSJNODIgNTM2UTgyIDcwMiAxNDQuNSA4MzAuMFEyMDcgOTU4IDMyMS4wIDEwMjkuMFE0MzUgMTEwMCA1ODQgMTEwMFE3MTUgMTEwMCA4MjQuMCAxMDQzLjBROTMzIDk4NiA5OTkuNSA4NjMuNVExMDY2IDc0MSAxMDY2IDU1NFY0NzhIMjk0UTI5NyAzNzcgMzM1LjUgMzAzLjVRMzc0IDIzMCA0NDIuMCAxOTIuMFE1MTAgMTU0IDYwMCAxNTRRNjg3IDE1NCA3NDcuMCAxODYuNVE4MDcgMjE5IDgzNiAyNzJIMTA1MlExMDI4IDE4NCA5NjYuMCAxMTcuNVE5MDQgNTEgODA5LjUgMTQuNVE3MTUgLTIyIDU5OCAtMjJRNDQwIC0yMiAzMjMuNSA0Ny4wUTIwNyAxMTYgMTQ0LjUgMjQyLjBRODIgMzY4IDgyIDUzNlpNODU2IDYzOFE4NTYgNzIxIDgyMi41IDc4Ni4wUTc4OSA4NTEgNzI4LjAgODg3LjVRNjY3IDkyNCA1ODYgOTI0UTUwMyA5MjQgNDM4LjUgODg1LjVRMzc0IDg0NyAzMzcuMCA3ODEuNVEzMDAgNzE2IDI5NSA2MzhaIi8+DQogICAgPHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNTAxNyAwKSIgZD0iTTgyIDUzOFE4MiA3MDYgMTQ1LjAgODMzLjBRMjA4IDk2MCAzMjMuMCAxMDMwLjBRNDM4IDExMDAgNTkwIDExMDBRNzQxIDExMDAgODU2LjAgMTAzMC4wUTk3MSA5NjAgMTAzMy41IDgzMi41UTEwOTYgNzA1IDEwOTYgNTM4UTEwOTYgMzcxIDEwMzMuNSAyNDQuNVE5NzEgMTE4IDg1Ni4wIDQ4LjBRNzQxIC0yMiA1OTAgLTIyUTQzOCAtMjIgMzIzLjAgNDguMFEyMDggMTE4IDE0NS4wIDI0NC41UTgyIDM3MSA4MiA1MzhaTTg4MCA1MzhRODgwIDY0NSA4NDcuNSA3MzIuNVE4MTUgODIwIDc0OS41IDg3Mi4wUTY4NCA5MjQgNTkwIDkyNFE0OTQgOTI0IDQyNy41IDg3Mi4wUTM2MSA4MjAgMzI4LjUgNzMyLjVRMjk2IDY0NSAyOTYgNTM4UTI5NiA0MzEgMzI4LjUgMzQ0LjVRMzYxIDI1OCA0MjcuNSAyMDcuMFE0OTQgMTU2IDU5MCAxNTZRNjg1IDE1NiA3NTAuMCAyMDcuMFE4MTUgMjU4IDg0Ny41IDM0NC41UTg4MCA0MzEgODgwIDUzOFoiLz4NCiAgICA8cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2MTQyIDApIiBkPSJNMTMwIDEwODZIMzM2VjkwOEgzNDhRMzgzIDEwMDAgNDU5LjUgMTA1MC4wUTUzNiAxMTAwIDY0NCAxMTAwUTc1MSAxMTAwIDgyNi4wIDEwNDkuNVE5MDEgOTk5IDkzNiA5MDhIOTQ4UTk4OCA5OTggMTA3Mi41IDEwNDkuMFExMTU3IDExMDAgMTI3NCAxMTAwUTEzNzQgMTEwMCAxNDQ5LjUgMTA1OC4wUTE1MjUgMTAxNiAxNTY3LjUgOTMyLjVRMTYxMCA4NDkgMTYxMCA3MjhWMEgxMzk2VjcwOFExMzk2IDgxMiAxMzM5LjAgODY0LjBRMTI4MiA5MTYgMTE5MiA5MTZRMTEyNSA5MTYgMTA3Ni4wIDg4Ny41UTEwMjcgODU5IDEwMDEuNSA4MDguMFE5NzYgNzU3IDk3NiA2OTJWMEg3NjRWNzIwUTc2NCA3NzggNzM5LjAgODIyLjVRNzE0IDg2NyA2NjkuMCA4OTEuNVE2MjQgOTE2IDU2NiA5MTZRNTA2IDkxNiA0NTUuMCA4ODQuNVE0MDQgODUzIDM3NC4wIDc5Ny4wUTM0NCA3NDEgMzQ0IDY3MFYwSDEzMFoiLz4NCiAgPC9nPg0KPC9zdmc+DQo=","hello":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMTY4IiBhcmlhLWhpZGRlbj0idHJ1ZSI+CiAgICAgIDxkZWZzPjxyYWRpYWxHcmFkaWVudCBpZD0iZ3lvMSIgY3g9Ii4zMiIgY3k9Ii4yNCIgcj0iLjgxIj4KICAgICAgPHN0b3Agc3RvcC1jb2xvcj0iIzkzYzJmZiIvPjxzdG9wIG9mZnNldD0iLjUyIiBzdG9wLWNvbG9yPSIjNjY4ZmZmIi8+PHN0b3Agb2Zmc2V0PSIuODIiIHN0b3AtY29sb3I9IiM0YzZlZjUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMzODRjZDciLz4KICAgICAgPC9yYWRpYWxHcmFkaWVudD48L2RlZnM+CiAgICAgIDxlbGxpcHNlIGN4PSIxMDEiIGN5PSIxNTMiIHJ4PSI2MCIgcnk9IjUiIGZpbGw9IiMxOTI0NTEiIG9wYWNpdHk9Ii4wNyIvPgogICAgICAgIDxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDI1IDE4KSI+PHBhdGggZmlsbD0idXJsKCNneW8xKSIgZD0iTTU4IDI4QzY3IDI4IDczIDQgOTQgNEMxMTAgNCAxMjIgMTcgMTE5IDM0QzExNyA0NiAxMDQgNTMgMTA0IDYwQzEwNCA2OSAxMjUgNzQgMTI1IDkxQzEyNSAxMDcgMTEzIDExOSA5NiAxMThDODIgMTE3IDc1IDEwNCA2OCAxMDRDNTkgMTA0IDUyIDEyNCAzMiAxMjRDMTUgMTI0IDQgMTEwIDcgOTNDOSA4MCAyMyA3MyAyMyA2NkMyMyA1OCAzIDUyIDMgMzVDMyAxOSAxNyA5IDMyIDExQzQ2IDEyIDUxIDI4IDU4IDI4WiIvPjxnIHRyYW5zZm9ybT0icm90YXRlKC04IDY0IDY0KSI+CiAgICAgIDxyZWN0IGZpbGw9IiMxMDEzMmMiIHg9IjQwIiB5PSI0OSIgd2lkdGg9IjE0IiBoZWlnaHQ9IjI5IiByeD0iNyIvPgogICAgICA8cGF0aCBkPSJNNzUgNTVMODkgNjRMNzUgNzMiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzEwMTMyYyIgc3Ryb2tlLXdpZHRoPSIxMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgICA8L2c+PC9nPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIwIDUzKSBzY2FsZSgwLjkpIiBmaWxsPSIjZmZiZTM1IiBkPSJNMC0xMlEyLTIgMTAgMFEyIDIgMCAxMlEtMiAyLTEwIDBRLTItMiAwLTEyIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzMgMzUpIHNjYWxlKDAuNDUpIiBmaWxsPSIjNjY4ZmZmIiBkPSJNMC0xMlEyLTIgMTAgMFEyIDIgMCAxMlEtMiAyLTEwIDBRLTItMiAwLTEyIi8+CiAgICAgICAgPHBhdGggZD0iTTEyNSA4M1ExNjkgODcgMTcxIDU0IiBmaWxsPSJub25lIiBzdHJva2U9IiM0YzZlZjUiIHN0cm9rZS13aWR0aD0iMTIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogICAgICAgIDxnIHRyYW5zZm9ybT0icm90YXRlKDE5IDE3MSA0OSkiIGZpbGw9InVybCgjZ3lvMSkiPjxwYXRoIGQ9Ik0xNTUgNDhRMTUxIDM4IDE1NiAzN1ExNjAgMzYgMTYzIDQyVjMxUTE2NCAyNSAxNjkgMjhMMTcxIDQwTDE3NSAyOVExNzkgMjUgMTgyIDMxTDE3OSA0NFExODYgMzYgMTg5IDQyQzE5MCA0OCAxODEgNjQgMTcwIDY0UTE2MCA2NCAxNTUgNDhaIi8+PC9nPgogICAgICAgIDxwYXRoIGQ9Ik0xNDYgMzZMMTQxIDI5TTE1NSAyM0wxNTMgMTYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzY2OGZmZiIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=","arrange":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMTY4IiBhcmlhLWhpZGRlbj0idHJ1ZSI+CiAgICAgIDxkZWZzPjxyYWRpYWxHcmFkaWVudCBpZD0iZ3lvMiIgY3g9Ii4zMiIgY3k9Ii4yNCIgcj0iLjgxIj4KICAgICAgPHN0b3Agc3RvcC1jb2xvcj0iIzkzYzJmZiIvPjxzdG9wIG9mZnNldD0iLjUyIiBzdG9wLWNvbG9yPSIjNjY4ZmZmIi8+PHN0b3Agb2Zmc2V0PSIuODIiIHN0b3AtY29sb3I9IiM0YzZlZjUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMzODRjZDciLz4KICAgICAgPC9yYWRpYWxHcmFkaWVudD48L2RlZnM+CiAgICAgIDxlbGxpcHNlIGN4PSIxMDEiIGN5PSIxNTMiIHJ4PSI2MCIgcnk9IjUiIGZpbGw9IiMxOTI0NTEiIG9wYWNpdHk9Ii4wNyIvPgogICAgICAgIDxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDI1IDE4KSI+PHBhdGggZmlsbD0idXJsKCNneW8yKSIgZD0iTTU4IDI4QzY3IDI4IDczIDQgOTQgNEMxMTAgNCAxMjIgMTcgMTE5IDM0QzExNyA0NiAxMDQgNTMgMTA0IDYwQzEwNCA2OSAxMjUgNzQgMTI1IDkxQzEyNSAxMDcgMTEzIDExOSA5NiAxMThDODIgMTE3IDc1IDEwNCA2OCAxMDRDNTkgMTA0IDUyIDEyNCAzMiAxMjRDMTUgMTI0IDQgMTEwIDcgOTNDOSA4MCAyMyA3MyAyMyA2NkMyMyA1OCAzIDUyIDMgMzVDMyAxOSAxNyA5IDMyIDExQzQ2IDEyIDUxIDI4IDU4IDI4WiIvPjxnIHRyYW5zZm9ybT0icm90YXRlKC04IDY0IDY0KSI+CiAgICAgIDxyZWN0IGZpbGw9IiMxMDEzMmMiIHg9IjQwIiB5PSI0OSIgd2lkdGg9IjE0IiBoZWlnaHQ9IjI5IiByeD0iNyIvPgogICAgICA8cGF0aCBkPSJNNzUgNTVMODkgNjRMNzUgNzMiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzEwMTMyYyIgc3Ryb2tlLXdpZHRoPSIxMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgICA8L2c+PC9nPjxnIHRyYW5zZm9ybT0icm90YXRlKDEwIDE1OCA3OSkiPjxyZWN0IHg9IjE0MSIgeT0iNjMiIHdpZHRoPSIzNCIgaGVpZ2h0PSIzMCIgcng9IjgiIGZpbGw9IiNmZmJkNDUiLz48ZWxsaXBzZSBjeD0iMTM5IiBjeT0iNjgiIHJ4PSIxMSIgcnk9IjE0IiBmaWxsPSJ1cmwoI2d5bzIpIiB0cmFuc2Zvcm09InJvdGF0ZSg1MCAxMzkgNjgpIi8+PC9nPgogICAgICAgIDxyZWN0IHg9IjEwOSIgeT0iMTEyIiB3aWR0aD0iMzciIGhlaWdodD0iMzIiIHJ4PSI4IiBmaWxsPSIjOWY4NmZmIi8+PHJlY3QgeD0iMTUwIiB5PSIxMTIiIHdpZHRoPSIzNyIgaGVpZ2h0PSIzMiIgcng9IjgiIGZpbGw9IiM0N2Q2YjIiLz4KICAgICAgICA8cGF0aCBkPSJNMTY0IDk3VjEwNU0xNTkgMTAxTDE2NCAxMDZMMTY5IDEwMSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNjU3MThiIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg==","inspect":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMTY4IiBhcmlhLWhpZGRlbj0idHJ1ZSI+CiAgICAgIDxkZWZzPjxyYWRpYWxHcmFkaWVudCBpZD0iZ3lvMyIgY3g9Ii4zMiIgY3k9Ii4yNCIgcj0iLjgxIj4KICAgICAgPHN0b3Agc3RvcC1jb2xvcj0iIzkzYzJmZiIvPjxzdG9wIG9mZnNldD0iLjUyIiBzdG9wLWNvbG9yPSIjNjY4ZmZmIi8+PHN0b3Agb2Zmc2V0PSIuODIiIHN0b3AtY29sb3I9IiM0YzZlZjUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMzODRjZDciLz4KICAgICAgPC9yYWRpYWxHcmFkaWVudD48L2RlZnM+CiAgICAgIDxlbGxpcHNlIGN4PSIxMDEiIGN5PSIxNTMiIHJ4PSI2MCIgcnk9IjUiIGZpbGw9IiMxOTI0NTEiIG9wYWNpdHk9Ii4wNyIvPgogICAgICAgIDxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDM2IDE4KSI+PHBhdGggZmlsbD0idXJsKCNneW8zKSIgZD0iTTU4IDI4QzY3IDI4IDczIDQgOTQgNEMxMTAgNCAxMjIgMTcgMTE5IDM0QzExNyA0NiAxMDQgNTMgMTA0IDYwQzEwNCA2OSAxMjUgNzQgMTI1IDkxQzEyNSAxMDcgMTEzIDExOSA5NiAxMThDODIgMTE3IDc1IDEwNCA2OCAxMDRDNTkgMTA0IDUyIDEyNCAzMiAxMjRDMTUgMTI0IDQgMTEwIDcgOTNDOSA4MCAyMyA3MyAyMyA2NkMyMyA1OCAzIDUyIDMgMzVDMyAxOSAxNyA5IDMyIDExQzQ2IDEyIDUxIDI4IDU4IDI4WiIvPjxnIHRyYW5zZm9ybT0icm90YXRlKC04IDY0IDY0KSI+CiAgICAgIDxyZWN0IGZpbGw9IiMxMDEzMmMiIHg9IjQwIiB5PSI0OSIgd2lkdGg9IjE0IiBoZWlnaHQ9IjI5IiByeD0iNyIvPgogICAgICA8cGF0aCBkPSJNNzUgNTVMODkgNjRMNzUgNzMiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzEwMTMyYyIgc3Ryb2tlLXdpZHRoPSIxMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgICA8L2c+PC9nPjxnIHRyYW5zZm9ybT0icm90YXRlKC0xMCA4MiA4OCkiPgogICAgICAgIDxwYXRoIGQ9Ik02MyAxMDZMMzkgMTMwIiBzdHJva2U9IiMxMDEzMmMiIHN0cm9rZS13aWR0aD0iMTIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogICAgICAgIDxjaXJjbGUgY3g9IjgyIiBjeT0iODgiIHI9IjI2IiBmaWxsPSIjZWFmOGZmIiBmaWxsLW9wYWNpdHk9Ii4yMyIgc3Ryb2tlPSIjMTAxMzJjIiBzdHJva2Utd2lkdGg9IjciLz4KICAgICAgICA8cGF0aCBkPSJNNjUgODZRNjYgNzYgNzUgNzIiIHN0cm9rZT0id2hpdGUiIGZpbGw9Im5vbmUiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjxlbGxpcHNlIGN4PSI1NCIgY3k9IjExOSIgcng9IjExIiByeT0iMTQiIGZpbGw9InVybCgjZ3lvMykiIHRyYW5zZm9ybT0icm90YXRlKDM2IDU0IDExOSkiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxNjQgNDkpIHNjYWxlKDAuODUpIiBmaWxsPSIjZmZiZTM1IiBkPSJNMC0xMlEyLTIgMTAgMFEyIDIgMCAxMlEtMiAyLTEwIDBRLTItMiAwLTEyIi8+PC9zdmc+","complete":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMTY4IiBhcmlhLWhpZGRlbj0idHJ1ZSI+CiAgICAgIDxkZWZzPjxyYWRpYWxHcmFkaWVudCBpZD0iZ3lvNCIgY3g9Ii4zMiIgY3k9Ii4yNCIgcj0iLjgxIj4KICAgICAgPHN0b3Agc3RvcC1jb2xvcj0iIzkzYzJmZiIvPjxzdG9wIG9mZnNldD0iLjUyIiBzdG9wLWNvbG9yPSIjNjY4ZmZmIi8+PHN0b3Agb2Zmc2V0PSIuODIiIHN0b3AtY29sb3I9IiM0YzZlZjUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMzODRjZDciLz4KICAgICAgPC9yYWRpYWxHcmFkaWVudD48L2RlZnM+CiAgICAgIDxlbGxpcHNlIGN4PSIxMDEiIGN5PSIxNTMiIHJ4PSI2MCIgcnk9IjUiIGZpbGw9IiMxOTI0NTEiIG9wYWNpdHk9Ii4wNyIvPgogICAgICAgIDxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDM2IDE4KSI+PHBhdGggZmlsbD0idXJsKCNneW80KSIgZD0iTTU4IDI4QzY3IDI4IDczIDQgOTQgNEMxMTAgNCAxMjIgMTcgMTE5IDM0QzExNyA0NiAxMDQgNTMgMTA0IDYwQzEwNCA2OSAxMjUgNzQgMTI1IDkxQzEyNSAxMDcgMTEzIDExOSA5NiAxMThDODIgMTE3IDc1IDEwNCA2OCAxMDRDNTkgMTA0IDUyIDEyNCAzMiAxMjRDMTUgMTI0IDQgMTEwIDcgOTNDOSA4MCAyMyA3MyAyMyA2NkMyMyA1OCAzIDUyIDMgMzVDMyAxOSAxNyA5IDMyIDExQzQ2IDEyIDUxIDI4IDU4IDI4WiIvPjxnIHRyYW5zZm9ybT0icm90YXRlKC04IDY0IDY0KSI+CiAgICAgIDxyZWN0IGZpbGw9IiMxMDEzMmMiIHg9IjQwIiB5PSI0OSIgd2lkdGg9IjE0IiBoZWlnaHQ9IjI5IiByeD0iNyIvPgogICAgICA8cGF0aCBkPSJNNzUgNTVMODkgNjRMNzUgNzMiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzEwMTMyYyIgc3Ryb2tlLXdpZHRoPSIxMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgICA8L2c+PC9nPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDI3IDQ2KSBzY2FsZSgxLjE1KSIgZmlsbD0iI2ZmYmUzNSIgZD0iTTAtMTJRMi0yIDEwIDBRMiAyIDAgMTJRLTIgMi0xMCAwUS0yLTIgMC0xMiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE2NSAzNSkgc2NhbGUoMC44NSkiIGZpbGw9IiM2NjhmZmYiIGQ9Ik0wLTEyUTItMiAxMCAwUTIgMiAwIDEyUS0yIDItMTAgMFEtMi0yIDAtMTIiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxNDQgMTcpIHNjYWxlKDAuNTUpIiBmaWxsPSIjZmZiZTM1IiBkPSJNMC0xMlEyLTIgMTAgMFEyIDIgMCAxMlEtMiAyLTEwIDBRLTItMiAwLTEyIi8+CiAgICAgICAgPGNpcmNsZSBjeD0iMTQ2IiBjeT0iMTE2IiByPSIzMiIgZmlsbD0iIzE2Yjg4YyIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSI1Ii8+CiAgICAgICAgPHBhdGggZD0iTTEzMiAxMTZMMTQyIDEyNkwxNjEgMTA1IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg=="};
+const scene = document.querySelector('#scene'), view = document.querySelector('#view');
+const prefs = { desktop:true, associate:false };
+let value = 0, timer, state, result;
+const option = (id, label) => '<label><input type="checkbox" id="'+id+'" '+(prefs[id]?'checked':'')+'>'+label+'</label>';
+const button = (to,label,primary=false) => '<button data-go="'+to+'" class="'+(primary?'primary':'')+'">'+label+'</button>';
+const note = (title, text) => '<div class="note"><strong>'+title+'</strong>'+text+'</div>';
+const views = {
+  start: () => ['hello','교점을 설치할까요?', '현재 로그인한 Windows 계정에 설치합니다.',
+    option('desktop','바탕 화면에 바로가기 만들기')+option('associate','.gyojeom 파일을 교점으로 열기')+
+    '<p class="location">설치 위치<br>%LOCALAPPDATA%\\Programs\\Gyojeom</p>',
+    button('closed','취소')+button('running','설치하기',true)],
+  running: () => ['arrange','교점을 설치하고 있어요','설치가 끝날 때까지 잠시 기다려 주세요.',
+    '<div class="line"><span id="task"></span><b id="percent"></b></div><progress max="100" aria-label="설치 진행률"></progress>',button('cancel','설치 취소')],
+  cancel: () => ['inspect','설치를 중단할까요?', '설치가 잠시 멈췄어요. 계속하면 멈춘 곳부터 다시 시작합니다.',
+    note('설치를 중단하면','설치 중에 추가한 파일만 지웁니다. 기존 교점 작업 파일은 그대로 남아요.'),
+    button('closed','설치 중단')+button('running','계속 설치',true)],
+  done: () => ['complete','설치가 끝났어요','이제 교점에서 첫 작업을 시작할 수 있어요.',
+    note('다음에 교점을 열려면',prefs.desktop?'바탕 화면의 교점 바로가기를 두 번 누르세요.':'Windows 시작 메뉴에서 교점을 검색하세요.'),
+    button('closed','닫기')+button('launch','교점 열기',true)],
+  error: () => ['inspect','설치를 마치지 못했어요','교점이 실행 중이라 파일을 바꿀 수 없어요.',
+    note('다시 설치하려면','작업 내용을 저장하고 열려 있는 교점 창을 모두 닫은 뒤 다시 시도해 주세요.'),
+    button('closed','닫기')+button('retry','다시 시도',true)],
+};
+function update(){
+  document.querySelector('progress').value=value;
+  document.querySelector('#percent').textContent=value+'%';
+  document.querySelector('#task').textContent=value<18?'설치 준비 중':value<78?'프로그램 파일 복사 중':value<94?'시작 메뉴 등록 중':'설치 마무리 중';
+}
+function show(next, focus=true){
+  clearInterval(timer);
+  const prev=state;
+  if(next==='retry'){value=0;next='running'}
+  if(next==='launch'){result='교점을 여는 단계입니다.';next='closed'}
+  else if(next==='closed') result=prev==='cancel'?'설치를 중단했어요.':'설치 창을 닫았어요.';
+  if(next==='start'||(next==='running'&&prev!=='cancel')) value=0;
+  state=scene.value=next;
+  if(next==='closed'){
+    view.innerHTML='<div class="end"><h1>미리보기 종료</h1><p>'+result+'<br>실제 설치와 실행은 하지 않았어요.</p>'+button('start','처음부터 보기',true)+'</div>';
+  }else{
+    const [pose,title,desc,detail,actions]=views[next]();
+    view.innerHTML='<div class="brand"><img class="logo" alt="Gyojeom" src="'+assets.logo+'"><img class="mascot" alt="" src="'+assets[pose]+'"><small>Windows　·　v'+assets.version+'</small><i></i><i></i></div>'+
+      '<div class="content"><div class="top"><button class="close" aria-label="닫기" data-go="'+(next==='running'?'cancel':next==='cancel'?'running':'closed')+'">×</button></div>'+
+      '<h1 tabindex="-1">'+title+'</h1><p>'+desc+'</p><div class="detail">'+detail+'</div><footer>'+actions+'</footer></div>';
+    if(next==='running'){
+      update();
+      timer=setInterval(()=>{value=Math.min(100,value+1);update();if(value===100)show('done')},85);
+    }
+  }
+  if(focus)(view.querySelector('h1[tabindex]')||view.querySelector('.primary')).focus({preventScroll:true});
+}
+view.onclick=e=>{if(e.target.dataset.go)show(e.target.dataset.go)};
+view.onchange=e=>{if(e.target.type==='checkbox')prefs[e.target.id]=e.target.checked};
+scene.onchange=()=>{if(scene.value==='cancel'&&state!=='running')value=45;show(scene.value,false)};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&e.target!==scene&&state!=='closed')show(state==='running'?'cancel':state==='cancel'?'running':'closed');
+});
+show('start',false);
+</script>
+</html>

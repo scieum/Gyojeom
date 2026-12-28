@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { launch, newWork } from './check-helpers.mjs';
+import { launch, newWork, go } from './check-helpers.mjs';
 
 const ctx = await launch('icons');
 const { page, app } = ctx;
@@ -13,12 +13,12 @@ async function capture(name) {
   }
 }
 try {
-  await page.click('#color-open');
+  await page.click('#profile-open');
   await page.check('input[value="mint"]');
-  await page.keyboard.press('Escape');
+  await go(page, '#/');
   await newWork(ctx);
   await page.locator('#nav-ai').waitFor();
-  assert.equal(await page.locator('#side .gyo-nav-icon').count(), 11);
+  assert.equal(await page.locator('#side .gyo-nav-icon').count(), 12);
   assert.equal(await page.locator('#side .gyo-logo stop').first().getAttribute('stop-color'), '#a4f7df');
   for (const key of ['curriculum', 'promote', 'timetable', 'exam', 'backup', 'versions', 'ai', 'export']) {
     await page.click('#nav-' + key);
@@ -32,7 +32,7 @@ try {
   await page.locator('.gyo-recent img').first().waitFor();
   await capture('recent');
   assert.deepEqual(errors, []);
-  console.log('OK: 11 navigation icons, selected color, 8 destinations and recent file');
+  console.log('OK: 12 navigation icons, selected color, 8 destinations and recent file');
 } finally {
   await app.close();
 }

@@ -92,8 +92,8 @@ const MENU = [
   { key: 'exam', name: '고사', href: '#/exam' },
   { key: 'export', name: '내보내기', href: '#/work/export' },
 ];
-const MORE = [{ key: 'versions', name: '버전', href: '#/work/versions' }, { key: 'backup', name: '백업', href: '#/work/backup' }, { key: 'ai', name: 'AI 연결', href: '#/settings/ai' }];
-const SOON = Object.fromEntries([...MENU, ...MORE].filter((m) => m.href && m.href !== '#/work/export').map((m) => [m.href, m.name]));
+const MORE = [{ key: 'versions', name: '버전', href: '#/work/versions' }, { key: 'backup', name: '백업', href: '#/work/backup' }, { key: 'ai', name: 'AI 연결', href: '#/settings/ai' }, { key: 'profile', name: '프로필', href: '#/settings/profile' }];
+const SOON = Object.fromEntries([...MENU, ...MORE].filter((m) => m.href && !['#/work/export', '#/settings/profile'].includes(m.href)).map((m) => [m.href, m.name]));
 const menuOf = (hash) => [...MENU, ...MORE].find((m) => m.href === hash || m.tabs?.some(([h]) => h === hash));
 
 // 권장 순서에서 아직 안 한 첫 일. 막지 않고 안내만 한다.
@@ -113,7 +113,7 @@ function nextStep(d) {
 async function renderSide() {
   const side = document.getElementById('side');
   const hash = location.hash || '#/';
-  if (!current || !(hash.startsWith('#/work/') && hash !== '#/work/new' || hash === '#/work' || hash in SOON)) { side.hidden = true; return; }
+  if (!current || !(hash.startsWith('#/work/') && hash !== '#/work/new' || hash === '#/work' || hash === '#/settings/profile' || hash in SOON)) { side.hidden = true; return; }
   const d = await window.gyojeom.getWork(current.filePath);
   const miss = d.promote.enrollOnly.length + d.promote.promoteOnly.length;
   const count = { students: miss ? [miss, 'text-[#f59f00]'] : null, assign: d.assign.done && d.assign.unassigned ? [d.assign.unassigned, 'text-[#e03131]'] : null };
@@ -153,11 +153,19 @@ async function showHeadcount() {
       ${groups.map((g, gi) => `
       <h2 class="mt-6 mb-2 font-semibold">${esc(g.group)} <span class="text-sm font-normal text-gray-500">신청 ${g.asked}건</span></h2>
       <div class="overflow-x-auto"><table id="headcount-${gi}" class="w-full border-collapse text-sm">
-        <thead><tr class="border-b text-left text-gray-500"><th class="py-1 pr-2">과목</th>${g.blocks.map((b) => `<th class="px-2">${b} 시간</th>`).join('')}<th class="px-2 text-right">합계</th></tr></thead>
+        <thead><tr class="border-b text-left text-gray-500"><th class="py-1 pr-2">과목</th>${g.blocks.map((b) => `<th class="px-2">${b}</th>`).join('')}<th class="px-2 text-right">합계</th></tr></thead>
         <tbody>${g.rows.map((r) => `<tr class="border-b align-top"><td class="py-1 pr-2">${esc(r.subject)}</td>${r.cells.map((c) => `<td class="px-2 py-1">${cell(c)}</td>`).join('')}<td class="px-2 py-1 text-right font-semibold">${r.total}</td></tr>`).join('')}</tbody>
         <tfoot><tr class="font-semibold"><td class="py-1 pr-2">합계</td>${g.totals.map((t) => `<td class="px-2">${t}</td>`).join('')}<td class="px-2 text-right" data-total>${g.totals.reduce((a, t) => a + t, 0)}</td></tr></tfoot>
       </table></div>`).join('')}`;
   app.replaceChildren(el(`<section>${workHeader('시간 묶음별·과목별 인원표')}<div class="rounded border bg-white p-6">${body}</div></section>`));
+}
+
+// 프로필: 캐릭터 색상 고르기. 작업을 열지 않아도 처음 화면에서 들어올 수 있다.
+function showProfile() {
+  app.replaceChildren(el(`<section>${current ? workHeader('프로필') : '<h1 class="mb-6 text-2xl font-bold">프로필</h1>'}
+    <div class="rounded border bg-white p-6">${appearance.picker()}</div>
+    ${current ? '' : `<a href="#/" class="mt-6 inline-block ${btnGhost}">처음으로</a>`}</section>`));
+  appearance.bind();
 }
 
 // 아직 만들지 않은 메뉴: 막지 않고 준비 중이라고만 알린다
@@ -422,7 +430,7 @@ async function showBlocks(error) {
             <label class="flex items-center justify-between gap-2"><span>${esc(x.name)}</span>
               <select id="pin-${x.id}" data-id="${x.id}" class="rounded border p-0.5 ${x.pinned ? 'font-semibold' : 'text-gray-500'}">
                 <option value="">자동${!x.pinned && x.block ? ` (${g.blocks[x.block - 1].name})` : ''}</option>
-                ${g.blocks.map((blk, i) => `<option value="${i + 1}" ${x.pinned && x.block === i + 1 ? 'selected' : ''}>${blk.name} 시간</option>`).join('')}
+                ${g.blocks.map((blk, i) => `<option value="${i + 1}" ${x.pinned && x.block === i + 1 ? 'selected' : ''}>${blk.name}</option>`).join('')}
               </select></label>`).join('')}</div>`).join('')}
         </details>` : ''}
       </div>
@@ -599,6 +607,7 @@ function route() {
   else if (h === '#/work/confirm') showConfirm();
   else if (h === '#/work/export') showExport();
   else if (h === '#/work/headcount') showHeadcount();
+  else if (h === '#/settings/profile') showProfile();
   else if (h in SOON) showSoon(SOON[h]);
   else showHome();
   renderSide();

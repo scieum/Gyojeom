@@ -18,20 +18,23 @@ page.setDefaultTimeout(6000);
 try {
   await page.locator('#recent-empty').waitFor();
   await capture('welcome');
-  await page.click('#color-open');
-  const choices = page.locator('#color-dialog input');
+  await page.click('#profile-open');
+  const choices = page.locator('#color-picker input');
   assert.equal(await choices.count(), 6);
   for (const [id, [name, light]] of Object.entries(art.colors)) {
     await page.check(`input[value="${id}"]`);
     assert.equal(await page.locator('#color-name').innerText(), name);
-    for (const selector of ['.gyo-logo', '.gyo-welcome', '.gyo-preview']) {
+    for (const selector of ['.gyo-preview']) {
       assert.equal(await page.locator(selector + ' stop').first().getAttribute('stop-color'), light);
     }
     assert.equal(await page.locator('link[rel=icon]').getAttribute('href'), 'brand/icons/' + id + '.png');
   }
   await page.check('input[value=mint]');
   await capture('palette');
-  await page.keyboard.press('Escape');
+  await go(page, '#/');
+  for (const selector of ['.gyo-logo', '.gyo-welcome']) {
+    assert.equal(await page.locator(selector + ' stop').first().getAttribute('stop-color'), art.colors.mint[1]);
+  }
   await newWork(ctx);
   await page.click('#go-enroll');
   await page.locator('#enroll-empty').waitFor();
@@ -78,11 +81,10 @@ const restarted = await electron.launch({ args: ['.'], env: {
 try {
   const home = await restarted.firstWindow();
   await home.locator('#recent-list').waitFor({ timeout: 6000 });
-  await home.click('#color-open');
+  await home.click('#profile-open');
   assert.equal(await home.locator('input[name=character]:checked').inputValue(), 'mint');
   await home.check('input[value=indigo]');
-  await home.click('.gyo-close');
-  assert.equal(await home.locator('#color-dialog').isVisible(), false);
+  assert.equal(await home.locator('#color-save').innerText(), '이 PC에 저장했어요.');
   console.log('OK: six palettes, logo, character, guides, restart and reset');
 } finally {
   await restarted.close();

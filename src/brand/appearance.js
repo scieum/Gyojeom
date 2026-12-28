@@ -27,24 +27,25 @@ const appearance = (() => {
   function header() {
     return `<header class="gyo-head">
       <h1 class="gyo-logo">${art('icon', 32)}<img src="brand/logo.svg" alt="Gyojeom" width="150" height="32"></h1>
-      <button type="button" id="color-open" class="gyo-toggle" aria-haspopup="dialog">${art('icon', 18)}캐릭터 색상</button>
-      <dialog id="color-dialog" aria-labelledby="color-title">
-        <div class="gyo-head"><h2 id="color-title">캐릭터 색상</h2><form method="dialog"><button aria-label="닫기" class="gyo-close">×</button></form></div>
+      <a href="#/settings/profile" id="profile-open" class="gyo-toggle">${art('icon', 18)}프로필</a>
+    </header>`;
+  }
+
+  // 프로필 화면의 캐릭터 색상 고르기 (2026-12-28: 처음 화면 버튼에서 프로필로 옮김)
+  function picker() {
+    return `<section id="color-picker" aria-labelledby="color-title">
+        <h2 id="color-title" class="mb-3 font-semibold">캐릭터 색상</h2>
         <div class="gyo-preview">${art('hello', 144)}<strong id="color-name" aria-live="polite">${colors[selected][0]}</strong></div>
         <fieldset aria-label="캐릭터 색상 선택">${Object.entries(colors).map(([id, [name]]) =>
           `<label><input type="radio" name="character" value="${id}" ${selected === id ? 'checked' : ''}>${draw('icon', id)}<span>${name}</span></label>`
         ).join('')}</fieldset>
-        <p id="color-save" role="status">선택하면 이 PC에 자동으로 저장돼요.</p>
-      </dialog>
-    </header>`;
+        <p id="color-save" role="status">고르면 이 PC에 저장돼요.</p>
+      </section>`;
   }
   function bind() {
-    const dialog = document.getElementById('color-dialog');
-    document.getElementById('color-open').onclick = () => {
-      dialog.showModal();
-      dialog.querySelector('input:checked').focus();
-    };
-    dialog.onchange = e => {
+    const box = document.getElementById('color-picker');
+    if (!box) return;
+    box.onchange = e => {
       const value = e.target.value;
       if (!Object.hasOwn(colors, value)) return;
       selected = value;
@@ -75,11 +76,11 @@ const appearance = (() => {
     return `<figure class="gyo-guide">
       <figcaption>${conflict ? '시간이 겹치는 예시' : '시간 묶음 예시'}</figcaption>
       <div class="gyo-blocks">
-        <div><b>A 시간</b><span>물리학 1반</span>${conflict ? '<span class="clash">화학 1반</span>' : '<span>생명과학 1반</span>'}</div>
-        <div><b>B 시간</b><span>화학 ${conflict ? '2' : '1'}반</span><span>지구과학 1반</span></div>
+        <div><b>A타임</b><span>물리학 1반</span>${conflict ? '<span class="clash">화학 1반</span>' : '<span>생명과학 1반</span>'}</div>
+        <div><b>B타임</b><span>화학 ${conflict ? '2' : '1'}반</span><span>지구과학 1반</span></div>
       </div>
-      <p>${conflict ? '물리학 1반과 화학 1반은 모두 A 시간이에요. B 시간이 비고 화학 2반에 자리가 있다면 두 과목을 모두 들을 수 있어요.' : '같은 시간 묶음의 수업은 동시에 열려요. 물리학과 화학을 고른 학생은 A 시간에 물리학, B 시간에 화학을 들어요.'}</p>
+      <p>${conflict ? '물리학 1반과 화학 1반은 모두 A타임이에요. B타임이 비고 화학 2반에 자리가 있다면 두 과목을 모두 들을 수 있어요.' : '같은 시간 묶음의 수업은 동시에 열려요. 물리학과 화학을 고른 학생은 A타임에 물리학, B타임에 화학을 들어요.'}</p>
     </figure>`;
   }
-  return { header, bind, art, sheet, schedule };
+  return { header, picker, bind, art, sheet, schedule };
 })();
