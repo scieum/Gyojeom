@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 // 화면이 쓸 수 있는 기능은 이것뿐이다. 화면은 파일에 직접 손대지 못한다.
 contextBridge.exposeInMainWorld('gyojeom', {
+  setCharacterColor: (color) => ipcRenderer.send('character:color', color),
   listRecent: () => ipcRenderer.invoke('recent:list'),
   createWork: (input) => ipcRenderer.invoke('work:create', input),
   openWork: (filePath) => ipcRenderer.invoke('work:open', filePath),

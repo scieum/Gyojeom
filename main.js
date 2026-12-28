@@ -86,7 +86,7 @@ ipcMain.handle('enroll:upload', async (event, filePath) => {
   try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
 
   const pick = await dialog.showOpenDialog(win, {
-    title: '리로스쿨 수강신청 결과 엑셀 고르기',
+    title: '수강신청 결과 엑셀 고르기',
     properties: ['openFile'],
     filters: [{ name: '엑셀', extensions: ['xlsx', 'xls'] }],
   });
@@ -99,14 +99,16 @@ ipcMain.handle('enroll:upload', async (event, filePath) => {
       defaultId: 1,
       cancelId: 1,
       message: '이미 올린 수강신청 결과가 있어요. 다시 올릴까요?',
-      detail: '다시 올리면 이전 신청과 분반·배정 결과가 지워져요.',
+      detail: '분반 수와 배정은 그대로 두고, 신청이 바뀐 학생만 "다시 확인 필요"로 미배정 목록에 보여 줘요.',
     });
     if (answer.response !== 0) return { canceled: true };
   }
 
   try {
     const parsed = await enroll.readEnrollFile(pick.filePaths[0]);
-    w.writeDoc(filePath, enroll.applyEnroll(doc, parsed, path.basename(pick.filePaths[0])));
+    enroll.applyEnroll(doc, parsed, path.basename(pick.filePaths[0]));
+    if (doc.promote_row.length) promote.matchPromote(doc); // 먼저 올려 둔 진급자료로 짝짓기 (S12)
+    w.writeDoc(filePath, doc);
     return { ok: true };
   } catch (e) {
     if (e instanceof enroll.ParseError) return { error: e.message };
@@ -119,7 +121,6 @@ ipcMain.handle('promote:upload', async (event, filePath) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const doc = w.readDoc(filePath);
   try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
-  if (doc.student.length === 0) return { error: '먼저 수강신청 결과를 올려 주세요.' };
 
   const pick = await dialog.showOpenDialog(win, {
     title: '진급반 결과(진급자료) 엑셀 고르기',
@@ -254,11 +255,19 @@ ipcMain.handle('work:open', (event, filePath) => {
   return item;
 });
 
+const characterColors = Object.keys(require('./src/brand/characters').colors);
+ipcMain.on('character:color', (event, color) => {
+  if (!characterColors.includes(color)) return;
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (win && !win.isDestroyed()) win.setIcon(path.join(__dirname, 'src', 'brand', 'icons', color + '.png'));
+});
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1000,
     height: 720,
-    title: '교점',
+    title: 'Gyojeom',
+    icon: path.join(__dirname, 'src', 'brand', 'favicon.ico'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

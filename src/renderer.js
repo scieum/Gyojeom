@@ -20,15 +20,19 @@ function esc(s) {
 async function showHome() {
   app.replaceChildren(el(`
     <section>
-      <h1 class="mb-6 text-2xl font-bold">교점</h1>
+      ${appearance.header()}
       <a href="#/work/new" id="new-work" class="${btn}">새 작업 만들기</a>
       <h2 class="mt-8 mb-2 font-semibold">최근 작업</h2>
       <div id="recent">불러오는 중…</div>
     </section>`));
+  appearance.bind();
   const list = await window.gyojeom.listRecent();
   const box = document.getElementById('recent');
+  if (!box) return;
   if (list.length === 0) {
-    box.replaceChildren(el('<p id="recent-empty" class="text-gray-500">최근 작업이 없어요.</p>'));
+    box.replaceChildren(el(`<div class="gyo-welcome">${appearance.art('hello', 144)}
+      <strong id="recent-empty">최근 작업이 없어요.</strong>
+      <p>새 작업을 만들고 수강신청 결과를 올려 보세요.</p></div>`));
     return;
   }
   const ul = el('<ul id="recent-list" class="divide-y rounded border bg-white"></ul>');
@@ -119,7 +123,7 @@ async function showEnroll(error) {
   const d = await window.gyojeom.getWork(current.filePath);
   const s = d.enroll;
   const body = s.students === 0
-    ? '<p id="enroll-empty" class="text-gray-500">아직 올린 파일이 없어요.</p>'
+    ? `<div class="gyo-note">${appearance.art('upload')}<p id="enroll-empty">아직 올린 파일이 없어요.</p></div>${appearance.sheet('enroll')}`
     : `<p id="enroll-summary" class="font-semibold">학생 ${s.students}명 · 과목 ${s.subjects.length}개</p>
        <p class="mb-3 text-xs text-gray-500">파일: ${esc(s.file)}</p>
        <table class="w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1">선택 묶음</th><th>과목</th><th class="text-right">신청 인원</th></tr></thead>
@@ -129,7 +133,7 @@ async function showEnroll(error) {
     <section>
       ${workHeader('수강신청 결과 올리기')}
       <div class="space-y-4 rounded border bg-white p-6">
-        <button id="enroll-pick" class="${btn}">${s.students ? '다시 올리기' : '리로스쿨 엑셀 고르기'}</button>
+        <button id="enroll-pick" class="${btn}">${s.students ? '다시 올리기' : '수강신청 결과 엑셀 고르기'}</button>
         <p id="enroll-status" class="text-gray-500"></p>
         ${error ? `<p id="enroll-error" class="rounded bg-red-50 p-3 text-red-700" role="alert">${esc(error)}</p>` : ''}
         ${body}
@@ -151,8 +155,9 @@ async function showPromote(error) {
   const miss = p.enrollOnly.length + p.promoteOnly.length;
   const list = (title, rows) => (rows.length ? `<p class="mt-2 font-semibold">${title}</p><ul class="list-disc pl-5">${rows.map((r) => `<li>${esc(r.student_no)} ${esc(r.name)}</li>`).join('')}</ul>` : '');
   let body;
-  if (d.enroll.students === 0) body = '<p class="text-gray-500">먼저 수강신청 결과를 올려 주세요.</p>';
-  else if (!p.file) body = '<p id="promote-empty" class="text-gray-500">아직 올린 파일이 없어요.</p>';
+  if (p.waiting) body = `<p id="promote-waiting" class="font-semibold">진급자료 ${p.rows}명을 읽었어요.</p>
+      <p class="text-sm text-gray-500">수강신청 결과를 올리면 학번으로 저절로 짝지어요. 파일: ${esc(p.file)}</p>`;
+  else if (!p.file) body = `<div class="gyo-note">${appearance.art('upload')}<p id="promote-empty">아직 올린 파일이 없어요.</p></div>${appearance.sheet('promote')}`;
   else {
     body = `
       <p id="promote-summary" class="font-semibold ${miss ? 'text-red-700' : 'text-green-700'}">짝 안 맞음 ${miss}명</p>
@@ -165,7 +170,7 @@ async function showPromote(error) {
     <section>
       ${workHeader('진급반 결과 올리기')}
       <div class="space-y-4 rounded border bg-white p-6">
-        <button id="promote-pick" class="${btn}" ${d.enroll.students === 0 ? 'disabled' : ''}>${p.file ? '다시 올리기' : '진급자료 엑셀 고르기'}</button>
+        <button id="promote-pick" class="${btn}">${p.file ? '다시 올리기' : '진급자료 엑셀 고르기'}</button>
         ${error ? `<p id="promote-error" class="rounded bg-red-50 p-3 text-red-700" role="alert">${esc(error)}</p>` : ''}
         ${body}
       </div>
@@ -252,12 +257,12 @@ async function showBlocks(error) {
         <button id="blocks-run" class="${btn}" ${ready ? '' : 'disabled'}>${b.placed ? '다시 자동 편성' : '자동 편성'}</button>
         <span id="blocks-status" class="ml-2 text-gray-500"></span>
         ${error ? `<p id="blocks-error" class="mt-4 rounded bg-red-50 p-3 text-red-700" role="alert">${esc(error)}</p>` : ''}
-        <div id="blocks-result">${result}</div>
+        <div id="blocks-result">${result}${b.placed ? '' : appearance.schedule()}</div>
       </div>
     </section>`));
   document.getElementById('blocks-run').addEventListener('click', async (e) => {
     e.target.disabled = true;
-    document.getElementById('blocks-status').textContent = '계산 중…';
+    document.getElementById('blocks-status').innerHTML = `<span class="gyo-loading">${appearance.art('arrange', 48)}계산 중…</span>`;
     const res = await window.gyojeom.placeBlocks(current.filePath);
     showBlocks(res.error);
   });
@@ -294,7 +299,7 @@ async function showAssign(error, move) {
     </section>`));
   document.getElementById('assign-run').addEventListener('click', async (e) => {
     e.target.disabled = true;
-    document.getElementById('assign-status').textContent = '계산 중…';
+    document.getElementById('assign-status').innerHTML = `<span class="gyo-loading">${appearance.art('arrange', 48)}계산 중…</span>`;
     const res = await window.gyojeom.runAssign(current.filePath);
     showAssign(res.error);
   });
@@ -336,11 +341,12 @@ async function showUnassigned() {
   const u = d.unassigned;
   let body;
   if (!d.assign.done) body = '<p class="text-gray-500">먼저 학생 배정을 해 주세요.</p>';
-  else if (u.length === 0) body = '<p id="unassigned-none" class="text-green-700">미배정 0명</p>';
+  else if (u.length === 0) body = `<div class="gyo-note">${appearance.art('complete')}<p id="unassigned-none" class="text-green-700">미배정 0명</p></div>`;
   else {
     body = `
-      <p id="unassigned-count" class="font-semibold text-red-700">미배정 ${d.assign.unassigned}명 (과목 ${u.length}개)</p>
-      <p class="text-sm text-gray-500">학생에게 다시 고르게 하려면, 리로스쿨에서 신청을 고친 뒤 수강신청 결과를 다시 올려 주세요.</p>
+      <div class="gyo-note">${appearance.art('inspect', 48)}<p id="unassigned-count" class="font-semibold text-red-700">미배정 ${d.assign.unassigned}명 (과목 ${u.length}개)</p></div>
+      ${u.some(x => x.reason.includes('시간 겹침')) ? '<details class="gyo-help"><summary>시간 겹침 예시 보기</summary>' + appearance.schedule(true) + '</details>' : ''}
+      <p class="text-sm text-gray-500">학생에게 다시 고르게 하려면, 수강신청 프로그램에서 신청을 고친 뒤 수강신청 결과를 다시 올려 주세요.</p>
       <table class="mt-4 w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1">학번</th><th>이름</th><th>선택 묶음</th><th>못 넣은 과목</th><th>이유</th></tr></thead>
       <tbody id="unassigned-table">${u.map((x) => `<tr class="border-b"><td class="py-1">${esc(x.student_no)}</td><td>${esc(x.name)}</td><td>${esc(x.group)}</td><td>${esc(x.subject)}</td><td class="text-red-700">${esc(x.reason)}</td></tr>`).join('')}</tbody></table>`;
   }
@@ -354,7 +360,7 @@ async function showConfirm(error) {
   const at = d.work.confirmed_at;
   let body;
   if (at) {
-    body = `<p id="confirm-done" class="text-lg font-semibold text-green-700">확정됨 ${esc(at)}</p>
+    body = `<div class="gyo-note">${appearance.art('complete')}<p id="confirm-done" class="text-lg font-semibold text-green-700">확정됨 ${esc(at)}</p></div>
       <p class="mt-1 text-sm text-gray-500">확정한 동안에는 학생 옮기기와 앞 단계 바꾸기가 모두 막혀요.</p>
       <button id="confirm-undo" class="${btnGhost} mt-4">확정 풀기</button>`;
   } else {
@@ -389,7 +395,7 @@ async function showExport(result) {
       <button id="neis-save" class="${btn} disabled:opacity-50" ${on ? '' : 'disabled'}>나이스 자료 저장</button>
     </form>
     ${result?.error ? `<p id="export-error" class="mt-4 rounded bg-red-50 p-3 text-red-700" role="alert">${esc(result.error)}</p>` : ''}
-    ${result?.ok ? `<p id="neis-saved" class="mt-4 text-green-700">파일 ${result.count}개를 저장했어요: ${esc(result.folder)}</p>` : ''}
+    ${result?.ok ? `<div class="gyo-note">${appearance.art('export')}<p id="neis-saved" class="mt-4 text-green-700">파일 ${result.count}개를 저장했어요: ${esc(result.folder)}</p></div>` : ''}
   </div></section>`));
   document.getElementById('neis-form').addEventListener('submit', async (e) => {
     e.preventDefault();

@@ -26,11 +26,11 @@ test('.xls와 이상한 값은 알아듣게 거절', async () => {
   await assert.rejects(readEnrollFile(path.join(tmp, 'x.xls')), ParseError);
 });
 
-test('다시 올리면 분반·배정은 지우고 진급반 정보는 이어 받음', async () => {
+test('다시 올리면 진급반 정보는 이어 받고, 없어진 과목의 분반·묶음은 버림 (S13)', async () => {
   const f = path.join(tmp, 'b.xlsx');
   await makeEnrollXlsx(f);
   const r = await readEnrollFile(f);
-  const doc = { work: {}, student: [{ student_no: '2101', new_class: 3, new_number: 7, new_student_no: '30307' }], section: [{}], assignment: [{}], block_group: [{}] };
+  const doc = { work: {}, student: [{ student_no: '2101', new_class: 3, new_number: 7, new_student_no: '30307' }], subject: [], section: [{}], assignment: [], block_group: [{}] };
   applyEnroll(doc, r, 'b.xlsx');
   assert.equal(doc.student.find((s) => s.student_no === '2101').new_class, 3);
   assert.deepEqual([doc.section, doc.assignment, doc.block_group], [[], [], []]);

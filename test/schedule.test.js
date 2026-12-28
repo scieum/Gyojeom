@@ -114,3 +114,30 @@ test('S5: 시간 묶음 7개도 막히는 학생 0명', async () => {
   s.placeBlocks(doc);
   assert.deepEqual(s.blocksSummary(doc).groups.map((g) => g.blocked), [0, 0]);
 });
+
+// 학생001(2101)의 1학기 첫 짝(0:0 ↔ 0:1) 신청을 바꾼다
+const flip2101 = (p) => {
+  const set = p.get('2101');
+  const [from, to] = set.has('0:0') ? ['0:0', '0:1'] : ['0:1', '0:0'];
+  set.delete(from);
+  set.add(to);
+};
+
+test('S13: 다시 올려도 분반·배정은 남고, 신청이 바뀐 학생만 다시 확인 필요', async () => {
+  const doc = await fixtureDoc(['6', '6']);
+  s.placeBlocks(doc);
+  s.assignStudents(doc);
+  const sections = doc.section.map((x) => x.id).join();
+  const kept = doc.assignment.filter((a) => a.student_no === '2102' && a.section_id != null).length;
+
+  const f = path.join(tmp, 'changed.xlsx');
+  await makeEnrollXlsx(f, { edit: flip2101 });
+  applyEnroll(doc, await readEnrollFile(f), 'changed.xlsx');
+
+  assert.equal(doc.section.map((x) => x.id).join(), sections);
+  assert.equal(doc.assignment.filter((a) => a.student_no === '2102' && a.section_id != null).length, kept);
+  const u = s.unassignedDetails(doc);
+  assert.deepEqual([...new Set(u.map((x) => x.student_no))], ['2101']);
+  assert.equal(u.length, 1);
+  assert.match(u[0].reason, /다시 확인 필요/);
+});

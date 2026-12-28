@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { readPromoteFile, applyPromote, promoteSummary } = require('../lib/promote');
+const { readPromoteFile, applyPromote, matchPromote, promoteSummary } = require('../lib/promote');
 const { makeStudents, makePromoteXlsx } = require('../scripts/fixtures');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gyojeom-promote-'));
@@ -24,4 +24,22 @@ test('진급자료 읽고 지금 학번으로 짝짓기, 양쪽 빠진 학생 �
   assert.deepEqual(sum.promoteOnly.map((s) => s.student_no), ['2102']);
   assert.equal(sum.matched, 18);
   assert.ok(doc.student.find((s) => s.student_no === '2103').new_class >= 1);
+});
+
+test('S12: 진급자료를 먼저 올리면 기다리다가, 수강신청 학생이 생기면 짝짓는다', async () => {
+  const students = makeStudents(20, 2);
+  const f = path.join(tmp, 'first.xlsx');
+  await makePromoteXlsx(f, { students });
+  const doc = { work: {}, student: [] };
+  applyPromote(doc, await readPromoteFile(f), 'first.xlsx');
+  let sum = promoteSummary(doc);
+  assert.equal(sum.waiting, true);
+  assert.equal(sum.rows, 20);
+
+  doc.student = students.map((s) => ({ student_no: s.student_no, name: s.name }));
+  matchPromote(doc);
+  sum = promoteSummary(doc);
+  assert.equal(sum.waiting, false);
+  assert.equal(sum.matched, 20);
+  assert.equal(sum.enrollOnly.length + sum.promoteOnly.length, 0);
 });
