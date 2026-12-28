@@ -24,7 +24,7 @@ try{
     ws.addRow(['학생과목선택 내역(3학년 '+t+'학기)']);
     const names=Array.from({length:6},(_,i)=>'선택'+t+'-'+i);
     ws.addRow(['순번','학반','번호','성명',...names,'배정','신청']);
-    for(let i=0;i<40;i++)ws.addRow([i+1,'2-'+(i%8+1),1+Math.floor(i/8),'가상'+i,...'ABCDEF',6,6]);
+    for(let i=0;i<201;i++)ws.addRow([i+1,'2-'+(i%8+1),1+Math.floor(i/8),'가상'+i,...'ABCDEF',6,6]);
     const x=path.join(tmp,t+'.xlsx');
     await wb.xlsx.writeFile(x);files.push(x);
     for(const name of names)cur.subjects.push({name,id:cur.subjects.length+1,group:key,area:'학생선택',category:'과학',
@@ -38,7 +38,7 @@ try{
   await page.click('#enroll-pair');
   await page.waitForSelector('#enroll-summary');
   const doc=w.readDoc(file);
-  assert.equal(doc.enrollment.length,480);
+  assert.equal(doc.enrollment.length,2412);
   doc.student.forEach((s,i)=>{s.new_class=i%8+1});
   doc.block_group=cur.groups.map((_,i)=>({group:(i+1)+'학기 [택6]',blocks:6,pick:6}));
   w.writeDoc(file,doc);
@@ -47,12 +47,15 @@ try{
   await page.waitForSelector('#annual-apply');
   assert.deepEqual(w.readDoc(file).assignment,[]);
   await page.screenshot({path:path.join(tmp,'annual.png'),animations:'disabled'});
+  await page.click('.an-compare summary');
+  assert.ok(await page.locator('.an-compare table').isVisible());
+  await page.click('.an-compare summary');
   await page.click('#annual-apply');
   await page.waitForSelector('#assign-table');
   const result=w.readDoc(file);
   assert.deepEqual(result.student,doc.student);
   assert.deepEqual(result.enrollment,doc.enrollment);
-  assert.equal(result.assignment.length,640);
+  assert.equal(result.assignment.length,3216);
   assert.equal(result.planVersions.mobile.length,1);
   assert.equal(result.block_group.length,2);
   assert.equal(await page.locator('[data-mixed-audit]').count(),2);
