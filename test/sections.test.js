@@ -52,3 +52,21 @@ test('S16: 분반별 정원 — 고르게 나눈 값, 하나 또는 분반 수�
   assert.equal(d.work.class_size, 25);
   assert.equal(sectionsSummary(d).subjects[0].max, '2, 1');
 });
+
+test('S18: 선택 묶음 고치기 — 새 묶음으로 과목 옮기기, 이름·고를 개수 검사', () => {
+  const { validateGroups, applyGroups } = require('../lib/sections');
+  const d = doc();
+  const bad = { groups: [{ from: '1학기 [택2]', name: '', pick: '0' }], subjects: d.subject.map((s) => ({ id: s.id, group: '' })) };
+  assert.ok(validateGroups(d, bad).length >= 3);
+  const input = {
+    groups: [{ from: '1학기 [택2]', name: '1학기 [택1]', pick: '1' }, { from: null, name: '1학기 과학', pick: '1' }],
+    subjects: [{ id: 1, group: '1학기 과학' }, { id: 2, group: '1학기 과학' }, { id: 3, group: '1학기 [택1]' }],
+  };
+  assert.deepEqual(validateGroups(d, input), []);
+  d.section = [{ id: 1, subject_id: 1, index: 1, block: 2, pinned: true, max_size: null }];
+  applyGroups(d, input);
+  assert.deepEqual(d.subject.map((s) => [s.group, s.pick, s.file_group]), [['1학기 과학', 1, '1학기 [택2]'], ['1학기 과학', 1, '1학기 [택2]'], ['1학기 [택1]', 1, '1학기 [택2]']]);
+  assert.deepEqual(d.block_group.map((g) => g.group), ['1학기 [택1]', '1학기 과학']);
+  assert.deepEqual([d.section[0].block, d.section[0].pinned], [null, false]);
+  assert.equal(sectionsSummary(d).groups.length, 2);
+});

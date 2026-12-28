@@ -41,3 +41,13 @@
 .gyo-help { margin:12px 0; font-size:13px }
 .gyo-help summary { cursor:pointer; color:#344ba6 }
 #blocks-result, #assign-empty { margin-top:12px }
+.gyo-nav-label, .gyo-providers { display:flex; align-items:center; gap:8px }
+.gyo-nav-icon { flex:none; color:#525762 }
+#side [aria-current="page"] .gyo-nav-icon { color:#425ed8 }
+#side .gyo-logo { flex:none; transform-origin:left center; transform:scale(.625) }
+#side { overflow-y:auto }
+#side > a { flex-shrink:0 }
+.gyo-providers { gap:22px; margin:16px 0 }
+.gyo-providers img { width:40px; height:40px }
+.gyo-recent { display:grid; grid-template-columns:34px minmax(0,1fr); align-items:center; column-gap:12px; overflow-wrap:anywhere }
+.gyo-recent img { grid-row:1/3 }

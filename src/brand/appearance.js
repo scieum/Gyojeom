@@ -61,7 +61,7 @@ const appearance = (() => {
   function sheet(kind) {
     const enroll = kind === 'enroll';
     return `<figure class="gyo-guide">
-      <figcaption>${enroll ? '수강신청 결과 예시 · .xlsx' : '진급자료 예시 · .xlsx, .xlsm'}</figcaption>
+      <figcaption class="gyo-nav-label"><img src="brand/files/excel.svg" width="20" height="20" alt="">${enroll ? '수강신청 결과 예시 · .xlsx' : '진급자료 예시 · .xlsx, .xlsm'}</figcaption>
       <table><thead>${enroll ? '<tr><td colspan="2"></td><th colspan="2">1학기 [택1]</th></tr><tr><th>학번</th><th>이름</th><th>물리학</th><th>화학</th></tr>' :
         '<tr><th>이전학번</th><th>진급반</th><th>진급번호</th></tr>'}</thead>
         <tbody>${enroll ? '<tr><td>10101</td><td>학생 A</td><td class="mark">1</td><td></td></tr><tr><td>10102</td><td>학생 B</td><td></td><td class="mark">1</td></tr>' :

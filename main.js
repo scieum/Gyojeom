@@ -162,6 +162,28 @@ ipcMain.handle('sections:save', async (event, filePath, input) => {
   return { ok: true };
 });
 
+// S18 선택 묶음 고치기
+ipcMain.handle('groups:save', async (event, filePath, input) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const doc = w.readDoc(filePath);
+  try { w.assertEditable(doc); } catch (e) { return { errors: [e.message] }; }
+  const errors = sections.validateGroups(doc, input);
+  if (errors.length) return { errors };
+  if (sections.sectionsSummary(doc).hasResult) {
+    const answer = await dialog.showMessageBox(win, {
+      type: 'warning',
+      buttons: ['저장하고 편성 결과 지우기', '취소'],
+      defaultId: 1,
+      cancelId: 1,
+      message: '이미 편성한 결과가 있어요. 묶음을 바꿀까요?',
+      detail: '묶음을 바꾸면 분반 수는 그대로 두고, 시간 묶음 배치와 학생 배정은 지워져요.',
+    });
+    if (answer.response !== 0) return { canceled: true };
+  }
+  w.writeDoc(filePath, sections.applyGroups(doc, input));
+  return { ok: true };
+});
+
 // S5 분반을 시간 묶음에 놓기 (자동)
 ipcMain.handle('blocks:place', async (event, filePath) => {
   const win = BrowserWindow.fromWebContents(event.sender);
@@ -180,6 +202,28 @@ ipcMain.handle('blocks:place', async (event, filePath) => {
     if (answer.response !== 0) return { canceled: true };
   }
   w.writeDoc(filePath, schedule.placeBlocks(doc));
+  return { ok: true };
+});
+
+// S17 분반 하나를 손으로 시간 묶음에 놓기
+ipcMain.handle('blocks:set', async (event, filePath, sectionId, block) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const doc = w.readDoc(filePath);
+  try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
+  if (doc.assignment.length > 0) {
+    const answer = await dialog.showMessageBox(win, {
+      type: 'warning',
+      buttons: ['바꾸기', '취소'],
+      defaultId: 1,
+      cancelId: 1,
+      message: '학생 배정 결과가 있어요. 분반 시간을 바꿀까요?',
+      detail: '분반 시간을 바꾸면 학생 배정과 손으로 옮긴 결과가 지워져요.',
+    });
+    if (answer.response !== 0) return { canceled: true };
+  }
+  const error = schedule.setBlock(doc, sectionId, block);
+  if (error) return { error };
+  w.writeDoc(filePath, doc);
   return { ok: true };
 });
 

@@ -168,3 +168,35 @@ test('S16: 바꾼 분반별 정원(예: 16·14)대로 배정', async () => {
   const loads = s.assignSummary(doc).sections.filter((x) => x.subject_id === 1).map((x) => x.load);
   assert.deepEqual(loads, [a, c - a]);
 });
+
+test('S17: 손으로 놓은 분반은 자동 편성이 그대로 두고, 나머지만 놓음', async () => {
+  const doc = await fixtureDoc(['7', '6']);
+  const first = doc.section[0];
+  assert.equal(s.setBlock(doc, first.id, 1), null);
+  assert.match(s.setBlock(doc, first.id, 99), /다시 골라/);
+  s.placeBlocks(doc);
+  assert.equal(first.block, 1);
+  assert.equal(first.pinned, true);
+  assert.ok(doc.section.every((x) => x.block != null));
+  s.setBlock(doc, first.id, null);
+  assert.equal(first.pinned, false);
+  s.placeBlocks(doc);
+  assert.ok(first.block != null);
+});
+
+test('S18: 묶음을 고친 뒤 수강신청을 다시 올려도 고친 묶음과 분반이 남음', async () => {
+  const { applyGroups } = require('../lib/sections');
+  const doc = await fixtureDoc(['7', '6']);
+  const moved = doc.subject.filter((x) => x.group === '1학기 [택6]').slice(0, 2).map((x) => x.id);
+  applyGroups(doc, {
+    groups: [{ from: '1학기 [택6]', name: '1학기 [택6]', pick: '5' }, { from: null, name: '1학기 [택1]', pick: '1' }, { from: '2학기 [택6]', name: '2학기 [택6]', pick: '6' }],
+    subjects: doc.subject.map((x) => ({ id: x.id, group: moved.includes(x.id) ? '1학기 [택1]' : x.group })),
+  });
+  const sections = doc.section.length;
+  const f = path.join(tmp, 'again.xlsx');
+  await makeEnrollXlsx(f);
+  applyEnroll(doc, await readEnrollFile(f), 'again.xlsx');
+  assert.equal(doc.subject.filter((x) => x.group === '1학기 [택1]').length, 2);
+  assert.equal(doc.section.length, sections);
+  assert.deepEqual(doc.block_group.map((g) => g.group).sort(), ['1학기 [택1]', '1학기 [택6]', '2학기 [택6]']);
+});

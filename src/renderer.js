@@ -37,7 +37,8 @@ async function showHome() {
   }
   const ul = el('<ul id="recent-list" class="divide-y rounded border bg-white"></ul>');
   for (const item of list) {
-    const li = el(`<li><button class="w-full p-3 text-left hover:bg-gray-50">
+    const li = el(`<li><button class="gyo-recent w-full p-3 text-left hover:bg-gray-50">
+      <img src="brand/files/gyojeom.svg" alt="" width="34" height="38">
       <span class="font-medium">${esc(item.title)}</span>
       <span class="block text-xs text-gray-500">${esc(item.filePath)}</span></button></li>`);
     li.querySelector('button').addEventListener('click', () => openWork(item.filePath));
@@ -117,11 +118,11 @@ async function renderSide() {
   const miss = d.promote.enrollOnly.length + d.promote.promoteOnly.length;
   const count = { students: miss ? [miss, 'text-[#f59f00]'] : null, assign: d.assign.done && d.assign.unassigned ? [d.assign.unassigned, 'text-[#e03131]'] : null };
   const active = menuOf(hash)?.key;
-  const item = (m) => `<a href="${m.href ?? m.tabs[0][0]}" id="nav-${m.key}" class="flex h-8 items-center justify-between rounded-lg px-2 ${m.key === active ? 'bg-white font-semibold' : 'hover:bg-white/60'}">
-      <span>${m.name}</span>${count[m.key] ? `<span id="nav-count-${m.key}" class="text-xs font-semibold ${count[m.key][1]}">${count[m.key][0]}</span>` : ''}</a>`;
+  const item = (m) => `<a href="${m.href ?? m.tabs[0][0]}" id="nav-${m.key}" ${m.key === active ? 'aria-current="page"' : ''} class="flex h-8 items-center justify-between rounded-lg px-2 ${m.key === active ? 'bg-white font-semibold' : 'hover:bg-white/60'}">
+      <span class="gyo-nav-label">${navIcon(m.key)}${m.name}</span>${count[m.key] ? `<span id="nav-count-${m.key}" class="text-xs font-semibold ${count[m.key][1]}">${count[m.key][0]}</span>` : ''}</a>`;
   const [nextText, nextHref] = nextStep(d);
   side.innerHTML = `
-    <a href="#/" class="mb-2 flex h-8 items-center px-2" title="처음으로"><img src="brand/logo.svg" alt="Gyojeom" width="110" height="24"></a>
+    <a href="#/" class="mb-2 flex h-8 items-center px-2" title="처음으로"><span class="gyo-logo">${appearance.art('icon', 32)}<img src="brand/logo.svg" alt="Gyojeom" width="150" height="32"></span></a>
     <a href="#/work" id="nav-work" class="mb-2 truncate px-2 font-semibold text-gray-700 hover:underline">${esc(d.title)}</a>
     ${MENU.map(item).join('')}
     <hr class="my-2 border-[#e0e0e0]">
@@ -162,7 +163,14 @@ async function showHeadcount() {
 // 아직 만들지 않은 메뉴: 막지 않고 준비 중이라고만 알린다
 function showSoon(name) {
   if (!current) { location.hash = '#/'; return; }
-  app.replaceChildren(el(`<section>${workHeader(name)}<p id="soon" class="rounded border bg-white p-6 text-gray-600">${esc(name)}은(는) 준비 중이에요. 다른 메뉴는 그대로 쓸 수 있어요.</p></section>`));
+  const key = menuOf(location.hash)?.key;
+  const pose = { curriculum: 'upload', promote: 'inspect', timetable: 'arrange', exam: 'inspect', versions: 'arrange', backup: 'export' }[key];
+  const illustration = key === 'ai'
+    ? '<div class="gyo-providers"><img src="brand/claude.png" alt="Claude"><img src="brand/chatgpt.png" alt="ChatGPT"></div>'
+    : appearance.art(pose || 'hello', 144);
+  app.replaceChildren(el(`<section>${workHeader(name)}<div class="gyo-welcome">${illustration}
+    <strong id="soon">${esc(name)} 기능을 준비하고 있어요.</strong>
+    <p>다른 메뉴는 그대로 쓸 수 있어요.</p></div></section>`));
 }
 
 async function showWork() {
@@ -264,7 +272,11 @@ async function showPromote(error) {
 // 고르게 나눈 정원 (lib/sections.js evenSplit과 같은 규칙): 31명·2반 → "16, 15"
 const split = (count, n) => Array.from({ length: n }, (_, i) => Math.floor(count / n) + (i < count % n ? 1 : 0)).join(', ');
 
-async function showSections(errors, saved, typed) {
+const groupRow = (name, pick, from) => `<tr class="border-b" data-from="${esc(from)}">
+  <td class="py-1"><input class="gname w-full rounded border p-1" value="${esc(name)}" placeholder="예: 1학기 [택1]"></td>
+  <td class="text-right"><input class="gpick w-20 rounded border p-1 text-right" value="${esc(pick ?? '')}"></td></tr>`;
+
+async function showSections(errors, saved, typed, gErrors) {
   if (!current) { location.hash = '#/'; return; }
   const d = await window.gyojeom.getWork(current.filePath);
   const s = d.sections;
@@ -294,7 +306,43 @@ async function showSections(errors, saved, typed) {
         ${saved ? '<p id="sections-saved" class="text-green-700">저장했어요.</p>' : ''}
         <button id="sections-save" class="${btn}">저장</button>
       </form>
+      <details id="group-edit" class="mt-4 rounded border bg-white p-6" ${gErrors ? 'open' : ''}>
+        <summary class="cursor-pointer font-semibold">선택 묶음 고치기 <span class="text-sm font-normal text-gray-500">파일의 묶음 표시가 틀렸거나 없을 때</span></summary>
+        <table class="mt-3 w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1">묶음 이름</th><th class="text-right">고를 개수</th></tr></thead>
+          <tbody id="group-rows">${s.groups.map((g) => groupRow(g.group, g.pick, g.group)).join('')}</tbody></table>
+        <button type="button" id="group-add" class="${btnGhost} mt-2 text-sm">묶음 더하기</button>
+        <p class="mt-4 text-sm text-gray-500">과목마다 들어갈 묶음</p>
+        <div class="mt-1 grid grid-cols-2 gap-x-6 gap-y-1 text-sm">${s.subjects.map((x) => `<label class="flex items-center justify-between gap-2"><span>${esc(x.name)}</span>
+          <select id="gsel-${x.id}" data-group="${esc(x.group)}" class="rounded border p-0.5"></select></label>`).join('')}</div>
+        ${gErrors?.length ? `<ul id="group-errors" class="mt-3 list-disc rounded bg-red-50 p-3 pl-8 text-sm text-red-700">${gErrors.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+        <button type="button" id="group-save" class="${btn} mt-4">묶음 저장</button>
+      </details>
     </section>`));
+  // S18: 묶음 표의 줄 번호로 과목의 묶음을 고른다 (이름을 고쳐도 고른 것이 따라감)
+  const rows = () => [...document.querySelectorAll('#group-rows tr')];
+  const nameOf = (r) => r.querySelector('.gname').value.trim();
+  const fillGroupSelects = () => {
+    for (const x of s.subjects) {
+      const sel = document.getElementById(`gsel-${x.id}`);
+      const cur = sel.value !== '' ? sel.value : String(rows().findIndex((r) => r.dataset.from === sel.dataset.group));
+      sel.innerHTML = rows().map((r, i) => `<option value="${i}" ${String(i) === cur ? 'selected' : ''}>${esc(nameOf(r) || `(이름 없음 ${i + 1})`)}</option>`).join('');
+    }
+  };
+  fillGroupSelects();
+  document.getElementById('group-rows').addEventListener('input', fillGroupSelects);
+  document.getElementById('group-add').addEventListener('click', () => {
+    document.getElementById('group-rows').insertAdjacentHTML('beforeend', groupRow('', '', ''));
+    fillGroupSelects();
+  });
+  document.getElementById('group-save').addEventListener('click', async () => {
+    const input = {
+      groups: rows().map((r) => ({ from: r.dataset.from || null, name: nameOf(r), pick: r.querySelector('.gpick').value.trim() })),
+      subjects: s.subjects.map((x) => ({ id: x.id, group: nameOf(rows()[Number(document.getElementById(`gsel-${x.id}`).value)]) })),
+    };
+    const res = await window.gyojeom.saveGroups(current.filePath, input);
+    if (res.errors) showSections(null, false, null, res.errors);
+    else if (res.ok) showSections(null, true);
+  });
   const recalc = () => {
     s.groups.forEach((g, i) => {
       const v = Number(document.getElementById(`blocks-${i}`).value);
@@ -365,8 +413,24 @@ async function showBlocks(error) {
         <span id="blocks-status" class="ml-2 text-gray-500"></span>
         ${error ? `<p id="blocks-error" class="mt-4 rounded bg-red-50 p-3 text-red-700" role="alert">${esc(error)}</p>` : ''}
         <div id="blocks-result">${result}${b.placed ? '' : appearance.schedule()}</div>
+        ${ready && b.groups.length ? `
+        <details id="pin-box" class="mt-6" ${b.groups.some((g) => g.list.some((x) => x.pinned)) ? 'open' : ''}>
+          <summary class="cursor-pointer font-semibold">손으로 놓기 <span class="text-sm font-normal text-gray-500">고른 분반은 자동 편성이 건드리지 않아요</span></summary>
+          ${b.groups.map((g) => `
+          <h3 class="mt-3 text-sm font-semibold">${esc(g.group)}</h3>
+          <div class="mt-1 grid grid-cols-3 gap-x-4 gap-y-1 text-sm">${g.list.map((x) => `
+            <label class="flex items-center justify-between gap-2"><span>${esc(x.name)}</span>
+              <select id="pin-${x.id}" data-id="${x.id}" class="rounded border p-0.5 ${x.pinned ? 'font-semibold' : 'text-gray-500'}">
+                <option value="">자동${!x.pinned && x.block ? ` (${g.blocks[x.block - 1].name})` : ''}</option>
+                ${g.blocks.map((blk, i) => `<option value="${i + 1}" ${x.pinned && x.block === i + 1 ? 'selected' : ''}>${blk.name} 시간</option>`).join('')}
+              </select></label>`).join('')}</div>`).join('')}
+        </details>` : ''}
       </div>
     </section>`));
+  document.getElementById('pin-box')?.addEventListener('change', async (e) => {
+    const res = await window.gyojeom.setBlock(current.filePath, Number(e.target.dataset.id), e.target.value ? Number(e.target.value) : null);
+    showBlocks(res.error);
+  });
   document.getElementById('blocks-run').addEventListener('click', async (e) => {
     e.target.disabled = true;
     document.getElementById('blocks-status').innerHTML = `<span class="gyo-loading">${appearance.art('arrange', 48)}계산 중…</span>`;
@@ -494,7 +558,7 @@ async function showExport(result) {
   const field = (id, label, v) => `<label class="block">${label} <input id="${id}" class="ml-1 w-40 rounded border px-2 py-1" value="${esc(v)}"></label>`;
   app.replaceChildren(el(`<section>${workHeader('내보내기')}<div class="rounded border bg-white p-6">
     ${on ? '' : '<p id="export-locked" class="mb-4 text-gray-500">편성안을 확정해야 내보낼 수 있어요.</p>'}
-    <h2 class="mb-2 font-semibold">나이스 학생편성 자료</h2>
+    <h2 class="gyo-nav-label mb-2 font-semibold"><img src="brand/files/neis.svg" width="30" height="30" alt="">나이스 학생편성 자료</h2>
     <p class="mb-3 text-sm text-gray-500">과목·반마다 엑셀 파일이 하나씩 생겨요. 나이스 '학생편성 파일 올리기'에 한 파일씩 올려요.<br>과정·계열·학과는 나이스 '학생명렬(양식파일)'에 적힌 값과 똑같이 넣어 주세요.</p>
     <form id="neis-form" class="space-y-2">
       ${field('neis-course', '과정', n.course)}${field('neis-track', '계열', n.track)}${field('neis-dept', '학과', n.dept)}
