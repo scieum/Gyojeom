@@ -162,7 +162,7 @@ handle('joint:read', async (event, filePath, opts = {}) => {
   const picked = await pickExcel(win, opts.path, '공동교육과정 명단 엑셀 고르기', ['xlsx']);
   if (!picked.file) return picked;
   try {
-    const rows = joint.checkJointRows(doc, await joint.readJointFile(picked.file), readCurriculumSafe(filePath, doc));
+    const rows = joint.checkJointRows(doc, await joint.readJointFile(picked.file), readCurriculumSafe(filePath, doc), schoolInfo.readSchool(schoolPath())?.name);
     return { ok: true, file: path.basename(picked.file), at: new Date().toISOString(), rows };
   } catch (e) {
     if (e instanceof enroll.ParseError) return { error: e.message, file: path.basename(picked.file) };
@@ -173,7 +173,7 @@ handle('joint:read', async (event, filePath, opts = {}) => {
 handle('joint:apply', (event, filePath, rows) => {
   const doc = w.readDoc(filePath);
   try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
-  const ok = joint.checkJointRows(doc, rows ?? [], readCurriculumSafe(filePath, doc)).filter((r) => !r.problem);
+  const ok = joint.checkJointRows(doc, rows ?? [], readCurriculumSafe(filePath, doc), schoolInfo.readSchool(schoolPath())?.name).filter((r) => !r.problem && !r.other);
   for (const r of ok) joint.addJoint(doc, r);
   w.writeDoc(filePath, doc);
   return { ok: true, added: ok.length };

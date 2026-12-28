@@ -87,7 +87,30 @@ test('D4: 공동교육과정 명단 파일 — 칸 이름으로 읽고, 없는 �
   cur.groups.push({ name: '3-1 A그룹', sem: 4, min: 1, max: 1, credits: 4 });
   c.upsertSubject(cur, { area: '학생선택', group: '3-1 A그룹', category: '과학', type: '일반선택', name: '화학', credit: 4, sems: [0, 0, 0, 0, 0, 0] });
   const checked = j.checkJointRows(base(), rows, cur);
-  assert.deepEqual(checked.map((r) => r.problem), ['', '', '우리 학교에 없는 학번이에요', '같은 줄이 두 번 있어요']);
+  assert.deepEqual(checked.map((r) => r.problem), ['', '', '우리 학교 학생 중에서 찾지 못했어요', '같은 줄이 두 번 있어요']);
   assert.deepEqual([checked[1].category, checked[1].credit], ['과학', 4]); // 편제표의 같은 과목에서 교과(군)·학점
   await assert.rejects(j.readJointFile(path.join(path.dirname(file), '없음.xlsx')));
+});
+
+test('명단 파일(시·도마다 다른 양식): 학교명·학년·반·번호·이름·과목만으로 — 다른 학교 줄은 빼고, 새 반·번호로 학생 찾기, 이름이 다르면 확인할 줄', async () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const ExcelJS = require('exceljs');
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'joint2-')), '도교육청명단.xlsx');
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('수강생');
+  ws.addRow(['연번', '학교명', '학년', '반', '번호', '성명', '강좌명']);
+  ws.addRow([1, '○○고등학교', 3, 1, 1, '학생001', '인공지능 기초']);
+  ws.addRow([2, '△△고등학교', 3, 1, 1, '다른학생', '인공지능 기초']);
+  ws.addRow([3, '○○고', 3, 2, 5, '학생099', '천문학']); // 새 반·번호로는 학생002인데 이름이 다름
+  ws.addRow([4, '○○고', 3, 2, 5, '학생002', '천문학']);
+  await wb.xlsx.writeFile(file);
+  const doc = base();
+  doc.student[0] = { ...doc.student[0], new_class: 1, new_number: 1 };
+  doc.student[1] = { ...doc.student[1], new_class: 2, new_number: 5 };
+  const rows = j.checkJointRows(doc, await j.readJointFile(file), null, '○○고등학교');
+  assert.deepEqual(rows.map((r) => [r.other ?? false, r.student_no, r.problem]), [
+    [false, '2101', ''], [true, '', ''], [false, '2102', '이름이 달라요 (우리 학교: 학생002)'], [false, '2102', ''],
+  ]);
 });

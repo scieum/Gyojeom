@@ -737,13 +737,14 @@ async function showJoint(error) {
   let body;
   if (jointPreview) {
     const rows = jointPreview.rows;
+    const other = rows.filter((r) => r.other); // 학교명이 다른 줄 (도교육청 명단에 섞인 다른 학교 학생)
     const bad = rows.filter((r) => r.problem);
-    const good = rows.filter((r) => !r.problem);
+    const good = rows.filter((r) => !r.problem && !r.other);
     const by = Object.keys(JOINT_SHORT).map((t) => [JOINT_SHORT[t], good.filter((r) => r.type === t).length]).filter(([, n]) => n);
     action = `<button type="button" id="joint-upload" class="${btnGhost}">다시 올리기</button><button type="button" id="joint-apply" class="${btn}" ${good.length ? '' : 'disabled'}>명단 반영하기</button>`;
     const rowHtml = (r, drop) => `<tr class="border-t ${drop ? 'bg-[#fff0f0]' : ''}"><td class="px-4 text-[#707070]">${r.row}</td><td class="${drop ? 'font-semibold text-[#e03131]' : ''}">${esc(r.student_no)}</td><td>${esc(r.name)}</td><td>${esc(r.subject)}</td>
       ${drop ? `<td class="text-[#e03131]">${esc(r.problem)}</td><td class="pr-4 text-right"><button type="button" class="jp-drop ${btnGhost}" data-row="${r.row}">빼기</button></td>` : `<td>${chip(r.type)}</td><td>${esc(r.when)}</td>`}</tr>`;
-    body = `${banner(bad.length ? 'warn' : 'ok', 'joint-read', `<p class="font-semibold">${rows.length}명 읽었어요${bad.length ? ` · 확인할 줄 ${bad.length}개` : ''}</p>`, `${esc(jointPreview.file)} · ${uploadedAt(jointPreview.at)}`)}
+    body = `${banner(bad.length ? 'warn' : 'ok', 'joint-read', `<p class="font-semibold">${rows.length - other.length}명 읽었어요${other.length ? ` · 다른 학교 ${other.length}명은 뺐어요` : ''}${bad.length ? ` · 확인할 줄 ${bad.length}개` : ''}</p>`, `${esc(jointPreview.file)} · ${uploadedAt(jointPreview.at)}`)}
       ${bad.length ? `<h2 class="mb-2">확인할 줄</h2><div class="mb-4 overflow-hidden rounded-xl border border-[#e0e0e0]"><table id="joint-preview-bad" class="w-full"><thead><tr class="bg-[#f3f3f3] text-left"><th class="px-4">줄</th><th>학번</th><th>이름</th><th>과목</th><th>무엇이 문제인지</th><th></th></tr></thead>
         <tbody>${bad.map((r) => rowHtml(r, true)).join('')}</tbody></table></div>` : ''}
       <details class="rounded-lg bg-[#f3f3f3]"><summary class="cursor-pointer px-4 py-3"><b class="text-[#2f9e44]">● 문제없는 줄 ${good.length}개</b> <span class="text-xs text-[#707070]">${by.map(([k, n]) => `${k} ${n}`).join(' · ')}</span></summary>
@@ -751,7 +752,7 @@ async function showJoint(error) {
   } else if (!j.list.length) {
     body = `${error ? banner('bad', 'joint-read-error', `<p class="font-semibold">${esc(error)}</p>`) : ''}
       <div id="joint-empty" class="mx-auto max-w-[746px] pt-4"><h2 class="text-[18px]">공동교육과정 명단을 받아요</h2><p class="mb-4 mt-2 text-[#707070]">다른 학교·온라인·대학에서 듣는 우리 학교 학생을 여기서 봐요.</p>
-        <div class="grid grid-cols-2 gap-4">${[['joint-upload', '도교육청 명단 파일 올리기', '도교육청이 내려보낸 엑셀을 그대로 올려요', '엑셀 파일', '파일 고르기', 'folder'], ['joint-add-open', '직접 더하기', '학교가 따로 받은 학생을 한 명씩 더해요', '한 명씩', '직접 더하기', 'plus']]
+        <div class="grid grid-cols-2 gap-4">${[['joint-upload', '도교육청 명단 파일 올리기', '도교육청이 내려보낸 엑셀을 그대로 올려요. 학교명·학년·반·번호·이름·과목 칸만 있으면 돼요', '엑셀 파일', '파일 고르기', 'folder'], ['joint-add-open', '직접 더하기', '학교가 따로 받은 학생을 한 명씩 더해요', '한 명씩', '직접 더하기', 'plus']]
           .map(([id, t, s, foot, b, icon]) => `<div class="flex min-h-[230px] flex-col rounded-xl border border-[#e0e0e0] p-6"><span class="mb-4 grid h-10 w-10 place-items-center rounded-lg bg-[#f3f3f3]">${navIcon(icon)}</span><h3 class="text-[15px] font-semibold">${t}</h3><p class="text-[#707070]">${s}</p>
             <div class="mt-auto flex items-center"><span class="text-xs font-semibold text-[#707070]">${foot}</span><button type="button" id="${id}" class="${btnGhost} ml-auto">${b}</button></div></div>`).join('')}</div>
         <p class="mt-4 text-xs text-[#707070]">성적은 거점학교가 보내 줘요. 교점은 누가 무엇을 듣는지만 관리해요</p></div>`;
@@ -794,7 +795,7 @@ async function showJoint(error) {
   };
   on('#joint-upload', () => readFile());
   on('#joint-apply', async () => {
-    const res = await window.gyojeom.applyJoint(current.filePath, jointPreview.rows.filter((r) => !r.problem));
+    const res = await window.gyojeom.applyJoint(current.filePath, jointPreview.rows.filter((r) => !r.problem && !r.other));
     if (res.error) { showJoint(res.error); return; }
     jointPreview = null;
     ui.saved(`공동교육과정 ${res.added}줄을 반영했어요.`);

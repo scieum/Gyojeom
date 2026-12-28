@@ -101,7 +101,7 @@ try {
   await page.click('#joint-upload');
   await page.locator('#joint-read').waitFor();
   assert.match(await page.locator('#joint-read').innerText(), /3명 읽었어요 · 확인할 줄 1개/);
-  assert.match(await page.locator('#joint-preview-bad').innerText(), /2999[\s\S]*우리 학교에 없는 학번이에요/);
+  assert.match(await page.locator('#joint-preview-bad').innerText(), /2999[\s\S]*우리 학교 학생 중에서 찾지 못했어요/);
   await page.click('#joint-apply');
   await page.locator('#joint-table').waitFor();
   assert.equal(await page.locator('.joint-row').count(), 2);
