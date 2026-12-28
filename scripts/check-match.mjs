@@ -96,6 +96,33 @@ function checkFixture() {
     cca: ['자율·자치 활동', '동아리 활동', '진로 활동'].map((name) => ({ name, sems: [1, 1, 1, 1, 1, 1], credit: 6 })) };
 }
 
+
+// 시안 '/curriculum/year'(116:961)와 같은 2027학년도: 1학년(2027 입학) 17과목 30·30, 2학년(2026 입학) 19과목 28·28, 3학년(2025 입학) 25과목 29·29
+function yearFixtures() {
+  const make = (entry, school, groups) => {
+    const sub = [];
+    for (const [name, category, type, sems] of school) sub.push({ id: sub.length + 1, area: '학교지정', group: null, category, type, kind: '', note: '', name, credit: sems.reduce((a, n) => a + n, 0), sems });
+    for (const g of groups) for (const n of g.subjects) sub.push({ id: sub.length + 1, area: '학생선택', group: g.name, category: '과학', type: '진로선택', kind: '', note: '', name: n, credit: 4, sems: [0, 0, 0, 0, 0, 0] });
+    return { format: 'gyojeom-curriculum', version: 1, entry_year: entry, source_file: '편제표.xlsx', created_at: '2026-12-01T00:00:00.000Z', subjects: sub, classes: 8, file_totals: null,
+      groups: groups.map((g) => ({ name: g.name, label: '학생선택', sem: g.sem, min: g.k, max: g.k, credits: g.credits })), cca: [] };
+  };
+  const s = (a, b, i) => Object.assign([0, 0, 0, 0, 0, 0], { [i]: a, [i + 1]: b });
+  const G = '공통과목', I = '일반선택', J = '진로선택';
+  const y1 = make(2027, [['공통국어1', '국어', G, s(4, 0, 0)], ['공통국어2', '국어', G, s(0, 4, 0)], ['공통수학1', '수학', G, s(4, 0, 0)], ['공통수학2', '수학', G, s(0, 4, 0)],
+    ['공통영어1', '영어', G, s(4, 0, 0)], ['공통영어2', '영어', G, s(0, 4, 0)], ['한국사1', '사회(역사/도덕 포함)', G, s(3, 0, 0)], ['한국사2', '사회(역사/도덕 포함)', G, s(0, 3, 0)],
+    ['통합사회1', '사회(역사/도덕 포함)', G, s(4, 0, 0)], ['통합사회2', '사회(역사/도덕 포함)', G, s(0, 4, 0)], ['통합과학1', '과학', G, s(4, 0, 0)], ['통합과학2', '과학', G, s(0, 4, 0)],
+    ['과학탐구실험1', '과학', G, s(1, 0, 0)], ['과학탐구실험2', '과학', G, s(0, 1, 0)], ['체육1', '체육', I, s(2, 2, 0)], ['음악', '예술', I, s(2, 2, 0)], ['정보', '기술·가정/정보', I, s(2, 2, 0)]], []);
+  const y2 = make(2026, [['문학', '국어', I, s(4, 0, 2)], ['독서와 작문', '국어', I, s(0, 4, 2)], ['대수', '수학', I, s(4, 0, 2)], ['미적분Ⅰ', '수학', I, s(0, 4, 2)], ['영어Ⅰ', '영어', I, s(4, 0, 2)], ['영어Ⅱ', '영어', I, s(0, 4, 2)],
+    ['운동과 건강', '체육', J, s(2, 2, 2)], ['미술', '예술', I, s(2, 2, 2)], ['기술·가정', '기술·가정/정보', I, s(2, 2, 2)]],
+  [{ name: '2-1 A그룹', sem: 2, k: 2, credits: 8, subjects: ['물리학', '화학', '생명과학', '지구과학'] }, { name: '2-1 C그룹', sem: 2, k: 1, credits: 2, subjects: ['일본어', '중국어'] },
+    { name: '2-2 B그룹', sem: 3, k: 2, credits: 10, subjects: ['경제', '정치', '사회와 문화', '윤리와 사상'] }]);
+  const y3 = make(2025, [['화법과 언어', '국어', I, s(4, 0, 4)], ['확률과 통계', '수학', I, s(4, 0, 4)], ['실용 통계', '수학', '융합선택', s(2, 2, 4)], ['영어 독해와 작문', '영어', I, s(0, 4, 4)],
+    ['스포츠 생활1', '체육', '융합선택', s(2, 2, 4)], ['음악 연주와 창작', '예술', J, s(2, 2, 4)], ['진로와 직업', '교양', I, s(2, 2, 4)], ['논술', '교양', '융합선택', s(1, 1, 4)]],
+  [{ name: '3-1 D그룹', sem: 4, k: 1, credits: 4, subjects: ['기하', '미적분Ⅱ', '경제 수학'] }, { name: '3-1 E그룹', sem: 4, k: 2, credits: 8, subjects: ['영미 문학 읽기', '심화 영어', '주제 탐구 독서', '문학과 영상', '직무 영어'] },
+    { name: '3-2 F그룹', sem: 5, k: 2, credits: 8, subjects: ['역학과 에너지', '물질과 에너지', '세포와 물질대사', '지구시스템과학'] }, { name: '3-2 G그룹', sem: 5, k: 2, credits: 8, subjects: ['한국지리 탐구', '법과 사회', '윤리문제 탐구', '여행지리', '사회문제 탐구'] }]);
+  return { 2027: y1, 2026: y2, 2025: y3 };
+}
+
 const CASES = [
   {
     name: 'curriculum', ref: 'curriculum.png', max: 0.021, region: PANEL,
@@ -142,6 +169,38 @@ const CASES = [
       await ctx.page.evaluate(() => { const t = [...document.querySelectorAll('.gyo-checks span')].find((x) => / 점검$/.test(x.textContent)); if (t) t.textContent = '12월 28일 14:40 점검'; });
     },
   },
+  {
+    // shortcut: 시안은 IBM Plex, 앱은 Pretendard라 좁은 과목 칸의 줄바꿈이 달라 4%대. 피그마 시안 글꼴을 Pretendard로 바꾸고 그림을 새로 받으면 pending을 지운다
+    name: 'curriculum-year', ref: 'curriculum-year.png', max: 0.021, region: PANEL, pending: '시안 글꼴을 Pretendard로 바꾸면 켬',
+    async setup(ctx) {
+      if (!current) await CASES[0].setup(ctx);
+      for (const [entry, cur] of Object.entries(yearFixtures())) fs.writeFileSync(path.join(path.dirname(current), `${entry}학년도_입학_편제표.gyojeom`), JSON.stringify(cur));
+      await go(ctx.page, '#/curriculum/year');
+      await ctx.page.locator('#year-view .year-card').first().waitFor();
+      await ctx.page.mouse.move(5, 715);
+    },
+  },
+  {
+    // 시안 '/work/export'(136:3464, D7): 확정한 3학년 편성(시험 자료 201명) + 편제표. 나이스 학생편성은 아직 저장 전
+    name: 'export', ref: 'export.png', max: 0.021, region: PANEL,
+    async setup(ctx) {
+      const { prepare } = await import('./check-helpers.mjs');
+      const { createRequire } = await import('node:module');
+      const fx = createRequire(import.meta.url)('./fixtures.js');
+      const enrollFile = path.join(ctx.tmp, 'export-수강신청.xlsx'), promoteFile = path.join(ctx.tmp, 'export-진급.xlsx');
+      await fx.makeEnrollXlsx(enrollFile);
+      await fx.makePromoteXlsx(promoteFile);
+      await go(ctx.page, '#/');
+      const work = await prepare(ctx, 'assign', { enrollFile, promoteFile });
+      fs.writeFileSync(path.join(path.dirname(work), '2025학년도_입학_편제표.gyojeom'), JSON.stringify({ ...checkFixture(), entry_year: 2025 }));
+      await go(ctx.page, '#/work/confirm');
+      await ctx.page.click('#confirm-run');
+      await ctx.page.locator('#confirm-done').waitFor();
+      await go(ctx.page, '#/work/export');
+      await ctx.page.locator('.xh-cols').waitFor();
+      await ctx.page.mouse.move(5, 715);
+    },
+  },
 ];
 
 const only = process.argv[2];
@@ -154,6 +213,7 @@ try {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1000, 720));
   await page.waitForFunction(() => window.innerWidth === 1000 && window.innerHeight === 720);
   for (const c of CASES.filter((x) => !only || x.name === only)) {
+    if (c.pending && !only) { console.log(`SKIP ${c.name}: ${c.pending}`); continue; }
     await c.setup(ctx);
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(300);

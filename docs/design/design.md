@@ -22,7 +22,7 @@
 - 누를 수 있는 것(버튼, 배지, 토글, 입력칸, 거르기 버튼)은 모두 모서리 8(`{rounded.sm}`), 작업 판·카드는 12(`{rounded.md}`). 알약 모양은 쓰지 않는다 (2026-12-26 사용자 결정)
 - 키컬러는 인디고(`{colors.accent}` #4c6ef5) 하나. 주요 버튼, 진행 막대의 지금 칸, 고른 항목에 쓴다. 상태색(빨강·초록·노랑)은 상태를 알리는 글자·배지·점·막대에만 쓴다
 - 왼쪽 사이드바가 주제별 메뉴(아무 메뉴나 바로 열림, 할 일이 남은 곳에만 숫자)를, 오른쪽 상세 판이 고른 항목의 자세한 내용과 동작을 보여 준다. 상세 판은 무언가를 골랐을 때만 연다. 사이드바 바탕은 화면 바탕과 같은 옅은 회색이다 (진한 색 사이드바는 쓰지 않는다)
-- 글꼴은 IBM Plex Sans KR 하나. 제목 700, 본문 400, 안내 문장 300으로 굵기 차이를 둔다
+- 글꼴은 Pretendard 하나. 제목 700, 본문 400, 안내 문장 300으로 굵기 차이를 둔다
 
 ## Colors
 
@@ -78,7 +78,7 @@
 
 ## Typography
 
-**IBM Plex Sans KR** 하나만 쓴다 (2026-12-26 Pretendard에서 바꿈: Figma에서 쓸 수 있고 U:NAVI와 같은 글꼴) (Light 300 · Regular 400 · SemiBold 600 · Bold 700). 대체 글꼴: `-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`
+**Pretendard** 하나만 쓴다 (2026-12-29 사용자 결정으로 IBM Plex Sans KR에서 바꿈: 앱 안에 넣어 교사 PC에 따로 설치하지 않아도 되고, 앱과 시안이 같은 글꼴이 되게. 그 전 2026-12-26에는 Pretendard → IBM Plex Sans KR) (Light 300 · Regular 400 · SemiBold 600 · Bold 700). 대체 글꼴: `-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`
 
 | 토큰 | 크기 | 굵기 | 줄 간격 | 쓰는 곳 |
 |---|---|---|---|---|
@@ -175,7 +175,7 @@
 - 누를 수 있는 것은 모두 `{rounded.sm}`(8)로 만든다
 - 주요 버튼은 `{colors.primary}` 인디고로 채운다. 한 화면에 주요 버튼은 하나
 - `{colors.accent}`는 한 화면에 4개 이하로 쓴다
-- 제목은 IBM Plex Sans KR 700으로 쓴다
+- 제목은 Pretendard 700으로 쓴다
 
 ### Don't
 
@@ -204,7 +204,7 @@
   "accent": { "color": "#4c6ef5", "maxPerScreen": 4, "allowAsButtonFill": true },
   "shadow": { "max": 0, "allowedComponents": ["segmented-control-active"] },
   "radius": { "allowed": [0, 8, 12], "controlRadius": 8, "controlComponents": ["button", "badge", "segmented-control", "text-input"] },
-  "font": { "families": ["IBM Plex Sans KR"], "sizes": [12, 13, 15, 18, 20], "weights": [300, 400, 600, 700], "headingWeight": 700 },
+  "font": { "families": ["Pretendard"], "sizes": [12, 13, 15, 18, 20], "weights": [300, 400, 600, 700], "headingWeight": 700 },
   "letterSpacing": { "allowed": [0] },
   "textCase": { "uppercase": false },
   "spacing": { "allowed": [0, 4, 8, 12, 16, 24, 32, 48, 64] },
@@ -219,7 +219,7 @@
 | 3 | 그림자 | 그림자 0개 (`segmented-control-active` 예외) |
 | 4 | 모서리 | `radius.allowed` 밖의 값 0개 |
 | 5 | 누르는 것 모서리 | 버튼·배지·토글·입력칸 중 모서리 8이 아닌 것 0개 |
-| 6 | 글꼴 | IBM Plex Sans KR가 아닌 글꼴 0개 |
+| 6 | 글꼴 | Pretendard가 아닌 글꼴 0개 |
 | 7 | 글자 크기·굵기 | 허용 밖 크기·굵기 0개, 굵기가 700이 아닌 제목 0개 |
 | 8 | 자간·대문자 | 자간 0이 아닌 글자 0개, 전부 대문자 0개 |
 | 9 | 간격 | `spacing.allowed` 밖의 값 0개 |

@@ -102,3 +102,8 @@ body { background: #f3f3f3; color: #141414; font-size: 13px;
 #check-done { border-color: #f3f3f3; }
 #check-done summary::-webkit-details-marker { display: none; }
 #app .gyo-ctable td { height: 32px; padding-top: 0; padding-bottom: 0; border-bottom: 1px solid #e0e0e0; font-size: 13px; }
+/* 학년도 보기 (피그마 /curriculum/year): 카드 안 표, 머리 32 · 줄 37 */
+#app .gyo-ytable th { height: 32px; padding-top: 0; padding-bottom: 0; background: #f3f3f3; font-size: 12px; font-weight: 400; color: #707070; position: sticky; top: 0; z-index: 1; }
+#app .gyo-ytable td { height: 37px; padding-top: 8px; padding-bottom: 8px; font-size: 14px; line-height: 20px; word-break: keep-all; }
+#year-view .overflow-y-auto::-webkit-scrollbar { width: 0; }
+#app select#year-pick { background-color: #f3f3f3; border: 0; height: 36px; }

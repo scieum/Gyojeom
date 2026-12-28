@@ -525,9 +525,10 @@ handle('curriculum:get', (event, workFile) => {
 });
 
 // S27 한 학년도의 1~3학년 편제표 (같은 폴더의 입학년도별 편제표)
-handle('curriculum:year', (event, workFile) => {
+handle('curriculum:year', (event, workFile, year) => {
   const doc = w.readDoc(workFile);
-  return { schoolYear: doc.work.school_year, grades: curriculum.yearView(path.dirname(workFile), doc.work.school_year) };
+  const schoolYear = Number(year) || doc.work.school_year; // 학년도 보기에서 다른 학년도를 고를 수 있다
+  return { schoolYear, workYear: doc.work.school_year, grades: curriculum.yearView(path.dirname(workFile), schoolYear) };
 });
 
 // S21 편제표 시작: 빈 표 / 지난해(같은 폴더의 앞 입학년도) 편제표 복사

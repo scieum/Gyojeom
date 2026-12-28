@@ -1042,25 +1042,43 @@ async function showCurriculumView(notice) {
   save('export-hours', () => window.gyojeom.exportCurriculum(current.filePath, 'hours'));
 }
 
-// S27 학년도 보기 — 이 작업 학년도의 1·2·3학년 편제표를 나란히 (학년마다 그 입학년도 편제표의 두 학기)
+// S27 학년도 보기 (피그마 '/curriculum/year' 116:961): 1·2·3학년 카드, 학년마다 그 학년이 입학한 해의 편제표에서 이번 학년도 두 학기.
+// 선택 그룹 색은 그룹 칸과 '택n' 학기 칸에만 (사용자 결정). 제목 줄 오른쪽에서 학년도를 고른다
+let yearPick = null;
 async function showCurriculumYear() {
   if (!current) { location.hash = '#/'; return; }
-  const y = await window.gyojeom.getCurriculumYear(current.filePath);
+  const y = await window.gyojeom.getCurriculumYear(current.filePath, yearPick);
   if (readFailed(y)) return;
   const pick = (g) => `택${g.min === g.max ? g.min : `${g.min}~${g.max}`}`;
-  const card = (g) => !g.found
-    ? `<div class="year-card rounded-lg border border-dashed border-[#e0e0e0] p-3" data-grade="${g.grade}"><h3 class="mb-1 font-semibold">${g.grade}학년 <span class="font-normal text-[#707070]">${g.entryYear}학년도 입학</span></h3>
-        <p class="year-missing text-[#707070]">이 폴더에 ${g.entryYear}학년도 입학 편제표가 없어요. 그 입학년도 작업에서 편제표를 만들거나, 같은 폴더에 편제표 파일을 넣어 주세요.</p></div>`
-    : `<div class="year-card rounded-lg border border-[#e0e0e0] p-3" data-grade="${g.grade}"><h3 class="mb-2 font-semibold">${g.grade}학년 <span class="font-normal text-[#707070]">${g.entryYear}학년도 입학</span></h3>
-      <table class="w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1">과목</th>${g.sems.map((n) => `<th class="px-2 text-right">${n}</th>`).join('')}</tr></thead>
-        <tbody>${g.school.map((x) => `<tr class="border-b"><td class="py-1 pr-2">${esc(x.name)}${x.note ? ` <span class="text-xs text-[#707070]">${esc(x.note)}</span>` : ''}</td>${x.credits.map((n) => `<td class="px-2 text-right">${n || ''}</td>`).join('')}</tr>`).join('')}
-          ${g.groups.map((gr, gi) => `<tr class="border-b ${CAT_BG[gi % CAT_BG.length]}"><td class="py-1 pr-2"><span class="font-semibold">${esc(gr.name)} · ${pick(gr)}</span><div class="text-xs text-[#707070]">${gr.subjects.map(esc).join(' · ')}</div></td>
-            ${[0, 1].map((h) => `<td class="px-2 text-right font-semibold">${h === gr.half ? gr.credits : ''}</td>`).join('')}</tr>`).join('')}</tbody>
-        <tfoot>${[['교과', g.totals], ['창체', g.cca], ['계', g.totals.map((n, i) => n + g.cca[i])]].map(([k, list]) => `<tr class="font-semibold"><td class="py-1">${k}</td>${list.map((n) => `<td class="px-2 text-right">${n}</td>`).join('')}</tr>`).join('')}</tfoot></table></div>`;
-  app.replaceChildren(el(`<section>${workHeader('편제표')}<div class="gyo-panel">
-    <h2 class="mb-1">${esc(y.schoolYear)}학년도 1~3학년 편제표</h2>
-    <p class="mb-4 text-[#707070]">학년마다 그 학년이 입학한 해의 편제표에서 이번 학년도 두 학기만 보여요.</p>
-    <div id="year-view" class="grid grid-cols-3 gap-3">${y.grades.map(card).join('')}</div></div></section>`));
+  const GBG = ['bg-[#edf2ff]', 'bg-[#ebfbee]', 'bg-[#fff8e6]', 'bg-[#fff0f0]', 'bg-[#f3f3f3]'];
+  const line = 'border-b border-[#f0f0f0]';
+  const card = (g) => {
+    if (!g.found) return `<div class="year-card gyo-ccard flex flex-col border-dashed p-4" data-grade="${g.grade}"><h3 class="text-[16px] font-bold">${g.grade}학년</h3><p class="text-[12px] text-[#707070]">${g.entryYear}학년도 입학</p>
+        <p class="year-missing mt-4 text-[13px] text-[#707070]">이 폴더에 ${g.entryYear}학년도 입학 편제표가 없어요. 그 입학년도 작업에서 편제표를 만들거나, 같은 폴더에 편제표 파일을 넣어 주세요.</p></div>`;
+    const count = g.school.length + g.groups.reduce((a, x) => a + x.subjects.length, 0);
+    const school = g.school.map((x, i) => `<tr>${i === 0 ? `<td rowspan="${g.school.length}" class="year-area ${line} border-r border-[#e0e0e0] pl-2 align-top"><div class="gyo-stick pt-2">학교<br>지정</div></td><td rowspan="${g.school.length}" class="${line}"></td>` : ''}
+        <td class="${line} py-2 pl-2">${esc(x.name)}${x.note ? ` <span class="text-[11px] text-[#d97757]">*${esc(x.note)}</span>` : ''}</td>${x.credits.map((n) => `<td class="${line} text-center tabular-nums">${n || ''}</td>`).join('')}<td class="${line}"></td></tr>`).join('');
+    const total = g.groups.reduce((a, x) => a + x.subjects.length, 0);
+    let first = true;
+    const groups = g.groups.map((gr, gi) => gr.subjects.map((name, k) => {
+      const head = k === 0;
+      const area = first && head ? `<td rowspan="${total}" class="year-area ${line} border-r border-[#e0e0e0] pl-2 align-top"><div class="gyo-stick pt-2">학생<br>선택</div></td>` : '';
+      if (head) first = false;
+      return `<tr>${area}${head ? `<td rowspan="${gr.subjects.length}" class="${line} pl-2 align-top text-[13px] font-semibold"><div class="pt-2">${esc(gr.name.replace(/^[123]-[12]\s*/, ''))}</div></td>` : ''}
+        <td class="${line} py-2 pl-2">${esc(name)}</td>${head ? [0, 1].map((h) => `<td rowspan="${gr.subjects.length}" class="${line} ${h === gr.half ? `year-pick ${GBG[gi % GBG.length]}` : ''} text-center font-semibold">${h === gr.half ? `${pick(gr)}<div class="tabular-nums">${gr.credits}</div>` : ''}</td>`).join('') + `<td rowspan="${gr.subjects.length}" class="${line}"></td>` : ''}</tr>`;
+    }).join('')).join('');
+    return `<div class="year-card gyo-ccard flex min-h-0 flex-col overflow-hidden" data-grade="${g.grade}">
+      <div class="h-[66px] shrink-0 px-4 pt-3"><h3 class="text-[15px] font-bold leading-[21px]">${g.grade}학년</h3><p class="mt-1 text-[12px] leading-[17px] text-[#707070]">${g.entryYear}학년도 입학 · ${count}과목</p></div>
+      <div class="min-h-0 flex-1 overflow-y-auto"><table class="gyo-ytable w-full table-fixed text-[13px]"><colgroup><col class="w-[44px]"><col class="w-[52px]"><col><col class="w-8"><col class="w-8"><col class="w-4"></colgroup>
+        <thead><tr><th class="pl-2 text-left">구분</th><th class="pl-2 text-left">그룹</th><th class="pl-2 text-left">과목</th>${g.sems.map((n) => `<th>${n}</th>`).join('')}<th></th></tr></thead>
+        <tbody>${school}${groups}</tbody></table></div>
+      <div class="flex h-10 shrink-0 items-center border-t border-[#e0e0e0] text-[13px] font-bold"><span class="flex-1 pl-4">합계</span>${g.totals.map((n) => `<span class="w-8 text-center tabular-nums">${n}</span>`).join('')}<span class="w-4"></span></div></div>`;
+  };
+  const years = [y.workYear - 1, y.workYear, y.workYear + 1, ...(y.schoolYear < y.workYear - 1 || y.schoolYear > y.workYear + 1 ? [y.schoolYear] : [])];
+  const yearSelect = `<select id="year-pick" class="gyo-edit-select flex w-[120px] font-semibold" aria-label="학년도">${years.map((v) => `<option value="${v}" ${v === y.schoolYear ? 'selected' : ''}>${v}학년도</option>`).join('')}</select>`;
+  app.replaceChildren(el(`<section class="gyo-full">${workHeader('편제표', { action: yearSelect })}
+    <div id="year-view" class="grid min-h-0 flex-1 grid-cols-3 gap-4 p-4">${y.grades.map(card).join('')}</div></section>`));
+  document.getElementById('year-pick').addEventListener('change', (e) => { yearPick = Number(e.target.value); showCurriculumYear(); });
 }
 
 // S29·D4 공동교육과정 (피그마 '/work/upload/joint' 6가지) — 비었을 때 / 목록(종류별 걸러 보기) / 학생 고름(오른쪽 자세히) / 직접 더하기 창 / 명단 올린 직후

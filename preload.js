@@ -27,7 +27,7 @@ contextBridge.exposeInMainWorld('gyojeom', {
   saveCurriculumStandards: (workFile, input) => ipcRenderer.invoke('curriculum:save-standards', workFile, input),
   saveCurriculumPdf: (workFile, kind) => ipcRenderer.invoke('curriculum:pdf', workFile, kind),
   exportCurriculum: (workFile, kind) => ipcRenderer.invoke('curriculum:export', workFile, kind),
-  getCurriculumYear: (workFile) => ipcRenderer.invoke('curriculum:year', workFile),
+  getCurriculumYear: (workFile, year) => ipcRenderer.invoke('curriculum:year', workFile, year),
   uploadEnroll: (filePath, opts) => ipcRenderer.invoke('enroll:upload', filePath, opts),
   pathOf: (file) => webUtils.getPathForFile(file), // 끌어다 놓은 파일의 경로
   schoolTask: (...args) => ipcRenderer.invoke('school:task', ...args),

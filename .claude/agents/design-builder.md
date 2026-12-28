@@ -26,7 +26,7 @@ tools: Read, Glob, Grep, Write, Edit, Skill, mcp__claude_ai_Figma__create_sessio
 { "name": "확정 버튼", "type": "button", "text": "확정하기",
   "fill": "#141414", "stroke": "#e0e0e0", "textColor": "#ffffff",
   "radius": 9999, "shadow": false,
-  "fontFamily": "IBM Plex Sans KR", "fontSize": 15, "fontWeight": 600, "heading": false,
+  "fontFamily": "Pretendard", "fontSize": 15, "fontWeight": 600, "heading": false,
   "letterSpacing": 0, "uppercase": false, "spacing": [8, 16], "state": "rest" }
 ```
 - `type`은 `button`, `badge`, `segmented-control`, `segmented-control-active`, `input`, `text`, `card`, `table`, `frame`, `other` 중 하나
