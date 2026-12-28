@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const w = require('./lib/work');
@@ -72,6 +72,15 @@ handle('work:create', async (event, input) => {
 });
 
 // 화면이 작업 내용을 다시 그릴 때 쓰는 요약
+// S28 편제표가 있으면 수강신청 과목과 맞춰 본다. 편제표 파일이 없거나 읽을 수 없으면 맞춰 보지 않는다.
+function curriculumMatch(filePath, doc) {
+  if (!doc.subject?.length) return null;
+  try {
+    const cur = curriculum.readCurriculum(curriculum.curriculumPath(filePath, doc.work));
+    return cur ? curriculum.matchEnrollment(cur, doc.subject, Number(doc.work.grade)) : null;
+  } catch { return null; }
+}
+
 handle('work:get', (event, filePath) => {
   const doc = w.readDoc(filePath);
   return {
@@ -82,6 +91,7 @@ handle('work:get', (event, filePath) => {
     unassigned: schedule.unassignedDetails(doc),
     headcount: schedule.headcountTable(doc),
     blockers: w.confirmBlockers({ assign: schedule.assignSummary(doc), promote: promote.promoteSummary(doc) }),
+    curriculumMatch: curriculumMatch(filePath, doc),
   };
 });
 
@@ -288,9 +298,28 @@ handle('export:neis', async (event, filePath, opts) => {
   }
   // 학교마다 다른 과정·계열·학과는 다음에 또 쓰도록 작업 파일에 남긴다 (편성은 바꾸지 않음)
   doc.work.neis = o;
+  const files = await exporter.writeNeis(doc, folder, o);
+  // 올리기 체크리스트: 새로 저장하면 '올렸어요' 표시는 처음부터
+  doc.work.neis_export = { folder, at: new Date().toISOString(), files, done: [] };
   w.writeDoc(filePath, doc);
-  const count = await exporter.writeNeis(doc, folder, o);
-  return { ok: true, folder, count };
+  return { ok: true, folder, count: files.length };
+});
+
+// 나이스 올리기 체크리스트에서 파일 하나를 '올렸어요'로 표시하거나 풀기 (며칠에 걸쳐 올려도 이어서)
+handle('export:neis-done', (event, filePath, name, on) => {
+  const doc = w.readDoc(filePath);
+  const ex = doc.work.neis_export;
+  if (!ex?.files.some((f) => f.name === name)) return { error: '그 파일을 목록에서 찾지 못했어요. 나이스 자료를 다시 저장해 주세요.' };
+  ex.done = on ? [...new Set([...ex.done, name])] : ex.done.filter((x) => x !== name);
+  w.writeDoc(filePath, doc);
+  return { ok: true, done: ex.done.length };
+});
+
+handle('export:open-folder', async (event, filePath) => {
+  const folder = w.readDoc(filePath).work.neis_export?.folder;
+  if (!folder || !fs.existsSync(folder)) return { error: '저장한 폴더를 찾지 못했어요. 나이스 자료를 다시 저장해 주세요.' };
+  const why = await shell.openPath(folder);
+  return why ? { error: why } : { ok: true };
 });
 
 // S8 한 학생의 분반 보기 / 같은 과목의 다른 분반으로 옮기기
@@ -325,6 +354,12 @@ handle('curriculum:get', (event, workFile) => {
   const file = curriculum.curriculumPath(workFile, doc.work);
   const cur = curriculum.readCurriculum(file);
   return { entryYear: curriculum.entryYearOf(doc.work), file, summary: cur ? curriculum.curriculumSummary(cur) : null, check: cur ? curriculum.checkCurriculum(cur) : null, options: curriculum.OPTIONS };
+});
+
+// S27 한 학년도의 1~3학년 편제표 (같은 폴더의 입학년도별 편제표)
+handle('curriculum:year', (event, workFile) => {
+  const doc = w.readDoc(workFile);
+  return { schoolYear: doc.work.school_year, grades: curriculum.yearView(path.dirname(workFile), doc.work.school_year) };
 });
 
 // S21 편제표 시작: 빈 표 / 지난해(같은 폴더의 앞 입학년도) 편제표 복사

@@ -109,7 +109,7 @@ function showNew() {
 
 // S14: 주제별 메뉴 (decisions 17, design.md 공통 화면 틀). 번호·자물쇠 없이 아무 메뉴나 바로 연다.
 const MENU = [
-  { key: 'curriculum', name: '편제표', tabs: [['#/curriculum', '과목표'], ['#/curriculum/groups', '선택 그룹'], ['#/curriculum/standards', '학점 기준'], ['#/curriculum/check', '점검'], ['#/curriculum/view', '보기']] },
+  { key: 'curriculum', name: '편제표', tabs: [['#/curriculum', '과목표'], ['#/curriculum/groups', '선택 그룹'], ['#/curriculum/standards', '학점 기준'], ['#/curriculum/check', '점검'], ['#/curriculum/view', '보기'], ['#/curriculum/year', '학년도 보기']] },
   { key: 'students', name: '학생 자료', tabs: [['#/work/upload/enroll', '수강신청 결과'], ['#/work/upload/promote', '진급반 자료']] },
   { key: 'promote', name: '진급반', href: '#/promote' },
   { key: 'sections', name: '분반', tabs: [['#/work/sections', '분반 수'], ['#/work/blocks', '시간 묶음'], ['#/work/headcount', '인원표']] },
@@ -560,6 +560,27 @@ async function showCurriculumView(notice) {
   save('export-hours', () => window.gyojeom.exportCurriculum(current.filePath, 'hours'));
 }
 
+// S27 학년도 보기 — 이 작업 학년도의 1·2·3학년 편제표를 나란히 (학년마다 그 입학년도 편제표의 두 학기)
+async function showCurriculumYear() {
+  if (!current) { location.hash = '#/'; return; }
+  const y = await window.gyojeom.getCurriculumYear(current.filePath);
+  if (readFailed(y)) return;
+  const pick = (g) => `택${g.min === g.max ? g.min : `${g.min}~${g.max}`}`;
+  const card = (g) => !g.found
+    ? `<div class="year-card rounded-lg border border-dashed border-[#e0e0e0] p-3" data-grade="${g.grade}"><h3 class="mb-1 font-semibold">${g.grade}학년 <span class="font-normal text-[#707070]">${g.entryYear}학년도 입학</span></h3>
+        <p class="year-missing text-[#707070]">이 폴더에 ${g.entryYear}학년도 입학 편제표가 없어요. 그 입학년도 작업에서 편제표를 만들거나, 같은 폴더에 편제표 파일을 넣어 주세요.</p></div>`
+    : `<div class="year-card rounded-lg border border-[#e0e0e0] p-3" data-grade="${g.grade}"><h3 class="mb-2 font-semibold">${g.grade}학년 <span class="font-normal text-[#707070]">${g.entryYear}학년도 입학</span></h3>
+      <table class="w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1">과목</th>${g.sems.map((n) => `<th class="px-2 text-right">${n}</th>`).join('')}</tr></thead>
+        <tbody>${g.school.map((x) => `<tr class="border-b"><td class="py-1 pr-2">${esc(x.name)}${x.note ? ` <span class="text-xs text-[#707070]">${esc(x.note)}</span>` : ''}</td>${x.credits.map((n) => `<td class="px-2 text-right">${n || ''}</td>`).join('')}</tr>`).join('')}
+          ${g.groups.map((gr, gi) => `<tr class="border-b ${CAT_BG[gi % CAT_BG.length]}"><td class="py-1 pr-2"><span class="font-semibold">${esc(gr.name)} · ${pick(gr)}</span><div class="text-xs text-[#707070]">${gr.subjects.map(esc).join(' · ')}</div></td>
+            ${[0, 1].map((h) => `<td class="px-2 text-right font-semibold">${h === gr.half ? gr.credits : ''}</td>`).join('')}</tr>`).join('')}</tbody>
+        <tfoot>${[['교과', g.totals], ['창체', g.cca], ['계', g.totals.map((n, i) => n + g.cca[i])]].map(([k, list]) => `<tr class="font-semibold"><td class="py-1">${k}</td>${list.map((n) => `<td class="px-2 text-right">${n}</td>`).join('')}</tr>`).join('')}</tfoot></table></div>`;
+  app.replaceChildren(el(`<section>${workHeader('편제표')}<div class="gyo-panel">
+    <h2 class="mb-1">${esc(y.schoolYear)}학년도 1~3학년 편제표</h2>
+    <p class="mb-4 text-[#707070]">학년마다 그 학년이 입학한 해의 편제표에서 이번 학년도 두 학기만 보여요.</p>
+    <div id="year-view" class="grid grid-cols-3 gap-3">${y.grades.map(card).join('')}</div></div></section>`));
+}
+
 // 프로필: 캐릭터 색상 고르기. 작업을 열지 않아도 처음 화면에서 들어올 수 있다.
 function showProfile() {
   app.replaceChildren(el(`<section>${current ? workHeader('프로필') : '<h1 class="mb-6 text-2xl font-bold">프로필</h1>'}
@@ -613,6 +634,20 @@ async function showWork() {
 }
 
 // S2 수강신청 결과 올리기 — 상태: 파일 없음 / 읽는 중 / 읽기 성공 / 읽기 실패
+// S28 편제표와 맞춰 보기: 편제표에 없는 과목 / 학기가 다른 과목 / 편제표 선택 과목인데 신청 파일에 없는 과목
+function curriculumMatchBox(m) {
+  if (!m) return '';
+  const n = m.missing.length + m.otherSem.length + m.notEnrolled.length;
+  const head = `${m.entryYear}학년도 입학 편제표(${m.sems.join('·')})와 맞춰 보기`;
+  if (!n) return `<p id="enroll-curriculum" class="mt-4 rounded-lg bg-[#ebfbee] p-3 text-[#2f9e44]">${head}: 과목이 모두 맞아요.</p>`;
+  const list = (title, items) => (items.length ? `<p class="mt-2 font-semibold">${title} ${items.length}개</p><ul class="list-disc pl-5">${items.map((x) => `<li>${x}</li>`).join('')}</ul>` : '');
+  return `<div id="enroll-curriculum" class="mt-4 rounded-lg bg-[#fff8e6] p-3 text-sm"><p class="font-semibold">${head}: 확인할 과목 ${n}개</p>
+    <p class="text-[#707070]">과목 이름이 다르면 편제표나 수강신청 파일 한쪽을 고쳐 맞춰 주세요. 막지는 않아요.</p>
+    ${list('편제표에 없는 과목', m.missing.map(esc))}
+    ${list('편제표와 학기가 다른 과목', m.otherSem.map((x) => `${esc(x.name)} — 신청 ${x.asked}, 편제표 ${esc(x.plan)}`))}
+    ${list('편제표에는 있는데 신청 파일에 없는 선택 과목', m.notEnrolled.map((x) => `${esc(x.name)} (${esc(x.group)})`))}</div>`;
+}
+
 async function showEnroll(error) {
   if (!current) { location.hash = '#/'; return; }
   const d = await window.gyojeom.getWork(current.filePath);
@@ -624,7 +659,8 @@ async function showEnroll(error) {
        <p class="mb-3 text-xs text-gray-500">파일: ${esc(s.file)}</p>
        <table class="w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1">선택 묶음</th><th>과목</th><th class="text-right">신청 인원</th></tr></thead>
        <tbody id="enroll-table">${s.subjects.map((x) => `<tr class="border-b"><td class="py-1">${esc(x.group)}</td><td>${esc(x.name)}</td><td class="text-right">${x.count}</td></tr>`).join('')}</tbody></table>
-       ${s.warnings.length ? `<div id="enroll-warnings" class="mt-4 rounded bg-yellow-50 p-3 text-sm"><p class="font-semibold">신청 과목 수 확인 ${s.warnings.length}건</p><p>묶음별로 선택한 과목 수를 확인하세요. 잘못된 신청은 원본에서 고친 뒤 다시 올려 주세요.</p><ul class="list-disc pl-5">${s.warnings.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}`;
+       ${s.warnings.length ? `<div id="enroll-warnings" class="mt-4 rounded bg-yellow-50 p-3 text-sm"><p class="font-semibold">신청 과목 수 확인 ${s.warnings.length}건</p><p>묶음별로 선택한 과목 수를 확인하세요. 잘못된 신청은 원본에서 고친 뒤 다시 올려 주세요.</p><ul class="list-disc pl-5">${s.warnings.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+       ${curriculumMatchBox(d.curriculumMatch)}`;
   app.replaceChildren(el(`
     <section>
       ${workHeader('수강신청 결과 올리기')}
@@ -1014,6 +1050,19 @@ async function showConfirm(error) {
 }
 
 // S11 내보내기 — 상태: 확정 전(버튼 꺼짐) / 저장 완료(폴더 표시) / 오류
+// 나이스 올리기 체크리스트: 저장한 파일을 순서대로, '올렸어요' 표시는 작업 파일에 남는다
+function neisChecklist(ex) {
+  if (!ex?.files?.length) return '';
+  const done = new Set(ex.done);
+  return `<div id="neis-checklist" class="mt-6 border-t border-[#e0e0e0] pt-6">
+    <div class="mb-2 flex items-center gap-3"><h2>올리기 체크리스트 <span id="neis-progress" class="text-[#4c6ef5]">${done.size}/${ex.files.length}</span></h2>
+      <button type="button" id="neis-open-folder" class="${btnGhost} ml-auto">폴더 열기</button></div>
+    <p class="mb-3 text-sm text-[#707070]">${esc(ex.folder)} · 나이스에서 이동반을 고르고 같은 이름의 파일을 올린 뒤 표시해 주세요. 폴더의 '00_올리기_목록.xlsx'에도 같은 목록이 있어요.</p>
+    <table class="w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1">올림</th><th>순서</th><th>파일</th><th class="text-right">인원</th></tr></thead>
+      <tbody>${ex.files.map((f) => `<tr class="border-b ${done.has(f.name) ? 'text-[#adadad]' : ''}"><td class="py-1"><input type="checkbox" class="neis-done" data-name="${esc(f.name)}" aria-label="${esc(f.name)} 올렸어요" ${done.has(f.name) ? 'checked' : ''}></td>
+        <td>${esc(f.no)}</td><td>${esc(f.name)}</td><td class="text-right">${f.count}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
 async function showExport(result) {
   if (!current) { location.hash = '#/'; return; }
   const d = await window.gyojeom.getWork(current.filePath);
@@ -1024,7 +1073,7 @@ async function showExport(result) {
   app.replaceChildren(el(`<section>${workHeader('내보내기')}<div class="gyo-panel">
     ${on ? '' : '<p id="export-locked" class="mb-4 text-gray-500"><a class="fix-link" href="#/work/confirm">편성안을 확정</a>해야 내보낼 수 있어요.</p>'}
     <h2 class="gyo-nav-label mb-2 font-semibold"><img src="brand/files/neis.svg" width="30" height="30" alt="">나이스 학생편성 자료</h2>
-    <p class="mb-3 text-sm text-gray-500">과목·반마다 엑셀 파일이 하나씩 생겨요. 나이스 '학생편성 파일 올리기'에 한 파일씩 올려요.<br>과정·계열·학과는 나이스 '학생명렬(양식파일)'에 적힌 값과 똑같이 넣어 주세요.</p>
+    <p class="mb-3 text-sm text-gray-500">이동반(과목·분반)마다 엑셀 파일이 하나씩 한 폴더에 생겨요. 파일 이름 앞 번호 순서대로 나이스 '학생편성 파일 올리기'에 한 파일씩 올리고, 아래 체크리스트에 표시해요.<br>과정·계열·학과는 나이스 '학생명렬(양식파일)'에 적힌 값과 똑같이 넣어 주세요.</p>
     <form id="neis-form" class="space-y-2">
       ${field('neis-course', '과정', n.course)}${field('neis-track', '계열', n.track)}${field('neis-dept', '학과', n.dept)}
       <label class="block"><input id="neis-pad" type="checkbox" ${n.pad ? 'checked' : ''}> 반을 01처럼 두 자리로 (한 학년 10반 이상인 학교에서 올리기가 안 될 때)</label>
@@ -1033,7 +1082,18 @@ async function showExport(result) {
     </form>
     ${result?.error ? `<p id="export-error" class="mt-4 rounded bg-red-50 p-3 text-red-700" role="alert">${esc(result.error)}</p>` : ''}
     ${result?.ok ? `<div class="gyo-note">${appearance.art('export')}<p id="neis-saved" class="mt-4 text-green-700">파일 ${result.count}개를 저장했어요: ${esc(result.folder)}</p></div>` : ''}
+    ${neisChecklist(d.work.neis_export)}
   </div></section>`));
+  document.getElementById('neis-open-folder')?.addEventListener('click', async () => {
+    const res = await window.gyojeom.openNeisFolder(current.filePath);
+    if (res.error) ui.saved(res.error);
+  });
+  document.querySelectorAll('.neis-done').forEach((box) => box.addEventListener('change', async () => {
+    const res = await window.gyojeom.setNeisDone(current.filePath, box.dataset.name, box.checked);
+    if (res.error) { box.checked = !box.checked; return; }
+    document.getElementById('neis-progress').textContent = `${res.done}/${document.querySelectorAll('.neis-done').length}`;
+    box.closest('tr').classList.toggle('text-[#adadad]', box.checked);
+  }));
   if (result?.field) {
     const field = document.getElementById('neis-' + result.field);
     field.setAttribute('aria-describedby', 'export-error');
@@ -1065,6 +1125,11 @@ function route() {
   if (h === '#/work/new') showNew();
   else if (h === '#/work') showWork();
   else if (h === '#/work/upload/enroll') showEnroll();
+  else if ((h === '#/promote' || h === '#/exam') && current) {
+    import('./school.mjs').then(({ openPanel }) => {
+      if (location.hash === h && current) openPanel({ app, path:current.filePath, esc, btn, btnGhost, workHeader, renderSide }, h.slice(2));
+    });
+  }
   else if (h === '#/work/upload/promote') showPromote();
   else if (h === '#/work/sections') showSections();
   else if (h === '#/work/blocks') showBlocks();
@@ -1079,11 +1144,7 @@ function route() {
   else if (h === '#/curriculum/standards') showCurriculumStandards();
   else if (h === '#/curriculum/check') showCurriculumCheck();
   else if (h === '#/curriculum/view') showCurriculumView();
-  else if ((h === '#/promote' || h === '#/exam') && current) {
-    import('./school.mjs').then(({ openPanel }) => {
-      if (location.hash === h && current) openPanel({ app, path:current.filePath, esc, btn, btnGhost, workHeader, renderSide }, h.slice(2));
-    });
-  }
+  else if (h === '#/curriculum/year') showCurriculumYear();
   else if (h in SOON) showSoon(SOON[h]);
   else showHome();
   pendingStudent = undefined;
