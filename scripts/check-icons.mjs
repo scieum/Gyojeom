@@ -26,6 +26,7 @@ try {
     if (key === 'ai') await page.locator('.gyo-providers img').last().waitFor();
     else if (key === 'export') await page.locator('#neis-form').waitFor();
     else if (key === 'promote' || key === 'exam') await page.locator('#app h1').waitFor(); // 진급반·고사는 src/school.mjs 화면(그림 없음)
+    else if (key === 'versions') await page.locator('#check-update').waitFor(); // 지금 '버전'은 교점 업데이트 화면 (D9에서 작업 버전과 나눔)
     else await page.locator('#app .gyo-art').waitFor();
     await capture(key);
   }
