@@ -24,3 +24,21 @@
 .cs-dialog .cs-fail { color:#c92a2a }
 .cs-dialog .cs-guide { color:#995700 }
 .cs-dialog a { color:#3658cb; display:inline-block; margin:12px 0 6px; font-weight:600 }
+.cs-intake { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px; margin-bottom:18px; border:1px solid #dbe4ff; background:#f6f8ff; border-radius:10px }
+.cs-intake p { color:#58647a; font-size:12px; margin-top:3px }
+.cs-intake button { flex-shrink:0 }
+.cs-preview summary { color:#3658cb; cursor:pointer; margin-top:14px; font-weight:600 }
+.cs-dialog:has(.cs-preview[open]) { width:min(1100px,96vw) }
+.cs-preview[open] ~ .cs-checks { max-height:14vh }
+.cs-dialog:has(.cs-preview[open]) footer { position:sticky; bottom:-24px; background:white; padding:10px 0; margin:0; border-top:1px solid #eee }
+.cs-preview>div { overflow:auto; max-height:38vh; margin-top:10px }
+.cs-preview table { min-width:740px; width:100%; font-size:12px; text-align:center; border-collapse:collapse }
+.cs-preview th,.cs-preview td { border:1px solid #cdd5e1; padding:5px 6px }
+.cs-preview th { position:sticky; top:0; background:#e4ebf3 }
+.cs-preview .cs-band { background:#e4ebf3; font-weight:600 }
+@media(max-height:760px) {
+  .cs-dialog:has(.cs-preview[open]) { padding:16px; max-height:96vh }
+  .cs-dialog:has(.cs-preview[open]) footer { bottom:-16px }
+  .cs-preview>div { max-height:30vh }
+  .cs-preview[open] ~ .cs-summary { margin:8px 0; padding:8px }
+}

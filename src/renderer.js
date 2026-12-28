@@ -471,7 +471,7 @@ async function showCurriculum(error, edit) {
       </table>
       <div class="flex items-center gap-2 px-4 py-3">
         ${edit ? '' : `<button type="button" id="subject-add" class="${btnGhost}">과목 더하기</button>`}
-        <button id="curriculum-import" class="${btnGhost}">나이스 파일 다시 읽기</button>
+        <button id="curriculum-import" class="${btnGhost}">편제표 엑셀 다시 읽기</button>
         <button id="curriculum-ai" class="${btnGhost}">다른 양식 편제표 읽기 (AI)</button>
         <span class="ml-auto max-w-[320px] truncate text-[12px] text-[#707070]" title="${esc(s.file)}">${esc(s.file)}</span></div>
       ${s.fileTotals && s.fileTotals.join() !== s.totals.join() ? `<p id="curriculum-mismatch" class="px-4 pb-3 text-[#e03131]">나이스 파일의 학기별 합계(${s.fileTotals.join('·')})와 계산한 합계가 달라요. 교차·무학기 과목을 확인해 주세요.</p>` : ''}
@@ -482,7 +482,7 @@ async function showCurriculum(error, edit) {
       <span class="flex-1 pl-4">교과 ${s.total} · 창체 ${s.ccaTotals.reduce((a, n) => a + n, 0)} · 총 ${s.total + s.ccaTotals.reduce((a, n) => a + n, 0)}</span>${s.totals.map((n) => `<span class="sem-total mx-1 w-10 text-center tabular-nums">${n}</span>`).join('')}</div>`;
   const empty = `<div id="curriculum-empty" class="gyo-note m-6 py-6">${appearance.art('upload')}<div><p class="mb-1 font-semibold">${c.entryYear}학년도 입학 편제표가 아직 없어요.</p>
       <p class="mb-4 text-[#707070]">시작 방법을 하나 골라 주세요.</p>
-      <div class="flex flex-wrap gap-2"><button id="curriculum-import" class="${btn}">나이스 파일로 시작</button>
+      <div class="flex flex-wrap gap-2"><button id="curriculum-import" class="${btn}">편제표 엑셀로 시작</button>
         <button id="curriculum-copy" class="${btnGhost}">지난해 편제표 복사</button>
         <button id="curriculum-start-empty" class="${btnGhost}">빈 표로 시작</button>
         <button id="curriculum-ai" class="${btnGhost}">다른 양식 편제표 읽기 (AI)</button></div></div></div>`;
@@ -1103,7 +1103,7 @@ async function showCurriculumView(notice) {
         <button type="button" id="export-hours" class="${btnGhost} shrink-0 whitespace-nowrap" title="과목·학기마다 개설반수·담당과목">시수취합 엑셀</button>
         <button type="button" id="view-hwpx" class="${btnGhost} shrink-0 whitespace-nowrap">한글(HWPX)로 저장</button>
         <button type="button" id="view-pdf" class="${btn} shrink-0 whitespace-nowrap">PDF로 저장</button></div>
-      <div class="cs-gangwon"><div><b>강원 교육과정 편제표</b><p>입학생 3개년 편성표 · 강원 점검시스템의 NEIS 엑셀 가져오기용</p></div><button id="export-gangwon" type="button" class="${btn}">강원 양식 저장</button></div>
+      <div class="cs-intake"><div><b>입학생 3개년 편성표</b><p>교육과정 편제 점검시스템에서 ‘NEIS 엑셀 가져오기’로 불러올 수 있어요.</p></div><button id="export-intake" type="button" class="${btn}">입학생 편성표 저장</button></div>
       <h2 class="mb-3">${s.entryYear}학년도 입학 교육과정 편제표 (${VIEWS.find(([k]) => k === curriculumView)[1]})</h2>
       ${{ vertical, horizontal, student }[curriculumView]()}</div>`;
   app.replaceChildren(el(`<section>${workHeader('편제표')}${body}</section>`));
@@ -1117,7 +1117,7 @@ async function showCurriculumView(notice) {
   });
   save('view-pdf', () => window.gyojeom.saveCurriculumPdf(current.filePath, curriculumView));
   save('view-hwpx', () => window.gyojeom.exportCurriculum(current.filePath, curriculumView));
-  save('export-gangwon', async () => (await import('./curriculum-save.mjs')).save(current.filePath, 'gangwon'));
+  save('export-intake', async () => (await import('./curriculum-save.mjs')).save(current.filePath, 'intake'));
   save('export-submit', async () => (await import('./curriculum-save.mjs')).save(current.filePath, 'submit'));
   save('export-hours', () => window.gyojeom.exportCurriculum(current.filePath, 'hours'));
 }
@@ -1980,7 +1980,7 @@ async function showExport(result) {
     exam: [{ id: 'x-exam', icon: 'roster', title: '고사 출석부', state: 'go', button: '열기', sub: '고사 화면에서 시험 시간마다 저장해요' }],
     curriculum: [
       ...[['vertical', '세로 편제표'], ['horizontal', '가로 편제표'], ['student', '학생용 편제표']].map(([k, t]) => ({ id: 'x-view-' + k, icon: 'report', title: t, state: cur ? 'ok' : 'none', button: '저장', sub: cur ? 'PDF · HWPX' : '편제표를 먼저 올려요' })),
-      { id: 'x-gangwon', icon: 'excel', title: '강원 교육과정 편제표', state: !cur ? 'none' : d.curriculumIssues ? 'check' : 'ok', button: '저장', sub: !cur ? '편제표를 먼저 올려요' : d.curriculumIssues ? `미충족·지도 필요 ${d.curriculumIssues}건 확인` : '엑셀 · 입학생 3개년 편성표' },
+      { id: 'x-intake', icon: 'excel', title: '입학생 3개년 편성표', state: !cur ? 'none' : d.curriculumIssues ? 'check' : 'ok', button: '저장', sub: !cur ? '편제표를 먼저 올려요' : d.curriculumIssues ? `미충족·지도 필요 ${d.curriculumIssues}건 확인` : '엑셀 · 입학생 3개년 편성표' },
       { id: 'x-submit', icon: 'excel', title: '검토용 편제표·점검표', state: cur ? 'ok' : 'none', button: '저장', sub: cur ? '엑셀 · 세로·가로·점검표 3개 시트' : '편제표를 먼저 올려요' },
       { id: 'x-hours', icon: 'excel', title: '시수 취합 파일', state: cur ? 'ok' : 'none', button: '저장', sub: cur ? '엑셀' : '편제표를 먼저 올려요' },
       { id: 'x-neis-cur', icon: 'neis', title: '나이스 편제 입력 자료', state: cur ? 'ok' : 'none', button: '저장', sub: cur ? '엑셀 · 직접 입력 참고용' : '편제표를 먼저 올려요' },
@@ -2029,7 +2029,7 @@ async function showExport(result) {
     await saved(result);
   };
   for (const k of ['vertical', 'horizontal', 'student']) on2('x-view-' + k, () => saveFiles(k));
-  for (const k of ['gangwon', 'submit', 'hours', 'batch']) on2('x-' + k, () => saveFiles(k));
+  for (const k of ['intake', 'submit', 'hours', 'batch']) on2('x-' + k, () => saveFiles(k));
   on2('x-neis-cur', () => saveFiles('neis'));
   document.getElementById('neis-open-folder')?.addEventListener('click', async () => {
     const res = await window.gyojeom.openNeisFolder(current.filePath);

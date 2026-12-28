@@ -714,13 +714,19 @@ async function saveCurriculumFiles(event, workFile, kinds) {
 }
 handle('curriculum:pdf', (event, file, kind) => saveCurriculumFiles(event, file, kind + '-pdf'));
 handle('curriculum:export', saveCurriculumFiles);
+handle('curriculum:intake-preview', (_, workFile) => {
+  const cur = curriculum.readCurriculum(curriculum.curriculumPath(workFile, w.readDoc(workFile).work));
+  if (!cur) return { error: '먼저 편제표를 시작해 주세요.' };
+  try { return { rows: require('./lib/curriculum-intake').preview(cur) }; }
+  catch (e) { if (e instanceof enroll.ParseError) return { error: e.message }; throw e; }
+});
 
 handle('curriculum:import', async (event, workFile) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const doc = w.readDoc(workFile);
   const file = curriculum.curriculumPath(workFile, doc.work);
   const pick = await dialog.showOpenDialog(win, {
-    title: '나이스에서 내려받은 편제 파일 고르기',
+    title: '나이스 또는 교육과정 편제 점검시스템에서 내려받은 입학생 3개년 편제표 고르기',
     properties: ['openFile'],
     filters: [{ name: '엑셀', extensions: ['xlsx'] }],
   });

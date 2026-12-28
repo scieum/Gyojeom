@@ -90,22 +90,31 @@ try {
   await page.click('#x-batch');
   assert.ok(await page.isDisabled('#cs-confirm'));
   await page.check('#cs-all');
-  assert.equal(await page.locator('.cs-dialog [name=file]:checked').count(), 9);
+  assert.equal(await page.locator('.cs-dialog [name=file]:checked').count(), 10);
   await page.screenshot({ path: path.join(tmp, 'batch.png') });
   await page.click('#cs-confirm');
   await page.locator('.cs-summary').waitFor();
+  await page.click('.cs-preview summary');
+  assert.equal(await page.locator('.cs-preview th').count(), 12);
+  assert.match(await page.locator('.cs-preview tbody').innerText(), /최소선택/);
   await page.screenshot({ path: path.join(tmp, 'review.png') });
   await queue([batch]);
   await page.click('#cs-confirm');
   await page.locator('.xh-good, #export-error').first().waitFor();
   assert.equal(await page.locator('#export-error').count(), 0, await page.locator('#export-error').allTextContents().then(a => a.join()));
   const files = fs.readdirSync(batch);
-  for (const ext of ['pdf', 'hwpx', 'xlsx']) assert.equal(files.filter(f => f.endsWith('.' + ext)).length, 3);
+  for (const ext of ['pdf', 'hwpx', 'xlsx']) assert.equal(files.filter(f => f.endsWith('.' + ext)).length, ext === 'xlsx' ? 4 : 3);
   const book = new (createRequire(import.meta.url)('exceljs').Workbook)();
   await book.xlsx.readFile(path.join(batch, files.find(f => f.includes('입력참고용'))));
   assert.match(book.worksheets[0].getCell('A1').text, /참고용/);
   assert.ok(book.worksheets[0].rowCount >= 16);
-  ok('8: 전체 선택 후 제출 전 확인, 한 폴더에 9개 저장, 나이스 입력 참고용 표시');
+  const intake = files.find(f => f.endsWith('_교육과정편제표.xlsx'));
+  const parsed = await createRequire(import.meta.url)('../lib/curriculum').readCurriculumFile(path.join(batch, intake));
+  assert.deepEqual(parsed.file_totals, [17, 11, 12, 4, 0, 0]);
+  assert.equal(parsed.subjects.length, 14);
+  assert.equal(parsed.groups.length, 2);
+  assert.equal(parsed.cca.length, 3);
+  ok('8: 전체 선택 후 제출 전 확인, 한 폴더에 10개 저장, 나이스 입력 참고용 표시');
 
   console.log(`\nS25 완료 조건 통과. 화면 캡처: ${path.join(tmp, 's25.png')}\nPDF: ${pdf}`);
 } finally {

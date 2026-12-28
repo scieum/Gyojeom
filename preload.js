@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('gyojeom', {
   saveCurriculumStandards: (workFile, input) => ipcRenderer.invoke('curriculum:save-standards', workFile, input),
   saveCurriculumPdf: (workFile, kind) => ipcRenderer.invoke('curriculum:pdf', workFile, kind),
   exportCurriculum: (workFile, kind) => ipcRenderer.invoke('curriculum:export', workFile, kind),
+  intakePreview: workFile => ipcRenderer.invoke('curriculum:intake-preview', workFile),
   getCurriculumYear: (workFile, year) => ipcRenderer.invoke('curriculum:year', workFile, year),
   uploadPair: file=>ipcRenderer.invoke('enroll:pair',file),
   annualPlan: (file,options)=>ipcRenderer.invoke('curriculum:annual',file,options),

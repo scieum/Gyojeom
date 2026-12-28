@@ -1,4 +1,4 @@
-// S26 완료 조건 확인: npm run check:s26 — 교육청 제출 엑셀(세로·가로·점검표)과 시수취합 엑셀을 고른 폴더에 저장
+// S26 완료 조건 확인: npm run check:s26 — 검토용 엑셀(세로·가로·점검표)과 시수취합 엑셀을 고른 폴더에 저장
 import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,11 +27,11 @@ try {
   await page.click('#export-submit');
   await page.click('#cs-confirm');
   await page.locator('#view-notice').waitFor();
-  const submit = path.join(out, '2025학년도_입학_편제표_교육청제출.xlsx');
+  const submit = path.join(out, '2025학년도_입학_편제표_검토용.xlsx');
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.readFile(submit);
   assert.deepEqual(wb.worksheets.map((ws) => ws.name), ['세로 편제표', '가로 편제표', '점검표']);
-  ok('1: 교육청 제출 엑셀 — 세로 편제표·가로 편제표·점검표 3개 시트');
+  ok('1: 검토용 엑셀 — 세로 편제표·가로 편제표·점검표 3개 시트');
 
   await queue([out]);
   await page.click('#export-hours');

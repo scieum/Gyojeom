@@ -1,5 +1,5 @@
 const views = { vertical: '세로 편제표', horizontal: '가로 편제표', student: '학생용 편제표' };
-const books = { gangwon: '강원 교육과정 편제표', submit: '검토용 편제표·점검표', hours: '시수 취합 파일', reference: '나이스 입력 참고용' };
+const books = { intake: '입학생 3개년 편성표', submit: '검토용 편제표·점검표', hours: '시수 취합 파일', reference: '나이스 입력 참고용' };
 const escape = text => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
 function ask(title, body, action, setup) {
@@ -62,10 +62,22 @@ async function review(work, files) {
   const labels = { fail: '미충족', guide: '지도 필요', memo: '직접 확인' };
   const issues = Object.keys(labels).flatMap(k => data.check.filter(x => x.status === k));
   const count = Object.entries(labels).map(([k, label]) => label + ' ' + issues.filter(i => i.status === k).length + '건').join(' · ');
-  const gangwon = files.includes('gangwon');
-  const answer = await ask(gangwon ? '강원 교육과정 편제표 저장 전 확인' : '검토용 엑셀 저장 전 확인', `<p>${data.entryYear}학년도 입학 · ${gangwon ? '입학생편성표 1개 시트' : '세로 편제표, 가로 편제표, 점검표'}</p>
-    ${gangwon ? '<p>강원 교육과정 편제 점검시스템에서 ‘NEIS 엑셀 가져오기’를 선택하세요. 반영하면 기존 과목 편성이 교체되니 내용 확인 단계에서 학점과 선택군을 대조하세요.</p>' : ''}
-    <div class="cs-summary">${count}</div><div class="cs-checks">${issues.map(i =>
+  const intake = files.includes('intake');
+  let preview = '';
+  if (intake) {
+    const result = await window.gyojeom.intakePreview(work);
+    if (result.error) return result;
+    const rows = result.rows.map((cells, i) => {
+      const tag = i ? 'td' : 'th';
+      return `<tr class="${cells.some(c => c.cols) ? 'cs-band' : ''}">${cells.map(c =>
+        `<${tag} colspan="${c.cols || 1}" rowspan="${c.rows || 1}">${escape(c.text)}</${tag}>`).join('')}</tr>`;
+    });
+    preview = `<details class="cs-preview"><summary>엑셀 미리보기 · ${rows.length}행 × 12열</summary>
+      <div><table><thead>${rows[0]}</thead><tbody>${rows.slice(1).join('')}</tbody></table></div></details>`;
+  }
+  const answer = await ask(intake ? '입학생 3개년 편성표 저장 전 확인' : '검토용 엑셀 저장 전 확인', `<p>${data.entryYear}학년도 입학 · ${intake ? '입학생편성표 1개 시트' : '세로 편제표, 가로 편제표, 점검표'}</p>
+    ${intake ? '<p>교육과정 편제 점검시스템에서 ‘NEIS 엑셀 가져오기’를 선택하세요. 반영하면 기존 과목 편성이 교체되니 내용 확인 단계에서 학점과 선택군을 대조하세요.</p>' : ''}
+    ${preview}<div class="cs-summary">${count}</div><div class="cs-checks">${issues.map(i =>
       `<article><b><em class="cs-${i.status}">${labels[i.status]}</em>${escape(i.title)}</b><p>${escape(i.detail)}</p></article>`).join('') || '확인할 항목이 없습니다.'}</div>
     <a href="#/curriculum/check">전체 점검 결과 보기 →</a><p>엑셀 파일만 저장해요. 교육청에 자동 제출되지 않아요.</p>`,
     issues.length ? '확인 후 저장' : '저장');
@@ -75,7 +87,7 @@ async function review(work, files) {
 export async function save(work, kind) {
   const files = await choose(kind);
   if (!files?.length) return { canceled: true };
-  if (files.includes('submit') || files.includes('gangwon')) {
+  if (files.includes('submit') || files.includes('intake')) {
     const stop = await review(work, files);
     if (stop) return stop;
   }
