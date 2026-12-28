@@ -1,4 +1,4 @@
 {
-  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.2.0\",\"bytes\":119717208,\"sha256\":\"4906ce5ea8b3ea4c1ea115eb889a377e18f354ce9366a3d3218d1e66ec697e93\",\"notes\":\"프리텐다드 화면과 학교 정보 설정을 적용했습니다. 새 버전 알림과 5회 또는 14일 후 자동 업데이트를 지원합니다.\"}",
-  "signature": "29N/JoMXWrnnerpGEnRjS2q2PGwA529HLOG0z454WMMZKC/1XkvkAhC3SwpV2f27wpehlMgTZPoEf5WcPCuRAQ=="
+  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.2.1\",\"bytes\":120245091,\"sha256\":\"dd67e09e97443b585b76fc83b3faee127ce7748c8f2e6f906e5fe87cfdbd8c27\",\"notes\":\"설치 화면에서 바탕 화면 바로가기와 .gyojeom 파일 연결을 선택할 수 있습니다. 연결된 작업 파일을 더블클릭하면 교점에서 열립니다.\"}",
+  "signature": "VOm21/NZ5WgKh764aqemzutNhVo8LSzJrwgFxQB7Urht8E4tTZwW8nSybCHOO0GP0KjPhe8SMgIhYMN5p7TSAA=="
 }
