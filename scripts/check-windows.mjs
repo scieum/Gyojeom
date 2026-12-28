@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'gyojeom-preview-'));
 fs.mkdirSync(path.join(tmp,'userdata'));
 fs.writeFileSync(path.join(tmp,'userdata','school.json'),JSON.stringify({name:'○○고등학교',kind:'일반고',office:'강원특별자치도교육청',classes:[8,8,8],neis:{course:'주간',track:'일반계',dept:'일반학과'}}));
-const app=await electron.launch({executablePath:path.resolve(process.argv[2]),env:{...process.env,GYOJEOM_USER_DATA:path.join(tmp,'userdata')}});
+const app=await electron.launch({executablePath:path.resolve(process.argv[2]),env:{...process.env,GYOJEOM_USER_DATA:path.join(tmp,'userdata'),GYOJEOM_WORK_DIR:path.join(tmp,'works')}});
 try {
   const page=await app.firstWindow();
   page.setDefaultTimeout(10000);
@@ -42,8 +42,10 @@ try {
   await page.click('#rules');
   await page.fill('#count','8');
   await page.click('#assign');
-  await page.waitForFunction(()=>document.querySelector('#task-body')?.innerText.includes('미배정')===false);
-  await page.click('#rooms');
+  await page.waitForSelector('#pc-cards button');
+  await page.click('#pc-cards button');
+  await page.evaluate(()=>{window.confirm=()=>true});
+  await page.click('#pc-apply');
   await page.waitForSelector('#room-summary');
   await snap('rooms');
   await page.click('#nav-exam');
