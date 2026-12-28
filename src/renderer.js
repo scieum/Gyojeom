@@ -60,6 +60,7 @@ async function showHome(error) {
         <button type="button" id="check-update" class="${btnGhost}">업데이트 확인</button>
         <button type="button" id="open-other" class="${btnGhost}">다른 작업 파일 열기</button>
         <a href="#/work/new" id="new-work" class="${btn}">새 작업 만들기</a></div></div>
+      <div class="mx-auto flex max-w-[746px] justify-end pt-3"><button type="button" class="tr-trigger" data-transfer>백업과 자료 공유</button></div>
       <div id="recent" class="mx-auto max-w-[746px] pt-4">불러오는 중…</div>
     </section>`));
   document.getElementById('open-other').addEventListener('click', pickAndOpen);
@@ -1179,6 +1180,7 @@ async function showSchool(errors, typed) {
     ${first ? `<div id="school-first" class="gyo-note mb-4">${appearance.art('hello', 64)}<div><p class="font-semibold">처음이에요. 학교 정보부터 넣어 주세요.</p>
       <p class="text-[#707070]">한 번만 넣으면 이 PC의 모든 작업에서 이어 써요. 나중에 언제든 고칠 수 있어요.</p></div></div>` : ''}
     ${errors?.length ? `<ul id="school-errors" class="mb-4 list-disc rounded-lg bg-[#fff0f0] p-3 pl-8 text-[#e03131]" role="alert">${errors.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    ${first ? '<button type="button" class="tr-trigger" data-transfer>백업 복원 · 공유본 열기</button>' : ''}
     <form id="school-form" class="grid grid-cols-2 items-start gap-4">
       <div class="space-y-4 rounded-xl border border-[#e0e0e0] p-6"><h2>학교</h2>
         ${field('s-name', '학교 이름', v.name, 'placeholder="예: ○○고등학교" autocomplete="organization"')}

@@ -47,6 +47,16 @@ function toItem(filePath) {
   }
 }
 
+const transfers = new WeakMap();
+handle('transfer', (event, action, input) => {
+  const sender = event.sender;
+  if (!transfers.has(sender)) transfers.set(sender, require('./lib/transfer-controller')({
+    home: app.getPath('userData'), folder: process.env.GYOJEOM_WORK_DIR || path.join(app.getPath('documents'), 'Gyojeom'),
+    dialog, win: BrowserWindow.fromWebContents(sender),
+  }));
+  return transfers.get(sender)(action, input);
+});
+
 handle('recent:list', () => w.loadRecent(recentPath()).map(toItem));
 // Windows passes a quoted absolute path when opening a registered document.
 const startupFile = process.argv.slice(app.isPackaged ? 1 : 2).find(arg =>

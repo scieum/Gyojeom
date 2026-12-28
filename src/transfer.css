@@ -1,0 +1,34 @@
+#transfer{margin:auto;width:min(760px,95vw);max-height:92vh;border:1px solid #e0e5f0;border-radius:18px;padding:0;color:#18213a;background:#fff;box-shadow:0 18px 75px #14245033;font-size:14px;line-height:1.5;overflow:auto;overflow-wrap:anywhere}
+#transfer::backdrop{background:#0c19375c}
+#transfer header,#transfer footer,#transfer .tr-line,#transfer .tr-entry{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#transfer header{padding:16px 24px;background:#f1f5ff;border-bottom:1px solid #e2e8fa}
+#transfer h2{font-size:20px;font-weight:700}
+#transfer h3{font-size:16px;font-weight:650}
+#transfer .tr-body{padding:20px 24px}
+#transfer p,#transfer small{color:#56647e;margin:6px 0}
+#transfer small{display:block;font-size:12px}
+#transfer button,.tr-trigger{border:1px solid #d7dfed;background:white;color:#233452;border-radius:8px;padding:8px 13px;font-weight:550;cursor:pointer}
+.tr-trigger{font-size:13px;color:#3659ca}
+#transfer button:hover,.tr-trigger:hover{background:#eef3ff}
+#transfer button.primary{background:#415fe7;color:white;border-color:#415fe7}
+#transfer button.primary:hover{background:#324cc3}
+#transfer[aria-busy] button{opacity:.6;cursor:progress}
+#transfer .tr-actions{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 30px}
+#transfer .tr-entry{width:100%;margin-top:9px;text-align:left}
+#transfer .tr-note{background:#f3f6fb;padding:16px;border-radius:10px;margin:12px 0}
+#transfer .tr-files{border:1px solid #e0e6f1;border-radius:10px;overflow:auto;max-height:160px;padding:8px 14px;margin:12px 0}
+#transfer .tr-file{display:flex;align-items:center;gap:12px;padding:6px 0}
+#transfer .tr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+#transfer input:not([type=checkbox]),#transfer select{width:100%;display:block;background:white;color:#18213a;border:1px solid #cdd7ea;border-radius:8px;margin-top:4px;padding:8px}
+#transfer input[type=checkbox]{accent-color:#415fe7;width:16px;height:16px;vertical-align:middle}
+#transfer fieldset label{display:inline-block;margin:6px 18px 6px 0}
+#transfer legend{font-weight:600}
+#transfer footer{justify-content:flex-end;margin-top:20px}
+#transfer .tr-error:not(:empty){position:sticky;bottom:0;padding:14px 24px;background:#fff0f0;color:#a41d2d}
+#transfer summary{cursor:pointer;color:#3858c8}
+#transfer .tr-table{max-height:35vh;overflow:auto}
+#transfer table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
+#transfer th,#transfer td{padding:8px;text-align:left;border-bottom:1px solid #e2e8fa}
+#transfer th{background:#f1f5ff;position:sticky;top:0}
+#transfer .tr-page{text-align:center;margin-top:10px;color:#52617e}
+@media(max-width:560px){#transfer .tr-grid{grid-template-columns:1fr}}
