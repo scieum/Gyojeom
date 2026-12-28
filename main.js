@@ -7,6 +7,7 @@ const promote = require('./lib/promote');
 const sections = require('./lib/sections');
 const schedule = require('./lib/schedule');
 const curriculum = require('./lib/curriculum');
+const curriculumExport = require('./lib/curriculum-export');
 const exporter = require('./lib/export');
 
 // 자동 확인(scripts/check-s1.mjs)이 실제 최근 작업 목록을 건드리지 않도록 저장 위치를 바꿀 수 있게 한다.
@@ -323,7 +324,7 @@ handle('curriculum:get', (event, workFile) => {
   const doc = w.readDoc(workFile);
   const file = curriculum.curriculumPath(workFile, doc.work);
   const cur = curriculum.readCurriculum(file);
-  return { entryYear: curriculum.entryYearOf(doc.work), file, summary: cur ? curriculum.curriculumSummary(cur) : null, options: curriculum.OPTIONS };
+  return { entryYear: curriculum.entryYearOf(doc.work), file, summary: cur ? curriculum.curriculumSummary(cur) : null, check: cur ? curriculum.checkCurriculum(cur) : null, options: curriculum.OPTIONS };
 });
 
 // S21 편제표 시작: 빈 표 / 지난해(같은 폴더의 앞 입학년도) 편제표 복사
@@ -390,6 +391,47 @@ handle('curriculum:save-standards', (event, workFile, input) => {
   if (errors.length) return { errors };
   curriculum.writeCurriculum(file, curriculum.applyStandards(cur, input));
   return { ok: true };
+});
+
+// S25 지금 보고 있는 편제표(세로·가로·학생용)를 PDF로. 인쇄용 CSS가 메뉴·버튼을 뺀다 (src/input.css)
+handle('curriculum:pdf', async (event, workFile, kind) => {
+  const names = { vertical: '세로', horizontal: '가로', student: '학생용' };
+  if (!names[kind]) return { error: '세로·가로·학생용 중 하나를 골라 주세요.' };
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const doc = w.readDoc(workFile);
+  const pick = await dialog.showOpenDialog(win, { title: '편제표 PDF를 저장할 폴더 고르기', properties: ['openDirectory', 'createDirectory'] });
+  if (pick.canceled || !pick.filePaths[0]) return { canceled: true };
+  const file = path.join(pick.filePaths[0], `${curriculum.entryYearOf(doc.work)}학년도_입학_편제표_${names[kind]}.pdf`);
+  if (fs.existsSync(file)) {
+    const answer = await dialog.showMessageBox(win, {
+      type: 'warning', buttons: ['덮어쓰기', '취소'], defaultId: 1, cancelId: 1, message: '같은 이름의 PDF가 이미 있어요. 덮어쓸까요?', detail: file,
+    });
+    if (answer.response !== 0) return { canceled: true };
+  }
+  const pdf = await event.sender.printToPDF({ landscape: kind !== 'vertical', printBackground: true, pageSize: 'A4' });
+  fs.writeFileSync(file, pdf);
+  return { ok: true, file };
+});
+
+// S26 교육청 제출 파일(세로·가로·점검표)과 시수취합용 파일
+handle('curriculum:export', async (event, workFile, kind) => {
+  const kinds = { submit: ['교육청제출', curriculumExport.writeSubmission], hours: ['시수취합', curriculumExport.writeHours] };
+  if (!kinds[kind]) return { error: '내보낼 파일 종류를 골라 주세요.' };
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const doc = w.readDoc(workFile);
+  const cur = curriculum.readCurriculum(curriculum.curriculumPath(workFile, doc.work));
+  if (!cur) return { error: '먼저 편제표를 시작해 주세요.' };
+  const pick = await dialog.showOpenDialog(win, { title: '엑셀 파일을 저장할 폴더 고르기', properties: ['openDirectory', 'createDirectory'] });
+  if (pick.canceled || !pick.filePaths[0]) return { canceled: true };
+  const file = path.join(pick.filePaths[0], `${cur.entry_year}학년도_입학_편제표_${kinds[kind][0]}.xlsx`);
+  if (fs.existsSync(file)) {
+    const answer = await dialog.showMessageBox(win, {
+      type: 'warning', buttons: ['덮어쓰기', '취소'], defaultId: 1, cancelId: 1, message: '같은 이름의 엑셀 파일이 이미 있어요. 덮어쓸까요?', detail: file,
+    });
+    if (answer.response !== 0) return { canceled: true };
+  }
+  await kinds[kind][1](cur, file);
+  return { ok: true, file };
 });
 
 handle('curriculum:import', async (event, workFile) => {

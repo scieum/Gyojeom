@@ -124,3 +124,61 @@ test('S23: 학점 기준 — 2022 개정 기본값, 고치기, 창체 학기별 
   assert.equal(cur.cca[0].credit, 6);
   assert.deepEqual([chem.base, chem.min_credit, chem.max_credit], [4, 3, 5]);
 });
+
+test('S24: 점검 — 총 학점, 교과(군) 필수 범위, 공통 먼저, 운영 학점, 체육 매 학기, 같은 과목 같은 학점, 학기 단위, Ⅰ→Ⅱ', async () => {
+  const f = path.join(tmp, 'c24.xlsx');
+  await makeCurriculumXlsx(f);
+  const cur = c.newCurriculum(2025, await c.readCurriculumFile(f), 'c24.xlsx');
+  const get = () => Object.fromEntries(c.checkCurriculum(cur).map((i) => [i.no, i]));
+  let r = get();
+  assert.equal(r['20'].status, 'fail'); // 가짜 편제표는 교과 44학점뿐
+  const area = Object.fromEntries(r['21'].rows.slice(1).map(([a, need, span, st]) => [a, [span, st]]));
+  assert.deepEqual([area.국어, area.수학, area.과학, area.한국사], [['8', 'ok'], ['8~12', 'ok'], ['4~8', 'fail'], ['0', 'fail']]); // 과학: A그룹 택2 중 기하 하나만 다른 교과
+  assert.match(r['24'].detail, /체육이 없는 학기: 1-2/);
+  assert.deepEqual(['22', '25', '28', '29a'].map((n) => r[n].status), ['ok', 'ok', 'ok', 'ok']);
+  assert.equal(r['23'].status, 'info'); // 기준표가 비면 참고만
+  assert.equal(r['27'].status, 'guide'); // 제2외국어 1과목
+
+  const base = { area: '학교지정', type: '일반선택', kind: '', note: '' };
+  c.upsertSubject(cur, { ...base, category: '국어', name: '문학', credit: 4, sems: [4, 0, 0, 0, 0, 0] }); // 공통국어2(1-2)보다 먼저
+  c.upsertSubject(cur, { ...base, category: '영어', name: '영어 II', credit: 4, sems: [0, 0, 4, 0, 0, 0] }); // 영어Ⅰ과 같은 2-1
+  c.upsertSubject(cur, { ...base, category: '과학', name: '물리학', credit: 3, sems: [0, 0, 0, 3, 0, 0] }); // A그룹 물리학은 4학점
+  c.upsertSubject(cur, { ...base, category: '과학', name: '지구과학', credit: 4, sems: [0, 0, 0, 2, 2, 0] }); // 두 학기에 걸침
+  cur.subjects.find((s) => s.name === '화학').min_credit = 5;
+  r = get();
+  assert.match(r['22'].detail, /문학\(1-1\)/);
+  assert.match(r['25'].detail, /물리학\(4·3학점\)/);
+  assert.match(r['28'].detail, /지구과학/);
+  assert.match(r['29a'].detail, /영어 II/);
+  assert.match(r['23'].detail, /화학 4학점\(5~\)/);
+});
+
+test('S26: 교육청 제출 파일(세로·가로·점검표)과 시수취합용 파일', async () => {
+  const ExcelJS = require('exceljs');
+  const x = require('../lib/curriculum-export');
+  const f = path.join(tmp, 'c26.xlsx');
+  await makeCurriculumXlsx(f);
+  const cur = c.newCurriculum(2025, await c.readCurriculumFile(f), 'c26.xlsx');
+  cur.classes = 8;
+  Object.assign(cur.subjects.find((s) => s.name === '화학'), { classes: 2, dept: '과학' });
+
+  const out = path.join(tmp, 'submit.xlsx');
+  await x.writeSubmission(cur, out);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.readFile(out);
+  assert.deepEqual(wb.worksheets.map((ws) => ws.name), ['세로 편제표', '가로 편제표', '점검표']);
+  const v = wb.getWorksheet('세로 편제표');
+  const chemRow = v.getColumn(3).values.findIndex((t) => t === '기하');
+  const semCell = v.getCell(chemRow, 7 + 2); // 2-1 칸
+  assert.equal(semCell.value, '2-1 A그룹\n택2\n8');
+  assert.equal(v.getCell(chemRow + 2, 9).master.address, semCell.address); // 그룹 과목 3줄이 한 칸으로 합쳐짐
+  const last = v.getRow(v.rowCount - 2).values; // 교과 계
+  assert.deepEqual([last[1], last[6], ...last.slice(7, 13)], ['교과 계', 44, 17, 11, 12, 4, 0, 0]);
+  const check = wb.getWorksheet('점검표');
+  assert.ok(check.getColumn(1).values.includes('29a'));
+
+  const rows = x.hoursRows(cur);
+  assert.equal(rows.length, 16); // 학교 지정 과목·학기 11줄(교차 음악·미술은 두 학기) + 선택 과목 5줄
+  assert.deepEqual(rows.find((r) => r[3] === '공통국어1'), [2025, '1-1', '공통과목', '공통국어1', 4, '지정', 8, '국어', '2025학년도 1학기', '국어', null]);
+  assert.deepEqual(rows.find((r) => r[3] === '화학'), [2025, '2-1', '일반선택', '화학', 4, '선택', 2, '과학', '2026학년도 1학기', '과학', '2-1 A그룹 택2']);
+});
