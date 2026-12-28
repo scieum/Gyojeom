@@ -158,7 +158,7 @@ function renderHomeSide(side, hash) {
 
 // S14: 주제별 메뉴 (decisions 17, design.md 공통 화면 틀). 번호·자물쇠 없이 아무 메뉴나 바로 연다.
 const MENU = [
-  { key: 'curriculum', name: '편제표', tabs: [['#/curriculum', '과목표'], ['#/curriculum/groups', '선택 그룹'], ['#/curriculum/standards', '학점 기준'], ['#/curriculum/check', '점검'], ['#/curriculum/view', '보기'], ['#/curriculum/year', '학년도 보기']] },
+  { key: 'curriculum', name: '편제표', tabs: [['#/curriculum', '과목표'], ['#/curriculum/groups', '선택 그룹'], ['#/curriculum/standards', '학점 기준'], ['#/curriculum/check', '점검'], ['#/curriculum/view', '보기'], ['#/curriculum/year', '학년도 보기'], ['#/curriculum/plans', '타임 추천']] },
   { key: 'students', name: '학생 자료', tabs: [['#/work/upload/enroll', '수강신청 결과'], ['#/work/upload/promote', '진급반 자료'], ['#/work/upload/joint', '공동교육과정'], ['#/work/credits', '학생별 이수학점']] },
   { key: 'promote', name: '진급반', href: '#/promote' },
   { key: 'sections', name: '분반', tabs: [['#/work/sections', '분반 수'], ['#/work/blocks', '시간 묶음'], ['#/work/headcount', '인원표']] },
@@ -502,6 +502,95 @@ async function showCurriculumGroups(notice) {
       document.getElementById('groups-errors').replaceChildren(el(`<ul id="groups-error-list" class="mt-4 list-disc rounded-lg bg-[#fff0f0] p-3 pl-8 text-[#e03131]" role="alert">${res.errors.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`));
     } else showCurriculumGroups('저장했어요.');
   });
+}
+
+// S54 편제표 기준 타임 추천. 조회 조건은 이 화면에서만 쓴다.
+async function showPlans() {
+  if (!current) { location.hash = '#/'; return; }
+  const file = current.filePath;
+  app.replaceChildren(el(`<section>${workHeader('편제표')}
+    <div id="plan-controls" class="flex flex-wrap items-center gap-4">
+      <label>학기 <select id="plan-sem">${SEM_NAMES.map((n, i) => `<option value="${i}">${n[0]}학년 ${n[2]}학기</option>`).join('')}</select></label>
+      <label>주당 수업 <select id="plan-week">${[32, 33, 34, 35].map((n) => `<option value="${n}" ${n === 34 ? 'selected' : ''}>${n}교시</option>`).join('')}<option value="other">직접 입력</option></select></label>
+      <label id="plan-custom-label" hidden><input aria-label="주당 교시 직접 입력" type="number" min="1" step="1" id="plan-custom" class="w-20"> 교시</label>
+      <label class="flex items-center gap-2"><input type="checkbox" id="plan-base">타임마다 이동반 수를 기준반 수 이상으로 편성</label>
+      <a class="ml-auto text-[#4c6ef5] hover:underline" href="#/curriculum/groups">선택 그룹 수정</a>
+    </div><div id="plan-result" class="mt-4" aria-live="polite"></div></section>`));
+  const controls = document.getElementById('plan-controls');
+  const result = document.getElementById('plan-result');
+  const sem = document.getElementById('plan-sem');
+  const week = document.getElementById('plan-week');
+  const custom = document.getElementById('plan-custom');
+  const base = document.getElementById('plan-base');
+  let request = 0;
+  async function render(first = false) {
+    const id = ++request;
+    custom.parentElement.hidden = week.value !== 'other';
+    const weekly = Number(week.value === 'other' ? custom.value : week.value);
+    if (!Number.isSafeInteger(weekly) || weekly < 1) {
+      result.textContent = '주 교시는 1 이상의 정수로 넣어 주세요.';
+      return;
+    }
+    result.textContent = '타임 구성을 비교하고 있어요.';
+    const r = await window.gyojeom.getPlans(file, first ? null : Number(sem.value), weekly, base.checked);
+    if (!result.isConnected || id !== request || readFailed(r)) return;
+    if (r.empty) {
+      controls.hidden = true;
+      result.innerHTML = '<p>편제표가 아직 없어요. <a href="#/curriculum" class="text-[#4c6ef5]">과목표에서 시작하기</a></p>';
+      return;
+    }
+    sem.value = String(r.sem);
+    const card = (x) => {
+      const gap = x.gap.min === x.gap.max ? `${x.gap.min}교시` : `${x.gap.min}~${x.gap.max}교시 · 평균 ${Number(x.gap.avg.toFixed(1))}`;
+      let index = 0;
+      const nextName = () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[index++] ?? index;
+      return `<article class="plan-card flex min-w-0 flex-col rounded-xl border p-4 ${x.rank === 'A' ? 'border-[#4c6ef5] bg-[#f5f8ff]' : 'border-[#e0e0e0]'}">
+        <h2 class="mb-3 flex flex-wrap items-center gap-2"><span class="${x.rank === 'A' ? 'text-[#4c6ef5]' : ''}">${x.rank}안</span>
+          <span class="text-xs font-medium text-[#707070]">${esc(x.method)}</span></h2>
+        ${x.groups.map((g, i) => `<div class="mb-3"><div class="mb-1 text-xs text-[#707070]">${esc(r.names[i])}</div>
+          <div class="flex flex-wrap gap-1">${g.blocks.map((b) => `<span class="rounded-md bg-[#edf0f5] px-2 py-1 font-semibold">${nextName()} · ${b.width}${b.split ? ' (' + b.width / 2 + '+' + b.width / 2 + ')' : ''}</span>`).join('')}</div></div>`).join('')}
+        <dl class="mt-auto space-y-2 border-t border-[#e0e0e0] pt-3">
+          ${[...(r.students ? [['막히는 학생', x.students + '명']] : []), ['학생 공강', x.students === r.students ? '계산 불가' : gap], ['고정 시간', x.periods + '교시'], ['가장 빠듯한 과목', x.tight?.name ?? '자료 없음']].map(([k, v]) =>
+            `<div class="flex flex-wrap justify-between gap-1"><dt class="text-[#707070]">${k}</dt><dd class="font-semibold">${esc(v)}</dd></div>`).join('')}
+        </dl><p class="mt-3 min-h-10 text-xs leading-5 ${x.count ? 'font-semibold text-amber-800' : 'text-[#505050]'}">${esc(x.reason)}</p>
+        ${r.students ? `<button class="${btn} mt-3 disabled:opacity-50" data-plan="${x.rank}" ${x.students ? 'disabled' : ''}>${x.students ? '신청 조정 필요' : x.rank + '안 분반에 적용'}</button>` : ''}</article>`;
+    };
+    result.innerHTML = `<div class="mb-5 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-[#f5f5f5] px-4 py-3">
+      <strong>${r.budget < 0 ? Math.abs(r.budget) + '교시 부족' : '선택 수업에 ' + r.budget + '교시 사용 가능'}</strong><span>주 ${weekly}교시 − 창체 ${r.cca} − 학교 지정 ${r.required}</span>
+      <span class="ml-auto">기준반 ${r.classes ? r.classes + '개' : '미입력'}</span></div>
+      ${r.message ? `<p role="status">${esc(r.message)}</p>` : `
+        <h2 class="mb-1">${r.picks.length ? '타임 구성 비교' : '조건에 맞는 구성이 없어요'}</h2>
+        <p class="mb-3 text-[#707070]">${r.students ? `수강신청 ${r.students}명 기준 · 막히는 학생이 적은 안부터 보여요. 공강은 배치 가능한 학생 기준이며 실제 분반과 정원에 따라 달라질 수 있어요.` : '편제표 기준 · 타임 옆 숫자는 주당 교시 수예요. 조합 제한이 적은 안부터 공강, 구성의 단순함, 교사 여유 순으로 비교했어요.'}</p>
+        <p role="alert" class="text-red-700" id="plan-error"></p>
+        <div class="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(230px,1fr))]">${r.picks.map(card).join('')}</div>
+        ${r.picks.length ? r.missing.map((m) => `<p class="mt-3 text-[#707070]">${esc(m)}</p>`).join('') : ''}
+        ${r.notes.map((n) => `<p class="mt-2 text-amber-800">${esc(n)}</p>`).join('')}
+        <details id="plan-rejected" class="gyo-panel mt-5"><summary class="cursor-pointer font-semibold">제외한 구성과 이유 · ${r.rejected.length}건</summary>
+          <div id="plan-rows"></div></details>`}`;
+    for (const button of result.querySelectorAll('[data-plan]')) button.onclick = async () => {
+      const plan = r.picks.find((x) => x.rank === button.dataset.plan);
+      button.disabled = true;
+      const res = await window.gyojeom.applyPlan(file, r.sem, weekly, base.checked, plan.rank, plan.groups.map((g) => g.label));
+      if (!button.isConnected) return;
+      button.disabled = false;
+      if (res.error) result.querySelector('#plan-error').textContent = res.error;
+      if (res.ok) location.hash = '#/work/sections';
+    };
+    const details = result.querySelector('details');
+    if (details) details.ontoggle = () => {
+      const rows = details.querySelector('#plan-rows');
+      if (!details.open || rows.childElementCount) return;
+      rows.innerHTML = `<table class="mt-2 w-full text-left"><thead><tr><th>그룹</th><th>타임 구성</th><th>제외 이유</th></tr></thead>
+        <tbody>${r.rejected.map((x) => `<tr class="border-b"><td class="pr-3">${esc(x.name)}</td><td class="pr-3">${esc(x.label)}</td><td>${esc(x.reason)}</td></tr>`).join('')}</tbody></table>`;
+    };
+  }
+  custom.oninput = () => render();
+  controls.addEventListener('change', (e) => {
+    if (e.target === custom) return;
+    render();
+    if (e.target === week && week.value === 'other') custom.focus();
+  });
+  await render(true);
 }
 
 // S23 학점 기준 — 상태: 편제표 없음(과목표에서 시작) / 학기별 합계 + 창체 시수 + 기준 숫자 + 필수 이수 학점 + 과목 기준표
@@ -1172,7 +1261,8 @@ async function showSections(saved = false) {
       ${workHeader('시간 묶음과 분반 수')}
       <form id="sections-form" class="space-y-6 gyo-panel">
         <table class="w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1">선택 묶음</th><th class="text-right">고를 개수</th><th class="text-right">시간 묶음 개수</th><th></th></tr></thead>
-        <tbody>${s.groups.map((g, i) => `<tr class="border-b"><td class="py-1">${esc(g.group)}</td><td class="text-right">${g.pick ?? '-'}</td>
+          <tbody>${s.groups.map((g, i) => `<tr class="border-b"><td class="py-1">${esc(g.group)}
+            ${g.layout ? `<p class="plan-widths text-xs text-[#4c6ef5]">${g.layout.map((b, j) => `${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[j] ?? j + 1} ${b.width}교시${b.split ? ' (' + b.width / 2 + '+' + b.width / 2 + ')' : ''}`).join(' · ')}</p>` : ''}</td><td class="text-right">${g.pick ?? '-'}</td>
           <td class="text-right"><input id="blocks-${i}" data-pick="${g.pick ?? ''}" class="${num}" value="${esc(g.blocks ?? '')}"></td>
           <td id="bw-${i}" class="pl-2 text-red-700"></td></tr>`).join('')}</tbody></table>
         <label class="flex items-center gap-2 text-sm">원하는 반 인원
@@ -1231,7 +1321,7 @@ async function showSections(saved = false) {
   const recalc = (highlight = false) => {
     s.groups.forEach((g, i) => {
       const v = Number(document.getElementById(`blocks-${i}`).value);
-      document.getElementById(`bw-${i}`).textContent = g.pick != null && v && v < g.pick ? `고를 개수(${g.pick})보다 적음` : '';
+      document.getElementById(`bw-${i}`).textContent = g.layout ? (v === g.blocks ? '' : '개수를 바꾸면 추천 폭이 해제돼요') : g.pick != null && v && v < g.pick ? `고를 개수(${g.pick})보다 적음` : '';
     });
     for (const x of s.subjects) {
       const n = Number(document.getElementById(`sec-${x.id}`).value);
@@ -1576,6 +1666,7 @@ function route() {
   else if (h === '#/settings/school') showSchool();
   else if (h === '#/curriculum') showCurriculum();
   else if (h === '#/curriculum/groups') showCurriculumGroups();
+  else if (h === '#/curriculum/plans') showPlans();
   else if (h === '#/curriculum/standards') showCurriculumStandards();
   else if (h === '#/curriculum/check') showCurriculumCheck();
   else if (h === '#/curriculum/view') showCurriculumView();

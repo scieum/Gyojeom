@@ -58,6 +58,8 @@
     "check:s28": "npm run css && node scripts/check-s28.mjs",
     "check:s29": "npm run css && node scripts/check-s29.mjs",
     "check:s50": "npm run css && node scripts/check-s50.mjs",
+    "check:s54": "npm run css && node scripts/check-s54.mjs",
+    "check:s55": "npm run css && node scripts/check-s55.mjs",
     "check:school-info": "npm run css && node scripts/check-school-info.mjs",
     "check:design": "node scripts/check-design.mjs"
   },

@@ -7,6 +7,8 @@ const promote = require('./lib/promote');
 const sections = require('./lib/sections');
 const schedule = require('./lib/schedule');
 const curriculum = require('./lib/curriculum');
+const blockplan = require('./lib/blockplan');
+const planEnrollment = require('./lib/plan-enrollment');
 const curriculumExport = require('./lib/curriculum-export');
 const joint = require('./lib/joint');
 const { studentCredits } = require('./lib/credits');
@@ -441,6 +443,78 @@ handle('work:open', (event, filePath) => {
 });
 
 // S20 편제표: 입학년도마다 작업 파일과 같은 폴더에 하나 (decisions 18)
+function semesterPlans(doc, workFile, sem, weekly, enforceBase) {
+  const cur = curriculum.readCurriculum(curriculum.curriculumPath(workFile, doc.work));
+  if (!cur) return { empty: true };
+  const s = curriculum.curriculumSummary(cur);
+  const first = (Number(doc.work.grade) - 1) * 2;
+  if (sem == null) sem = [first, first + 1, 0, 1, 2, 3, 4, 5].find((i) => s.groups.some((g) => g.sem === i)) ?? 0;
+  if (!Number.isInteger(sem) || sem < 0 || sem > 5 || !Number.isSafeInteger(weekly) || weekly < 1) return { error: '주 교시는 1 이상의 정수로 넣어 주세요.' };
+  const classes = s.classes ?? schoolInfo.readSchool(schoolPath())?.classes?.[Math.floor(sem / 2)];
+  const groups = s.groups.filter((g) => g.sem === sem);
+  const fixed = s.school.filter((x) => x.sems[sem] > 0).map((x) => ({
+    name: x.name, classes: x.classes ?? classes, teachers: x.teachers, credit: x.sems[sem],
+    periods: x.sems[sem] / (x.note.includes('교차') ? 2 : 1),
+  }));
+  const cca = s.ccaTotals[sem];
+  const required = fixed.reduce((sum, x) => sum + x.periods, 0);
+  const budget = weekly - cca - required;
+  const info = { sem, classes, cca, required, budget, names: groups.map((g) => g.name) };
+  if (!groups.length) return { ...info, message: '이 학기에 배정된 선택 그룹이 없어요.' };
+  if (enforceBase && !classes) return { ...info, message: '기준반 규칙을 확인하려면 선택 그룹에서 학급 수를 입력해 주세요.' };
+  if (budget < 0) return { ...info, message: '창체와 학교 지정 수업만으로 주 교시를 초과해요.' };
+  const { links, size, note } = planEnrollment.connect(doc, s, sem, groups);
+  const inputs = links ? groups.map((g, i) => ({ ...g, actual: links[i].actual })) : groups;
+  const r = blockplan.recommend(inputs, { budget, fixed, baseClasses: enforceBase ? classes : null });
+  if (r.error) return { ...info, message: r.error };
+  if (note) r.notes.push(note);
+  if (links) info.students = size;
+  if ([...fixed, ...groups.flatMap((g) => g.subjects)].some((x) => !x.classes || x.teachers == null))
+    r.notes.push('교사 수나 개설반수가 비어 있는 과목은 교사 여유 계산에서 뺐어요.');
+  if (fixed.some((x) => x.periods !== x.credit)) r.notes.push('교차 과목의 교사 수는 전체 학급이 듣는 것으로 계산했어요.');
+  const rejected = r.results.flatMap((result, i) => {
+    const restored = new Set(result.restricted.map((x) => x.label));
+    return result.rejected.filter((x) => !restored.has(x.label)).map((x) => ({
+      name: groups[i].name, label: x.label, reason: x.reasons.join(' · '),
+    }));
+  });
+  rejected.push(...r.fixedRejected);
+  if (!r.picks.length && groups.length > 1 && r.results.every((x) => x.ok.length || x.restricted.length)) {
+    const min = r.results.reduce((sum, x) => sum + Math.min(...[...x.ok, ...x.restricted].map((a) => a.total)), 0);
+    if (min > budget) r.notes.push(`모든 그룹에 최소 ${min}교시가 필요해 ${min - budget}교시가 부족해요.`);
+  }
+  return { ...info, picks: r.picks, notes: r.notes, missing: r.missing, rejected, links };
+}
+
+handle('curriculum:plans', (event, file, ...args) => {
+  const { links, ...view } = semesterPlans(w.readDoc(file), file, ...args);
+  return view;
+});
+
+handle('curriculum:apply-plan', async (event, file, sem, weekly, base, rank, labels) => {
+  const doc = w.readDoc(file);
+  w.assertEditable(doc);
+  const result = semesterPlans(doc, file, sem, weekly, base);
+  const plan = result.picks?.find((p) => p.rank === rank);
+  if (!result.links || !plan || plan.students || JSON.stringify(plan.groups.map((g) => g.label)) !== JSON.stringify(labels))
+    return { error: '신청이나 추천 결과가 달라졌어요. 다시 계산한 뒤 골라 주세요.' };
+  const updates = planEnrollment.changes(doc, result.links, plan);
+  if (!updates.length) return { ok: true };
+  const ids = new Set(doc.subject.filter((s) => updates.some((g) => g.group === s.group)).map((s) => s.id));
+  if (doc.section.some((x) => ids.has(x.subject_id) && x.block != null) || doc.assignment.some((a) => ids.has(a.subject_id))) {
+    const answer = await dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender), {
+      type: 'warning', buttons: ['적용하고 다시 편성', '취소'], defaultId: 1, cancelId: 1,
+      message: '기존 시간 묶음 배치와 학생 배정을 초기화할까요?',
+      detail: `${updates.map((g) => g.group).join(', ')}의 수동 배치와 배정도 초기화해요. 다른 묶음과 분반 수, 정원은 유지해요.`,
+    });
+    if (answer.response !== 0) return { canceled: true };
+    if (JSON.stringify(w.readDoc(file)) !== JSON.stringify(doc)) return { error: '작업이 바뀌었어요. 추천 화면을 다시 열어 주세요.' };
+  }
+  planEnrollment.apply(doc, updates);
+  w.writeDoc(file, doc);
+  return { ok: true };
+});
+
 handle('curriculum:get', (event, workFile) => {
   const doc = w.readDoc(workFile);
   const file = curriculum.curriculumPath(workFile, doc.work);
