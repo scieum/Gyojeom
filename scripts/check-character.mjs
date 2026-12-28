@@ -1,0 +1,89 @@
+// Run with node scripts/check-character.mjs after npm run css.
+import assert from 'node:assert/strict';
+import { _electron as electron } from 'playwright-core';
+import path from 'node:path';
+import { launch, newWork, go } from './check-helpers.mjs';
+import art from '../src/brand/characters.js';
+import fixtures from './fixtures.js';
+
+const ctx = await launch('character');
+const { page, app, tmp } = ctx;
+const shots = process.env.GYOJEOM_PREVIEWS;
+const capture = async name => {
+  if (shots) await page.screenshot({ path: path.join(shots, name + '.png') });
+};
+const errors = [];
+page.on('pageerror', err => errors.push(err.message));
+page.setDefaultTimeout(6000);
+try {
+  await page.locator('#recent-empty').waitFor();
+  await capture('welcome');
+  await page.click('#color-open');
+  const choices = page.locator('#color-dialog input');
+  assert.equal(await choices.count(), 6);
+  for (const [id, [name, light]] of Object.entries(art.colors)) {
+    await page.check(`input[value="${id}"]`);
+    assert.equal(await page.locator('#color-name').innerText(), name);
+    for (const selector of ['.gyo-logo', '.gyo-welcome', '.gyo-preview']) {
+      assert.equal(await page.locator(selector + ' stop').first().getAttribute('stop-color'), light);
+    }
+    assert.equal(await page.locator('link[rel=icon]').getAttribute('href'), 'brand/icons/' + id + '.png');
+  }
+  await page.check('input[value=mint]');
+  await capture('palette');
+  await page.keyboard.press('Escape');
+  await newWork(ctx);
+  await page.click('#go-enroll');
+  await page.locator('#enroll-empty').waitFor();
+  assert.equal(await page.locator('.gyo-guide tbody tr').count(), 2);
+  await capture('enroll');
+  const file = path.join(tmp, 'sample.xlsx');
+  await fixtures.makeEnrollXlsx(file, { edit: picks => {
+    picks.get('2101').add('0:0');
+    picks.get('2101').add('0:1');
+  } });
+  await ctx.queue([file]);
+  await page.click('#enroll-pick');
+  await page.locator('#enroll-summary').waitFor();
+  await go(page, '#/work/upload/promote');
+  await page.locator('#promote-empty').waitFor();
+  assert.match(await page.locator('.gyo-guide').innerText(), /이전학번/);
+  await capture('promote');
+  await go(page, '#/work/sections');
+  await page.fill('#blocks-0', '6');
+  await page.fill('#blocks-1', '6');
+  for (const input of await page.locator('input[id^="sec-"]').all()) await input.fill('2');
+  await page.click('#sections-save');
+  await page.locator('#sections-saved').waitFor();
+  await go(page, '#/work/blocks');
+  await page.locator('.gyo-blocks').waitFor();
+  await capture('blocks');
+  await page.click('#blocks-run');
+  await page.locator('#blocks-result h2').first().waitFor();
+  await go(page, '#/work/assign');
+  await page.click('#assign-run');
+  await page.locator('#assign-unassigned').waitFor();
+  await go(page, '#/work/unassigned');
+  await page.click('.gyo-help summary');
+  await page.locator('.clash').waitFor();
+  await capture('conflict');
+  assert.deepEqual(errors, []);
+} finally {
+  await app.close();
+}
+
+const restarted = await electron.launch({ args: ['.'], env: {
+  ...process.env, GYOJEOM_USER_DATA: path.join(tmp, 'userdata'),
+} });
+try {
+  const home = await restarted.firstWindow();
+  await home.locator('#recent-list').waitFor({ timeout: 6000 });
+  await home.click('#color-open');
+  assert.equal(await home.locator('input[name=character]:checked').inputValue(), 'mint');
+  await home.check('input[value=indigo]');
+  await home.click('.gyo-close');
+  assert.equal(await home.locator('#color-dialog').isVisible(), false);
+  console.log('OK: six palettes, logo, character, guides, restart and reset');
+} finally {
+  await restarted.close();
+}
