@@ -577,7 +577,7 @@ async function showCurriculumGroups(notice) {
   // 기본(보기) 카드
   const schoolView = `<div id="groups-school" class="gyo-gcard" data-open="school">
       <div class="flex h-[53px] items-center px-4"><h2 class="text-[14px]">학교 지정</h2><span class="ml-auto text-[12px] text-[#707070]">${schoolSum}</span></div>
-      <table class="gyo-gtable w-full table-fixed">${head}<tbody>${school.map((x) => viewRow(x, x.sems[sem], x.classes ?? s.classes)).join('')}</tbody></table></div>`;
+      <table class="gyo-gtable w-full table-fixed">${head}<tbody>${school.map((x) => viewRow(x, x.sems[sem], x.auto_classes)).join('')}</tbody></table></div>`;
   const groupView = (g) => `<div class="gyo-gcard group-card" data-open="${esc(g.name)}">
       <div class="flex h-16 items-center px-4"><h2 class="text-[14px]">${esc(short(g))}</h2>
         <span class="ml-auto flex items-center gap-2 text-[12px] text-[#707070]">택${box(pick(g))}</span><span class="ml-4 flex items-center gap-2 text-[12px] text-[#707070]">그룹 학점${box(g.credits)}</span></div>
@@ -596,7 +596,7 @@ async function showCurriculumGroups(notice) {
     ? `<div id="groups-school" class="gyo-gcard">
         <div class="flex h-16 items-center gap-2 px-4"><h2 class="text-[14px]">학교 지정</h2><span class="text-[13px] text-[#707070]">${schoolSum}</span>${savedNote('school')}
           <label class="ml-auto flex items-center gap-2 text-[12px] text-[#707070]" title="학교 지정 과목의 개설반수를 비워 두면 이 값을 써요">학급수<input id="g-classes" class="gyo-gin w-12 text-center" inputmode="numeric" value="${esc(s.classes ?? '')}"></label><span class="ml-4">${fold('school')}</span></div>
-        ${errBox('school')}<table class="gyo-gtable w-full table-fixed">${editHead}<tbody>${school.map((x) => editRow(x, x.sems[sem], s.classes)).join('')}</tbody></table></div>`
+        ${errBox('school')}<table class="gyo-gtable w-full table-fixed">${editHead}<tbody>${school.map((x) => editRow(x, x.sems[sem], x.auto_classes)).join('')}</tbody></table></div>`
     : `<div id="groups-school" class="gyo-gcard"><div class="flex h-[47px] items-center gap-2 px-4"><h2 class="text-[14px]">학교 지정</h2><span class="text-[13px] text-[#707070]">${schoolSum}</span><span class="ml-auto">${fold('school')}</span></div></div>`;
   const check = (g) => {
     const top = g.subjects.map((x) => x.credit).sort((a, b) => b - a).slice(0, g.max).reduce((a, n) => a + n, 0);

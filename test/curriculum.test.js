@@ -231,3 +231,12 @@ test('과목 기준표 기본값 — 2022 개정 총론 <표 3>·<표 5>', () =>
   assert.deepEqual(r('아동발달과 부모', '융합선택', '기술·가정/정보'), [4, 3, 5]);
   assert.deepEqual(r('전공 실무', '전문교과'), [null, null, null]);
 });
+
+test('개설반수 기본값: 비면 학급 수, 교차 과목은 절반(올림), 직접 넣은 값은 그대로', () => {
+  const { autoClasses } = require('../lib/curriculum');
+  assert.strictEqual(autoClasses({ note: '' }, 8), 8);
+  assert.strictEqual(autoClasses({ note: '교차' }, 8), 4);
+  assert.strictEqual(autoClasses({ note: '교차' }, 7), 4);
+  assert.strictEqual(autoClasses({ note: '교차', classes: 3 }, 8), 3);
+  assert.strictEqual(autoClasses({ note: '교차' }, null), null);
+});

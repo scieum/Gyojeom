@@ -480,7 +480,7 @@ function semesterPlans(doc, workFile, sem, weekly, enforceBase, annual=false, ed
   const classes = s.classes ?? schoolInfo.readSchool(schoolPath())?.classes?.[Math.floor(sem / 2)];
   const groups = s.groups.filter((g) => g.sem === sem);
   const fixed = s.school.filter((x) => x.sems[sem] > 0).map((x) => ({
-    name: x.name, classes: x.classes ?? classes, teachers: x.teachers, credit: x.sems[sem],
+    name: x.name, classes: curriculum.autoClasses(x, classes), teachers: x.teachers, credit: x.sems[sem],
     periods: x.sems[sem] / (x.note.includes('교차') ? 2 : 1), cross: x.note.includes('교차'), explicit: x.classes,
   }));
   const cca = s.ccaTotals[sem];
@@ -508,7 +508,6 @@ function semesterPlans(doc, workFile, sem, weekly, enforceBase, annual=false, ed
   if (links) info.students = size;
   if ([...fixed, ...groups.flatMap((g) => g.subjects)].some((x) => !x.classes || x.teachers == null))
     r.notes.push('교사 수나 개설반수가 비어 있는 과목은 교사 여유 계산에서 뺐어요.');
-  if (fixed.some((x) => x.periods !== x.credit)) r.notes.push('교차 과목의 교사 수는 전체 학급이 듣는 것으로 계산했어요.');
   const rejected = r.results.flatMap((result, i) => {
     const restored = new Set(result.restricted.map((x) => x.label));
     return result.rejected.filter((x) => !restored.has(x.label)).map((x) => ({
