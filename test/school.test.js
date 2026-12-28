@@ -34,3 +34,31 @@ test('S32 동점, 표준편차 0',()=>{
   assert.deepEqual(list.map(s=>s.gradeRank),[1,1,3]);
   assert.deepEqual(list.map(s=>s.zRank),[1,1,undefined]);
 });
+
+const { roster, constraints, assign, promotion } = require('../lib/promotion');
+function fake() {
+  return { work:{grade:2}, student:[17,18,19,20].map(n=>({student_no:String(10100+n),name:'학생0'+n,gender:n%2?'남':'여'})),
+    subject:[{id:1,name:'화학Ⅱ',semester:2,group:'2학기'}],enrollment:[{student_no:'10117',subject_id:1}] };
+}
+const ranked=()=>ranking({rows:[mark]});
+test('S33 신청만 있는 학생과 과학 점검',()=>{
+  const {list,subjects}=roster(fake(),ranked());
+  assert.equal(list.length,4);
+  assert.equal(subjects[0].sum,2);
+  assert.deepEqual(list[0].science,['화학Ⅱ']);
+});
+const rules={count:2,limits:{'2학기 · 화학Ⅱ':[1]},pairs:[['10117','10118']]};
+test('S34 조건 교집합과 잘못된 분리',()=>{
+  const d=roster(fake(),ranked());
+  constraints(d,rules);
+  assert.deepEqual(d.list[0].allowed,[1]);
+  assert.throws(()=>constraints(d,{pairs:[['10117','10117']]}));
+});
+test('S35 분리와 불가능 조건',()=>{
+  const d=roster(fake(),ranked());
+  const plan=assign(d.list,constraints(d,rules));
+  assert.equal(plan['10118'],2);
+  assert.equal(plan['10117'],1);
+  const r=promotion(fake(),ranked(),{},'assign',{...rules,limits:{...rules.limits,남:[2]}});
+  assert.equal(r.list[0].problem,'미배정');
+});
