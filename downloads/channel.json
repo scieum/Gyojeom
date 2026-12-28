@@ -1,4 +1,4 @@
 {
-  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.2.1\",\"bytes\":120245091,\"sha256\":\"dd67e09e97443b585b76fc83b3faee127ce7748c8f2e6f906e5fe87cfdbd8c27\",\"notes\":\"설치 화면에서 바탕 화면 바로가기와 .gyojeom 파일 연결을 선택할 수 있습니다. 연결된 작업 파일을 더블클릭하면 교점에서 열립니다.\"}",
-  "signature": "VOm21/NZ5WgKh764aqemzutNhVo8LSzJrwgFxQB7Urht8E4tTZwW8nSybCHOO0GP0KjPhe8SMgIhYMN5p7TSAA=="
+  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.3.0\",\"bytes\":120250677,\"sha256\":\"f78554a930a48d7f1a32462dfd7af9e34da46b401363354f5b75af26fe4fe1d8\",\"notes\":\"최근 작업에서 백업과 자료 공유를 열어 보세요. 학교 설정·작업·편제표를 암호화해 새 폴더에 복원하고, 다른 선생님과 읽기 전용 공유본을 주고받으며 변경 내역을 확인할 수 있습니다.\"}",
+  "signature": "06divMqNtQHQAiEteYsyQFXqgpi7IegIyZP3kTwEwTHX/R4vmJ8KCvfjdOzhaA7fu4Q01K2aNHQEQQLyQHaiAg=="
 }
