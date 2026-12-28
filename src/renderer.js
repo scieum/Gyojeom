@@ -249,7 +249,7 @@ async function renderSide(snapshot) {
     <hr class="my-2 border-[#e0e0e0]">
     ${MORE.map(item).join('')}
     <a href="${nextHref}" id="nav-next" class="mt-auto rounded-lg px-2 py-2 text-[12px] text-gray-600 hover:bg-white/60">다음: ${esc(nextText)} →</a>
-    <p id="save-state" class="px-2 pb-1 text-[12px] text-gray-600" title="고칠 때마다 작업 파일에 바로 저장해요"><span class="text-[#2f9e44]">●</span><span class="save-label"> 저장됨</span></p>`;
+    <p id="save-state" class="px-2 pb-1 text-[12px] text-gray-600" title="고칠 때마다 작업 파일에 바로 저장해요"><span class="inline-block h-1.5 w-1.5 rounded-full bg-[#2f9e44] align-middle" aria-hidden="true"></span><span class="save-label"> 저장됨</span></p>`;
   ui.sidebar();
   side.hidden = false;
   // 작업 고르기: 최근 작업 목록에서 바로 바꾸기

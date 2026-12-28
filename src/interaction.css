@@ -18,15 +18,14 @@ button:not(:disabled),summary,select:not(:disabled) { cursor:pointer }
 #side-toggle:hover { background:white }
 #side a[id] { white-space:nowrap; position:relative }
 #side.compact { width:48px }
-#side.compact .rail-head { flex:none; flex-direction:column; gap:4px }
+#side.compact .rail-head { flex:none; flex-direction:column; gap:8px }
 #side.compact .rail-head a { width:32px; height:32px; align-items:center; padding:6px; overflow:hidden }
 #side.compact .rail-head .gyo-logo img { visibility:hidden }
 #side.compact #side-toggle svg { transform:rotate(180deg) }
 #side.compact .gyo-nav-label { font-size:0; gap:0 }
-#side.compact [id^="nav-count"] { position:absolute; top:-1px; right:1px; font-size:10px; line-height:12px; background:#fff; border-radius:4px }
-#side.compact :is(#nav-work,#nav-next) { font-size:0; display:grid; place-items:center; padding:0; height:32px }
-#side.compact #nav-work::after { content:""; width:20px; height:20px; background:url(brand/files/gyojeom.svg) center/contain no-repeat }
-#side.compact #nav-next::after { content:"→"; font-size:18px }
+/* 접힌 시안(147:1567): 로고 · 펼치기 · 찾기 · 메뉴 아이콘 · 저장 점만. 작업 고르기·다음 할 일·남은 일 숫자는 펼쳤을 때만 */
+#side.compact :is(div:has(> #nav-work), #nav-next, [id^="nav-count"]) { display:none }
+#side.compact #save-state { margin-top:auto; height:32px; display:grid; place-items:center; padding:0 }
 #side:not(.compact) #nav-next { white-space:normal }
 #tour-open,#intro button,#tour button { font-size:13px; font-weight:600; border-radius:8px; min-height:32px; padding:4px 12px }
 #tour-open { margin-left:auto }

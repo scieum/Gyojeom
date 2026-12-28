@@ -200,6 +200,18 @@ const CASES = [
       await ctx.page.mouse.move(5, 715);
     },
   },
+  {
+    // 접힌 사이드바(피그마 261:18244, 부품 147:1567): 로고 · 펼치기 · 찾기 · 메뉴 아이콘 · 저장 점. 사이드바 칸만 본다
+    name: 'sidebar-compact', ref: 'sidebar-compact.png', max: 0.021, region: { x: 0, y: 0, width: 48, height: 720 },
+    async setup(ctx) {
+      if (!current) await CASES[0].setup(ctx);
+      await go(ctx.page, '#/curriculum');
+      await ctx.page.locator('#curriculum-table').waitFor();
+      if (!(await ctx.page.locator('#side.compact').count())) await ctx.page.click('#side-toggle');
+      await ctx.page.mouse.move(500, 715);
+    },
+    async after(ctx) { if (await ctx.page.locator('#side.compact').count()) await ctx.page.click('#side-toggle'); }, // 접힘은 다음에도 남으니 되돌린다
+  },
 ];
 
 const only = process.argv[2];
@@ -241,6 +253,7 @@ try {
     fs.writeFileSync(shotFile, shot);
     fs.writeFileSync(diffFile, Buffer.from(r.png, 'base64'));
     results.push({ ...c, ratio: r.ratio, shotFile, diffFile });
+    await c.after?.(ctx);
     console.log(`${r.ratio <= c.max ? 'OK  ' : 'FAIL'} ${c.name}: 다른 픽셀 ${(r.ratio * 100).toFixed(2)}% (기준 ${(c.max * 100).toFixed(1)}% 이하)\n     화면 ${shotFile}\n     차이 ${diffFile}`);
   }
 } finally {
