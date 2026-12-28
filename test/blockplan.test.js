@@ -69,3 +69,22 @@ test('S52 조건 ④: 학교지정 과목 학급 수 × 학점 ≤ 교사 수 ×
   const ok = p.candidates(group, { budget: 13, fixed: fixed(3) }).ok[0];
   assert.deepEqual([ok.label, ok.tight.name], ['5·4·4', '국어']);
 });
+
+test('S52 조건 ⑤ (교육청 규칙): 타임마다 이동반 수 ≥ 기준반(학급) 수', () => {
+  const sub = (credit, classes, teachers) => ({ name: `${credit}학점${classes}`, credit, classes, teachers });
+  // 예시 1 그룹: 4학점 과목 분반 4개씩, 2학점 과목 분반 1개씩, 학급 4개
+  const g1 = { min: 2, max: 4, credits: 8, subjects: [sub(4, 4), sub(4, 4), sub(4, 4), sub(2, 1), sub(2, 1), sub(2, 1)] };
+  const r1 = p.candidates(g1, { budget: 12, baseClasses: 4 });
+  assert.deepEqual(find(r1.rejected, '4·4·2').reasons, ['타임마다 이동반이 4개(학급 수) 이상이어야 하는데, C타임에는 3개만 열 수 있어요']);
+  assert.ok(find(r1.ok, '4·4(2+2)'));
+  assert.ok(find(p.candidates(g1, { budget: 12 }).ok, '4·4·2')); // 규칙을 끄면 그대로 남음
+  // 분반 합이 모자람: 분반 10개, 학급 4개, 타임 3개 → 12개 필요
+  const g2 = { min: 3, max: 3, credits: 12, subjects: [sub(5, 2), sub(4, 2), sub(4, 2), sub(4, 2), sub(3, 2)] };
+  assert.match(find(p.candidates(g2, { budget: 13, baseClasses: 4 }).rejected, '5·4·4').reasons.join(), /분반이 모두 10개라 타임 3개에 4개씩/);
+  // 교사 수가 적으면 그 시간에 열 수 있는 분반도 준다
+  assert.deepEqual(p.baseClassRule({ subjects: [sub(4, 4, 1), sub(4, 4, 2)] }, [{ width: 4, split: false }], 4), ['타임마다 이동반이 4개(학급 수) 이상이어야 하는데, A타임에는 3개만 열 수 있어요']);
+  // 개설반수를 모르면 보지 않고 알려 줌
+  const g3 = { min: 3, max: 3, credits: 12, subjects: subjects(5, 4, 4, 4, 3) };
+  const r3 = p.candidates(g3, { budget: 13, baseClasses: 4 });
+  assert.deepEqual([r3.ok[0].label, r3.notes.length], ['5·4·4', 1]);
+});
