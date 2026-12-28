@@ -1,0 +1,50 @@
+import { _electron as electron } from 'playwright-core';
+import {prepare,go} from './check-helpers.mjs';
+import {makeEnrollXlsx,makeCurriculumXlsx,makePromoteXlsx} from './fixtures.js';
+import path from 'node:path';
+import fs from 'node:fs';
+import os from 'node:os';
+import assert from 'node:assert/strict';
+const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'gyojeom-preview-'));
+const app=await electron.launch({executablePath:path.resolve(process.argv[2]),env:{...process.env,GYOJEOM_USER_DATA:path.join(tmp,'userdata')}});
+try {
+  const page=await app.firstWindow();
+  page.setDefaultTimeout(10000);
+  page.on('pageerror',err=>console.error(err.message));
+  assert.ok(await app.evaluate(({app})=>app.isPackaged));
+  await app.evaluate(({dialog})=>{
+    globalThis.files=[];
+    dialog.showOpenDialog=async()=>({canceled:false,filePaths:[globalThis.files.shift()]});
+  });
+  const queue=paths=>app.evaluate((_,items)=>globalThis.files.push(...items),paths);
+  const enrollFile=path.join(tmp,'수강신청.xlsx'),promoteFile=path.join(tmp,'진급자료.xlsx'),curr=path.join(tmp,'편제표.xlsx');
+  await makeEnrollXlsx(enrollFile);
+  await makePromoteXlsx(promoteFile);
+  await makeCurriculumXlsx(curr);
+  const snap=async name=>{
+    await page.mouse.move(1,1);
+    await page.waitForTimeout(420);
+    await page.screenshot({path:'website/assets/'+name+'.png'});
+  };
+  await prepare({page,tmp,queue},'assign',{enrollFile,promoteFile,blocks:['6','6']});
+  await snap('assignment');
+  await go(page,'#/work/headcount');
+  await page.waitForSelector('#headcount-kind');
+  await snap('headcount');
+  await page.click('#nav-curriculum');
+  await queue([curr]);
+  await page.click('#curriculum-import');
+  await page.waitForSelector('#curriculum-table');
+  await snap('curriculum');
+  await page.click('#nav-promote');
+  await page.click('#rules');
+  await page.fill('#count','8');
+  await page.click('#assign');
+  await page.waitForFunction(()=>document.querySelector('#task-body')?.innerText.includes('미배정')===false);
+  await page.click('#rooms');
+  await page.waitForSelector('#room-summary');
+  await snap('rooms');
+  await page.click('#nav-exam');
+  await page.waitForSelector('#save-rooms');
+  console.log('Packaged app checked using 201 generated students.');
+}finally{await app.close();}
