@@ -941,6 +941,11 @@ function route() {
   else if (h === '#/curriculum') showCurriculum();
   else if (h === '#/curriculum/groups') showCurriculumGroups();
   else if (h === '#/curriculum/standards') showCurriculumStandards();
+  else if (h === '#/promote' && current) {
+    import('./school.mjs').then(({ openPanel }) => {
+      if (location.hash === h && current) openPanel({ app, path:current.filePath, esc, btn, btnGhost, workHeader, renderSide }, h.slice(2));
+    });
+  }
   else if (h in SOON) showSoon(SOON[h]);
   else showHome();
   pendingStudent = undefined;

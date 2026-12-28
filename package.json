@@ -30,6 +30,9 @@
     "check:s21": "npm run css && node scripts/check-s21.mjs",
     "check:s22": "npm run css && node scripts/check-s22.mjs",
     "check:s23": "npm run css && node scripts/check-s23.mjs",
+    "check:s30": "node --test --test-name-pattern=S30 test/school.test.js",
+    "check:s31": "node --test --test-name-pattern=S31 test/school.test.js",
+    "check:s32": "node --test --test-name-pattern=S32 test/school.test.js",
     "check:design": "node scripts/check-design.mjs"
   },
   "devDependencies": {
