@@ -41,14 +41,16 @@ try {
   const folder = path.join(out, '나이스_학생편성_2027학년도_3학년');
   const files = fs.readdirSync(folder);
   const doc = JSON.parse(fs.readFileSync(workFile, 'utf8'));
-  assert.equal(files.length, doc.section.length);
-  assert.match(await page.locator('#neis-saved').innerText(), new RegExp(`파일 ${files.length}개`));
+  assert.equal(files.length, doc.section.length + 1); // 이동반 파일 + 00_올리기_목록.xlsx
+  assert.ok(files.includes('00_올리기_목록.xlsx'));
+  assert.match(await page.locator('#neis-saved').innerText(), new RegExp(`파일 ${doc.section.length}개`));
 
   // 파일 하나를 열어 칸과 값이 양식대로인지 본다
   const sec = doc.section[0];
   const subj = doc.subject.find((s) => s.id === sec.subject_id);
-  const name = `${subj.group}_${subj.name}-${sec.index}반.xlsx`;
-  assert.ok(files.includes(name), name);
+  const name = files.find((f) => f.endsWith(`_${subj.name}_${sec.index}반.xlsx`) && f.includes(subj.group));
+  assert.ok(name, `${subj.name} ${sec.index}반 파일`);
+  assert.match(name, /^\d{2}_/); // 올리는 순서 번호
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.readFile(path.join(folder, name));
   const rows = [];
@@ -64,7 +66,14 @@ try {
     assert.equal(Number(r[5]), st.new_class);
     assert.equal(Number(r[6]), st.new_number);
   }
-  ok(`2: 파일 ${files.length}개 저장, "${name}"에 학생 ${members.length}명이 진급반·번호로 들어감`);
+  // 올리기 체크리스트: 표시하면 작업 파일에 남는다
+  await page.locator('#neis-checklist').waitFor();
+  assert.equal(await page.locator('.neis-done').count(), doc.section.length);
+  await page.locator('.neis-done').first().check();
+  await page.waitForFunction((n) => document.getElementById('neis-progress').textContent === `1/${n}`, doc.section.length);
+  const again = JSON.parse(fs.readFileSync(workFile, 'utf8'));
+  assert.equal(again.work.neis_export.done.length, 1);
+  ok(`2: 파일 ${doc.section.length}개 + 올리기 목록 저장, 체크리스트 표시가 작업 파일에 남음, "${name}"에 학생 ${members.length}명이 진급반·번호로 들어감`);
 
   // 3) 같은 곳에 다시 저장하면 덮어쓸지 묻고, 넣은 값은 다음에도 남아 있다
   await queue([out], [1]);

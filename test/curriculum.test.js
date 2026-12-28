@@ -182,3 +182,35 @@ test('S26: 교육청 제출 파일(세로·가로·점검표)과 시수취합용
   assert.deepEqual(rows.find((r) => r[3] === '공통국어1'), [2025, '1-1', '공통과목', '공통국어1', 4, '지정', 8, '국어', '2025학년도 1학기', '국어', null]);
   assert.deepEqual(rows.find((r) => r[3] === '화학'), [2025, '2-1', '일반선택', '화학', 4, '선택', 2, '과학', '2026학년도 1학기', '과학', '2-1 A그룹 택2']);
 });
+
+test('S27: 한 학년도의 1~3학년 편제표 — 학년마다 그 입학년도 편제표의 두 학기', async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'year-'));
+  const f = path.join(tmp, 'c27.xlsx');
+  await makeCurriculumXlsx(f);
+  c.writeCurriculum(path.join(dir, '2026학년도_입학_편제표.gyojeom'), c.newCurriculum(2026, await c.readCurriculumFile(f), 'c27.xlsx'));
+  const y1 = c.emptyCurriculum(2027);
+  c.upsertSubject(y1, { area: '학교지정', category: '국어', type: '공통과목', name: '공통국어1', credit: 4, sems: [4, 0, 0, 0, 0, 0] });
+  c.writeCurriculum(path.join(dir, '2027학년도_입학_편제표.gyojeom'), y1);
+  const [g1, g2, g3] = c.yearView(dir, 2027);
+  assert.deepEqual([g1.entryYear, g1.sems, g1.school.map((x) => x.name), g1.totals], [2027, ['1-1', '1-2'], ['공통국어1'], [4, 0]]);
+  assert.deepEqual([g2.entryYear, g2.sems, g2.totals], [2026, ['2-1', '2-2'], [12, 4]]);
+  assert.deepEqual(g2.groups.map((g) => [g.name, g.half, g.credits]), [['2-1 A그룹', 0, 8], ['2-2 B그룹', 1, 4]]);
+  assert.deepEqual([g3.entryYear, g3.found], [2025, false]);
+});
+
+test('S28: 수강신청 결과와 편제표 맞춰 보기 — 편제표에 없는 과목, 학기가 다른 과목, 신청 파일에 없는 선택 과목', () => {
+  const cur = c.emptyCurriculum(2025);
+  cur.groups.push({ name: '3-1 A그룹', sem: 4, min: 2, max: 2, credits: 8 }, { name: '3-2 B그룹', sem: 5, min: 1, max: 1, credits: 4 });
+  const sel = (name, group) => c.upsertSubject(cur, { area: '학생선택', group, category: '과학', type: '일반선택', name, credit: 4, sems: [0, 0, 0, 0, 0, 0] });
+  sel('물리학 II', '3-1 A그룹'); sel('화학', '3-1 A그룹'); sel('기하', '3-1 A그룹'); sel('생명과학', '3-2 B그룹');
+  const enroll = [
+    { name: '물리학Ⅱ', semester: 1 }, { name: '화 학', semester: 1 }, // 띄어쓰기·로마 숫자 차이는 같은 과목
+    { name: '기하', semester: 2 }, // 편제표는 3-1
+    { name: '확률과 통계', semester: 1 }, // 편제표에 없음
+  ];
+  const m = c.matchEnrollment(cur, enroll, 3);
+  assert.deepEqual(m.sems, ['3-1', '3-2']);
+  assert.deepEqual(m.missing, ['확률과 통계']);
+  assert.deepEqual(m.otherSem, [{ name: '기하', asked: '3-2', plan: '3-1' }]);
+  assert.deepEqual(m.notEnrolled, [{ name: '생명과학', group: '3-2 B그룹' }]);
+});

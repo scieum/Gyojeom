@@ -33,6 +33,8 @@
     "check:s24": "npm run css && node scripts/check-s24.mjs",
     "check:s25": "npm run css && node scripts/check-s25.mjs",
     "check:s26": "npm run css && node scripts/check-s26.mjs",
+    "check:s27": "npm run css && node scripts/check-s27.mjs",
+    "check:s28": "npm run css && node scripts/check-s28.mjs",
     "check:design": "node scripts/check-design.mjs"
   },
   "devDependencies": {
