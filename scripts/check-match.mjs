@@ -5,11 +5,18 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { launch, newWork, go } from './check-helpers.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const refDir = path.join(root, 'docs/design/run/match');
+// 피그마 시안은 IBM Plex Sans KR, 앱은 Pretendard(사용자 결정)다. 이 검사에서만 앱을 시안 글꼴로 그려 글자 모양 차이를 빼고
+// 배치·크기·색 차이만 센다 (기준은 그대로 2.1%). 이 환경의 피그마에 Pretendard가 없어 시안 쪽을 바꾸지 못한다.
+// shortcut: 피그마 시안 글꼴을 Pretendard로 바꾸고 그림을 다시 받으면 이 덮어쓰기를 지운다.
+const PLEX = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fonts');
+const plexCss = [[400, 'Regular'], [500, 'Medium'], [600, 'SemiBold'], [700, 'Bold']].map(([w, n]) =>
+  `@font-face{font-family:"Match Plex";font-weight:${w};src:url("${pathToFileURL(path.join(PLEX, `IBMPlexSansKR-${n}.woff2`)).href}")}`).join('')
+  + '*{font-family:"Match Plex",sans-serif!important}';
 const TOL = 48; // 한 픽셀에서 RGB 중 가장 큰 차이가 이보다 크면 '다름'
 // 작업 판(사이드바 오른쪽) 중 제목 줄 아래. 제목 줄 탭은 사용자 결정으로 시안보다 많아 따로 본다
 const PANEL = { x: 181, y: 57, width: 810, height: 654 };
@@ -170,8 +177,7 @@ const CASES = [
     },
   },
   {
-    // shortcut: 시안은 IBM Plex, 앱은 Pretendard라 좁은 과목 칸의 줄바꿈이 달라 4%대. 피그마 시안 글꼴을 Pretendard로 바꾸고 그림을 새로 받으면 pending을 지운다
-    name: 'curriculum-year', ref: 'curriculum-year.png', max: 0.021, region: PANEL, pending: '시안 글꼴을 Pretendard로 바꾸면 켬',
+    name: 'curriculum-year', ref: 'curriculum-year.png', max: 0.021, region: PANEL,
     async setup(ctx) {
       if (!current) await CASES[0].setup(ctx);
       for (const [entry, cur] of Object.entries(yearFixtures())) fs.writeFileSync(path.join(path.dirname(current), `${entry}학년도_입학_편제표.gyojeom`), JSON.stringify(cur));
@@ -181,8 +187,8 @@ const CASES = [
     },
   },
   {
-    // 시안 '/work/export'(136:3464, D7): 확정한 3학년 편성(시험 자료 201명) + 편제표. 나이스 학생편성은 아직 저장 전
-    name: 'export', ref: 'export.png', max: 0.021, region: PANEL, pending: '시안 글꼴을 Pretendard로 바꾸면 켬 (배치는 맞음, 2026-12-29 글자 모양 차이로 2.85%)',
+    // 시안 '/work/export'(136:3464, D7): 확정한 3학년 편성(시험 자료 201명) + 편제표 7줄. 나이스 학생편성은 아직 저장 전
+    name: 'export', ref: 'export.png', max: 0.021, region: PANEL,
     async setup(ctx) {
       const { prepare } = await import('./check-helpers.mjs');
       const { createRequire } = await import('node:module');
@@ -209,12 +215,15 @@ process.env.GYOJEOM_MATCH = '1'; // 피그마처럼 회색 글자 다듬기 (mai
 const ctx = await launch('match');
 const { app, page, tmp } = ctx;
 const results = [];
+let plexOn = false;
 try {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1000, 720));
   await page.waitForFunction(() => window.innerWidth === 1000 && window.innerHeight === 720);
   for (const c of CASES.filter((x) => !only || x.name === only)) {
     if (c.pending && !only) { console.log(`SKIP ${c.name}: ${c.pending}`); continue; }
     await c.setup(ctx);
+    // 화면 보안 규칙(CSP)이 덧붙인 <style>을 막으므로 Electron insertCSS로 넣는다 (화면마다 한 번)
+    if (!plexOn) { await app.evaluate(({ BrowserWindow }, css) => BrowserWindow.getAllWindows()[0].webContents.insertCSS(css), plexCss); plexOn = true; }
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(300);
     if (process.env.PROBE) console.log(c.name, await page.evaluate(process.env.PROBE)); // 크기 재기용: PROBE='자바스크립트 식'

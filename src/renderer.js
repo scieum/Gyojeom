@@ -1165,15 +1165,15 @@ async function showCurriculumYear() {
     if (!g.found) return `<div class="year-card gyo-ccard flex flex-col border-dashed p-4" data-grade="${g.grade}"><h3 class="text-[16px] font-bold">${g.grade}학년</h3><p class="text-[12px] text-[#707070]">${g.entryYear}학년도 입학</p>
         <p class="year-missing mt-4 text-[13px] text-[#707070]">이 폴더에 ${g.entryYear}학년도 입학 편제표가 없어요. 그 입학년도 작업에서 편제표를 만들거나, 같은 폴더에 편제표 파일을 넣어 주세요.</p></div>`;
     const count = g.school.length + g.groups.reduce((a, x) => a + x.subjects.length, 0);
-    const school = g.school.map((x, i) => `<tr>${i === 0 ? `<td rowspan="${g.school.length}" class="year-area ${line} border-r border-[#e0e0e0] pl-2 align-top"><div class="gyo-stick pt-2">학교<br>지정</div></td><td rowspan="${g.school.length}" class="${line}"></td>` : ''}
+    const school = g.school.map((x, i) => `<tr>${i === 0 ? `<td rowspan="${g.school.length}" class="year-area ${line} border-r border-[#e0e0e0] pl-2 align-top"><div class="gyo-stick">학교<br>지정</div></td><td rowspan="${g.school.length}" class="${line}"></td>` : ''}
         <td class="${line} py-2 pl-2">${esc(x.name)}${x.note ? ` <span class="text-[11px] text-[#d97757]">*${esc(x.note)}</span>` : ''}</td>${x.credits.map((n) => `<td class="${line} text-center tabular-nums">${n || ''}</td>`).join('')}<td class="${line}"></td></tr>`).join('');
     const total = g.groups.reduce((a, x) => a + x.subjects.length, 0);
     let first = true;
     const groups = g.groups.map((gr, gi) => gr.subjects.map((name, k) => {
       const head = k === 0;
-      const area = first && head ? `<td rowspan="${total}" class="year-area ${line} border-r border-[#e0e0e0] pl-2 align-top"><div class="gyo-stick pt-2">학생<br>선택</div></td>` : '';
+      const area = first && head ? `<td rowspan="${total}" class="year-area ${line} border-r border-[#e0e0e0] pl-2 align-top"><div class="gyo-stick">학생<br>선택</div></td>` : '';
       if (head) first = false;
-      return `<tr>${area}${head ? `<td rowspan="${gr.subjects.length}" class="${line} pl-2 align-top text-[13px] font-semibold"><div class="pt-2">${esc(gr.name.replace(/^[123]-[12]\s*/, ''))}</div></td>` : ''}
+      return `<tr>${area}${head ? `<td rowspan="${gr.subjects.length}" class="year-group ${line} pl-2">${esc(gr.name.replace(/^[123]-[12]\s*/, ''))}</td>` : ''}
         <td class="${line} py-2 pl-2">${esc(name)}</td>${head ? [0, 1].map((h) => `<td rowspan="${gr.subjects.length}" class="${line} ${h === gr.half ? `year-pick ${GBG[gi % GBG.length]}` : ''} text-center font-semibold">${h === gr.half ? `${pick(gr)}<div class="tabular-nums">${gr.credits}</div>` : ''}</td>`).join('') + `<td rowspan="${gr.subjects.length}" class="${line}"></td>` : ''}</tr>`;
     }).join('')).join('');
     return `<div class="year-card gyo-ccard flex min-h-0 flex-col overflow-hidden" data-grade="${g.grade}">
@@ -2009,10 +2009,10 @@ async function showExport(result) {
     exam: [{ id: 'x-exam', icon: 'roster', title: '고사 출석부', state: 'go', button: '열기', sub: '고사 화면에서 시험 시간마다 저장해요' }],
     curriculum: [
       ...[['vertical', '세로 편제표'], ['horizontal', '가로 편제표'], ['student', '학생용 편제표']].map(([k, t]) => ({ id: 'x-view-' + k, icon: 'report', title: t, state: cur ? 'ok' : 'none', button: '저장', sub: cur ? 'PDF · HWPX' : '편제표를 먼저 올려요' })),
-      { id: 'x-intake', icon: 'excel', title: '입학생 3개년 편성표', state: !cur ? 'none' : d.curriculumIssues ? 'check' : 'ok', button: '저장', sub: !cur ? '편제표를 먼저 올려요' : d.curriculumIssues ? `미충족·지도 필요 ${d.curriculumIssues}건 확인` : '엑셀 · 입학생 3개년 편성표' },
+      { id: 'x-intake', icon: 'report', title: '입학생 3개년 편성표', state: !cur ? 'none' : d.curriculumIssues ? 'check' : 'ok', button: '저장', sub: !cur ? '편제표를 먼저 올려요' : d.curriculumIssues ? `미충족·지도 필요 ${d.curriculumIssues}건 확인` : '엑셀 · 입학생 3개년 편성표' },
       { id: 'x-submit', icon: 'excel', title: '검토용 편제표·점검표', state: cur ? 'ok' : 'none', button: '저장', sub: cur ? '엑셀 · 세로·가로·점검표 3개 시트' : '편제표를 먼저 올려요' },
       { id: 'x-hours', icon: 'excel', title: '시수 취합 파일', state: cur ? 'ok' : 'none', button: '저장', sub: cur ? '엑셀' : '편제표를 먼저 올려요' },
-      { id: 'x-neis-cur', icon: 'neis', title: '나이스 편제 입력 자료', state: cur ? 'ok' : 'none', button: '저장', sub: cur ? '엑셀 · 직접 입력 참고용' : '편제표를 먼저 올려요' },
+      { id: 'x-neis-cur', icon: 'excel', title: '나이스 편제 입력 자료', state: cur ? 'ok' : 'none', button: '저장', sub: cur ? '엑셀 · 직접 입력 참고용' : '편제표를 먼저 올려요' },
     ],
   };
   const all = Object.values(rows).flat();

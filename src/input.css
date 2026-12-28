@@ -107,8 +107,10 @@ body.ai-meter-on .gyo-full { height: calc(100vh - 46px); }
 #app .gyo-ctable td { height: 32px; padding-top: 0; padding-bottom: 0; border-bottom: 1px solid #e0e0e0; font-size: 13px; }
 /* 학년도 보기 (피그마 /curriculum/year): 카드 안 표, 머리 32 · 줄 37 */
 #app .gyo-ytable th { height: 32px; padding-top: 0; padding-bottom: 0; background: #f3f3f3; font-size: 12px; font-weight: 400; color: #707070; position: sticky; top: 0; z-index: 1; }
-#app .gyo-ytable td { height: 37px; padding-top: 8px; padding-bottom: 8px; font-size: 14px; line-height: 20px; word-break: keep-all; }
+#app .gyo-ytable td { height: 37px; padding-top: 8px; padding-bottom: 8px; font-size: 13px; line-height: 20px; vertical-align: top; }
+#app .gyo-ytable td.year-pick { vertical-align: middle; }
 #year-view .overflow-y-auto::-webkit-scrollbar { width: 0; }
 #app select#year-pick { background-color: #f3f3f3; border: 0; height: 36px; }
 #app .gyo-ytable tr { border: 0; }
-#app .gyo-ytable .year-area { font-size: 12px; font-weight: 700; line-height: 16px; }
+#app .gyo-ytable { border-collapse: separate; border-spacing: 0; } /* 시안처럼 줄 선을 줄 안에 둔다 (합치면 다음 줄 글자가 1px 내려감) */
+#app .gyo-ytable .year-area, #app .gyo-ytable .year-group { font-size: 12px; font-weight: 600; line-height: 16.8px; } /* 시안: 12 · 600 · 줄 140% */
