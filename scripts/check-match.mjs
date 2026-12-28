@@ -217,6 +217,28 @@ const CASES = [
       await ctx.page.mouse.move(5, 715);
     },
   },
+  // 피그마 135:804, 290:16075·16216·16357. 실제 파일 처리는 check:backup에서 따로 확인.
+  ...['backup','backup-empty','backup-saved','backup-error'].map(name => ({
+    name, ref: name + '.png', max: 0.021, region: PANEL,
+    async setup(ctx) {
+      if (!current) await CASES[0].setup(ctx);
+      const usb = 'E:\\교점 백업\\2026입학_2학년.gyojeom';
+      const disk = 'D:\\학교\\백업\\2026입학_2학년.gyojeom';
+      const rows = ['27T18:30','20T17:05','15T16:40'].map((v,i) => ({
+        file:i === 1 ? disk : usb, at:new Date('2026-12-' + v).toISOString(),
+      }));
+      await ctx.app.evaluate(({ipcMain}, result) => {
+        ipcMain.removeHandler('work:backup');
+        ipcMain.handle('work:backup', () => result);
+      }, {rows:name === 'backup-empty' ? [] : rows, saved:name === 'backup-saved' ? usb : null,
+        error:name === 'backup-error' ? '학년도나 학년이 달라요. 2027학년도 2학년 백업을 골라 주세요.' : null});
+      await go(ctx.page, '#/work');
+      await ctx.page.waitForSelector('#work-title');
+      await go(ctx.page, '#/work/backup');
+      await ctx.page.waitForSelector('#backup-export');
+      await ctx.page.mouse.move(5,715);
+    },
+  })),
   {
     // 시안 '/work/export'(136:3464, D7): 확정한 3학년 편성(시험 자료 201명) + 편제표 7줄. 나이스 학생편성은 아직 저장 전
     name: 'export', ref: 'export.png', max: 0.021, region: PANEL,

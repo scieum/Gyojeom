@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('gyojeom', {
   openDetails: () => ipcRenderer.invoke('app:openDetails'),
   ai: (action, ...args) => ipcRenderer.invoke(`ai:${action}`, ...args), // status · set · login · cancel · install · ask · ping · usage
   curriculumAi: (action, ...args) => ipcRenderer.invoke(`curriculum:ai-${action}`, ...args), // file · prompt · draft · discard · save
+  backup: (file, action, index) => ipcRenderer.invoke('work:backup', file, action, index),
   transfer: (action, input) => ipcRenderer.invoke('transfer', action, input),
   listRecent: () => ipcRenderer.invoke('recent:list'),
   pickWork: () => ipcRenderer.invoke('work:pick'),

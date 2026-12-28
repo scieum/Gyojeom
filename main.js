@@ -103,7 +103,7 @@ function readCurriculumSafe(filePath, doc) {
   try { return curriculum.readCurriculum(curriculum.curriculumPath(filePath, doc.work)); } catch { return null; }
 }
 
-handle('work:get', (event, filePath) => {
+function workSummary(filePath) {
   const doc = w.readDoc(filePath);
   const cur = readCurriculumSafe(filePath, doc);
   const school = schoolInfo.readSchool(schoolPath());
@@ -121,7 +121,11 @@ handle('work:get', (event, filePath) => {
     curriculumIssues: cur ? curriculum.checkCurriculum(cur).filter((i) => i.status === 'fail' || i.status === 'guide').length : null,
     credits: studentCredits(doc, cur),
   };
-});
+}
+handle('work:get', (_, file) => workSummary(file));
+handle('work:backup', (event, file, action, index) => require('./lib/backup').backup({
+  home: app.getPath('userData'), dialog, win: BrowserWindow.fromWebContents(event.sender), validate: workSummary,
+}, file, action, index));
 
 // S9 편성안 확정 / 확정 풀기
 handle('work:confirm', (event, filePath, on) => {

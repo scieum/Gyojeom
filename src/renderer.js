@@ -2135,6 +2135,12 @@ function route() {
   else if (h === '#/curriculum/check') showCurriculumCheck();
   else if (h === '#/curriculum/view') showCurriculumView();
   else if (h === '#/curriculum/year') showCurriculumYear();
+  else if (h === '#/work/backup' && current) {
+    const item = current;
+    import('./backup.mjs').then(({ openBackup }) => {
+      if (location.hash === h && current === item) openBackup({ app, item, esc, btn, btnGhost, workHeader, banner, renderSide });
+    });
+  }
   else if (h === '#/work/versions' && current) {
     import('./versions.mjs').then(({openVersions})=>{
       if(location.hash===h&&current)openVersions({app,file:current.filePath,esc,btn,btnGhost,workHeader,checkUpdate});
