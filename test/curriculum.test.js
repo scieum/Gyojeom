@@ -137,7 +137,7 @@ test('S24: 점검 — 총 학점, 교과(군) 필수 범위, 공통 먼저, 운�
   assert.deepEqual([area.국어, area.수학, area.과학, area.한국사], [['8', 'ok'], ['8~12', 'ok'], ['4~8', 'fail'], ['0', 'fail']]); // 과학: A그룹 택2 중 기하 하나만 다른 교과
   assert.match(r['24'].detail, /체육이 없는 학기: 1-2/);
   assert.deepEqual(['22', '25', '28', '29a'].map((n) => r[n].status), ['ok', 'ok', 'ok', 'ok']);
-  assert.equal(r['23'].status, 'info'); // 기준표가 비면 참고만
+  assert.equal(r['23'].status, 'ok'); // 기준표가 비면 총론 기본값으로 봄
   assert.equal(r['27'].status, 'guide'); // 제2외국어 1과목
   assert.equal(r['27b'].status, 'ok'); // 일본어가 B그룹(선택)에 있어 선택권 있음
 
@@ -152,7 +152,7 @@ test('S24: 점검 — 총 학점, 교과(군) 필수 범위, 공통 먼저, 운�
   assert.match(r['25'].detail, /물리학\(4·3학점\)/);
   assert.match(r['28'].detail, /지구과학/);
   assert.match(r['29a'].detail, /영어 II/);
-  assert.match(r['23'].detail, /화학 4학점\(5~\)/);
+  assert.match(r['23'].detail, /화학 4학점\(5~5\)/);
 });
 
 test('S26: 교육청 제출 파일(세로·가로·점검표)과 시수취합용 파일', async () => {
@@ -215,4 +215,16 @@ test('S28: 수강신청 결과와 편제표 맞춰 보기 — 편제표에 없�
   assert.deepEqual(m.missing, ['확률과 통계']);
   assert.deepEqual(m.otherSem, [{ name: '기하', asked: '3-2', plan: '3-1' }]);
   assert.deepEqual(m.notEnrolled, [{ name: '생명과학', group: '3-2 B그룹' }]);
+});
+
+test('과목 기준표 기본값 — 2022 개정 총론 <표 3>·<표 5>', () => {
+  const r = (name, type, category = '국어') => Object.values(c.creditRule({ name, type, category }));
+  assert.deepEqual(r('공통국어1', '공통과목'), [4, 3, 4]);
+  assert.deepEqual(r('한국사1', '공통과목', '사회(역사/도덕 포함)'), [3, 3, 3]);
+  assert.deepEqual(r('과학탐구실험2', '공통과목', '과학'), [1, 1, 1]);
+  assert.deepEqual(r('문학', '일반선택'), [4, 3, 5]);
+  assert.deepEqual(r('체육1', '일반선택', '체육'), [3, 2, 4]);
+  assert.deepEqual(r('정보', '일반선택', '기술·가정/정보'), [4, 3, 5]);
+  assert.deepEqual(r('스포츠 문화', '진로선택', '체육'), [2, 1, 2]);
+  assert.deepEqual(r('전공 실무', '전문교과'), [null, null, null]);
 });
