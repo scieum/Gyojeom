@@ -248,10 +248,11 @@ async function renderSide(snapshot) {
     ${MENU.map(item).join('')}
     <hr class="my-2 border-[#e0e0e0]">
     ${MORE.map(item).join('')}
-    <a href="${nextHref}" id="nav-next" class="mt-auto rounded-lg px-2 py-2 text-[12px] text-gray-600 hover:bg-white/60">다음: ${esc(nextText)} →</a>
-    <p id="save-state" class="px-2 pb-1 text-[12px] text-gray-600" title="고칠 때마다 작업 파일에 바로 저장해요"><span class="inline-block h-1.5 w-1.5 rounded-full bg-[#2f9e44] align-middle" aria-hidden="true"></span><span class="save-label"> 저장됨</span></p>`;
+    <a href="${nextHref}" id="nav-next" title="다음: ${esc(nextText)}" class="mt-auto flex h-8 shrink-0 items-center justify-between gap-2 rounded-lg px-2 text-[12px] text-[#262626] hover:bg-white/60"><span class="truncate">다음: ${esc(nextText)}</span><span class="text-[#707070]">→</span></a>
+    <p id="save-state" class="mt-2 flex h-[25px] shrink-0 items-center gap-1 px-2 text-[12px] text-gray-600" title="고칠 때마다 작업 파일에 바로 저장해요"><span class="inline-block h-1.5 w-1.5 rounded-full bg-[#2f9e44] align-middle" aria-hidden="true"></span><span class="save-label"> 저장됨</span></p>`;
   ui.sidebar();
   side.hidden = false;
+  import('./ai.mjs').then((m) => m.paintSideJob(current?.filePath)); // AI가 편제표를 읽는 중·다 읽음 상자
   // 작업 고르기: 최근 작업 목록에서 바로 바꾸기
   const menu = document.getElementById('work-menu');
   const sw = document.getElementById('nav-work');
@@ -363,6 +364,8 @@ let curriculumSort = 'category'; // S21: 교과(군)순 / 학기순
 const chevron = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#707070" stroke-width="1.5" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg>';
 async function showCurriculum(error, edit) {
   if (!current) { location.hash = '#/'; return; }
+  // AI가 편제표를 읽는 중이거나 다 읽었으면 그 화면을 먼저 (다른 메뉴에 다녀와도 이어서)
+  if (!error && !edit && await (await import('./ai.mjs')).curriculumAiResume({ app, file: current.filePath, esc, btn, btnGhost, workHeader, done: (err) => showCurriculum(err) })) return;
   const [c, sc] = await Promise.all([window.gyojeom.getCurriculum(current.filePath), window.gyojeom.getSchool()]);
   if (readFailed(c)) return;
   const s = c.summary;

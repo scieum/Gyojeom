@@ -321,7 +321,59 @@ export async function plansAi({ file, result, r, weekly, base, semName, esc, btn
 }
 
 // ── 4번 시안: 다른 양식 편제표 읽기. 저장 전까지는 초안이고, 노란 칸은 AI가 자신 없거나 교점이 고친 칸 ──
-export async function curriculumAiRead({ app, file, esc, btn, btnGhost, workHeader, done }) {
+// 읽는 동안 다른 메뉴로 가도 계속 읽는다 (사용자 2026-12-29). 상태는 여기에만 두고 과목표·사이드바가 읽는다 (피그마 261:17219·261:17988·261:18116)
+let job = null; // { file, name, key, started, status: 'reading' | 'done' | 'error', d, error }
+let sideFile = null;
+const ctxOf = new Map(); // 파일별로 마지막 과목표 화면 정보 (다 읽으면 그 화면에 바로 그린다)
+const onCurriculum = (file) => location.hash === '#/curriculum' && job?.file === file && document.getElementById('curriculum-ai-wait');
+
+// 사이드바 상자: 읽는 중(막대) / 다 읽음(확인하기) / 못 읽음. 지금 연 작업의 것만 보인다
+export function paintSideJob(file = sideFile) {
+  sideFile = file;
+  const side = document.getElementById('side');
+  side?.querySelector('#side-ai-job')?.remove();
+  if (!side || !job || job.file !== file || side.hidden) return;
+  const text = job.status === 'reading' ? ['AI가 편제표를 읽는 중', '<span class="ai-job-bar"><i class="gyo-progress"></i></span>']
+    : job.status === 'done' ? ['편제표를 다 읽었어요', '<span class="text-[12px] text-[#4c6ef5]">확인하기 →</span>']
+    : ['편제표를 읽지 못했어요', '<span class="text-[12px] text-[#e03131]">이유 보기 →</span>'];
+  const box = document.createElement('a');
+  box.href = '#/curriculum'; box.id = 'side-ai-job'; box.className = `ai-job ai-job-${job.status}`;
+  box.title = text[0];
+  box.innerHTML = `<span class="ai-job-art">${appearance.art('icon', 28)}</span><span class="ai-job-text"><b>${text[0]}</b>${text[1]}</span>`;
+  (side.querySelector('#nav-next') ?? side.querySelector('#save-state'))?.before(box);
+}
+
+function waitScreen({ app, esc, btnGhost, workHeader, done }) {
+  app.innerHTML = `<section class="gyo-full">${workHeader('편제표')}<div id="curriculum-ai-wait" class="ai-wait" aria-live="polite">
+    <div class="ai-wait-art">${appearance.art('inspect', 150)}</div>
+    <p class="ai-wait-title">AI가 편제표를 읽고 있어요</p>
+    <p class="ai-wait-sub">과목이 많으면 1~3분쯤 걸려요. 다른 메뉴로 가도 계속 읽어요.</p>
+    <div class="ai-wait-bar"><i class="gyo-progress"></i></div>
+    <p class="ai-wait-file">${esc(job.name)} · ${NAMES[job.key]}로 읽는 중 · <span id="ai-wait-time">0:00</span></p>
+    <button type="button" id="curriculum-ai-stop" class="${btnGhost}">그만 읽기</button></div></section>`;
+  const clock = () => {
+    const t = document.getElementById('ai-wait-time');
+    if (!t || job?.status !== 'reading') return;
+    const sec = Math.floor((Date.now() - job.started) / 1000);
+    t.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    setTimeout(clock, 1000);
+  };
+  clock();
+  document.getElementById('curriculum-ai-stop').onclick = () => { job = null; paintSideJob(); window.gyojeom.ai('cancel'); done(); };
+}
+
+// 과목표에 들어올 때: 읽는 중이면 기다림 화면, 다 읽었으면 초안 확인, 못 읽었으면 이유를 보여 주고 끝낸다. 할 것이 없으면 false
+export async function curriculumAiResume(ctx) {
+  ctxOf.set(ctx.file, ctx);
+  if (!job || job.file !== ctx.file) return false;
+  if (job.status === 'reading') { waitScreen(ctx); return true; }
+  if (job.status === 'error') { const e = job.error; job = null; paintSideJob(); ctx.done(e); return true; }
+  draftScreen(ctx, job.d, job.name);
+  return true;
+}
+
+export async function curriculumAiRead(ctx) {
+  const { file, esc, btn, btnGhost, done } = ctx;
   const cur = window.gyojeom.curriculumAi;
   const key = await who();
   if (!key) { location.hash = '#/settings/ai'; return; }
@@ -333,14 +385,27 @@ export async function curriculumAiRead({ app, file, esc, btn, btnGhost, workHead
   const text = `${await cur('prompt', file)}\n${picked.pdf ? '같은 폴더의 편제표.pdf 파일을 읽어서 바꿔 주세요.' : picked.text}`;
   const count = picked.pdf ? `${picked.name} · PDF ${Math.ceil(picked.size / 1024).toLocaleString()}KB를 그대로 붙여요` : `${picked.name} · 글 ${picked.text.length.toLocaleString()}자 · 긴 숫자는 가렸어요`;
   const note = picked.pdf ? 'PDF 안의 내용은 그대로 가요. 학생 정보가 없는 편제표인지 확인해 주세요.' : '';
-  if (!(await sendBox({ key: picked.pdf ? 'claude' : key, purpose: '예전 양식 편제표를 교점 편제표로 바꿔 달라고 해요.', text, count, note, esc, btn, btnGhost }))) return;
-  app.innerHTML = `<section>${workHeader('편제표')}<div id="curriculum-ai-wait" class="gyo-note m-6 py-6" aria-live="polite"><p class="font-semibold">AI가 편제표를 읽고 있어요…</p><p class="text-[#707070]">과목이 많으면 1~3분쯤 걸려요. 다른 메뉴로 가도 괜찮아요.</p></div></section>`;
+  const sendKey = picked.pdf ? 'claude' : key;
+  if (!(await sendBox({ key: sendKey, purpose: '예전 양식 편제표를 교점 편제표로 바꿔 달라고 해요.', text, count, note, esc, btn, btnGhost }))) return;
+  const mine = { file, name: picked.name, key: sendKey, started: Date.now(), status: 'reading' };
+  job = mine;
+  ctxOf.set(file, ctx);
+  waitScreen(ctx);
+  paintSideJob();
   const res = await send(text, { pdf: !!picked.pdf });
-  if (location.hash !== '#/curriculum') return;
-  if (res.limit) { done(`${NAMES[res.key]} 구독 사용 한도가 다 찼어요. 풀리면 다시 해 주세요.`); return; }
-  if (res.error) { done(res.error); return; }
-  const d = await cur('draft', file, res.answer, picked.name);
-  if (d.error) { done(d.error); return; }
+  if (job !== mine) return; // 그만 읽었거나 새로 읽기 시작함
+  let d = null;
+  const error = res.limit ? `${NAMES[res.key]} 구독 사용 한도가 다 찼어요. 풀리면 다시 해 주세요.` : res.error
+    ?? ((d = await cur('draft', file, res.answer, picked.name)).error || null);
+  if (job !== mine) return;
+  Object.assign(mine, error ? { status: 'error', error } : { status: 'done', d });
+  paintSideJob();
+  if (onCurriculum(file)) curriculumAiResume(ctxOf.get(file));
+}
+
+function draftScreen({ app, file, esc, btn, btnGhost, workHeader, done }, d, name) {
+  const cur = window.gyojeom.curriculumAi;
+  const picked = { name };
   const s = d.summary;
   const marks = d.unsure;
   const flag = (id, f) => (marks[id]?.includes(f) ? ' ai-unsure bg-[#fff8e6] outline outline-1 -outline-offset-1 outline-[#f59f00]' : '');
@@ -358,11 +423,12 @@ export async function curriculumAiRead({ app, file, esc, btn, btnGhost, workHead
     ${d.skipped.length ? `<details id="curriculum-ai-skipped" class="border-b border-[#e0e0e0] px-4 py-2 text-[13px]"><summary class="cursor-pointer text-[#e03131]">읽지 못해 뺀 것 ${d.skipped.length}개 — 저장한 뒤 과목표에서 직접 더해 주세요</summary><ul class="list-disc pl-5 pt-1">${d.skipped.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
     <div class="min-h-0 flex-1 overflow-auto"><table id="curriculum-ai-table" class="w-full text-left"><thead><tr><th class="pl-4">구분</th><th>그룹</th><th>교과(군)</th><th>유형</th><th>과목</th><th class="text-center">학점</th>${SEM.map((n) => `<th class="w-12 text-center">${n}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
     <div class="flex h-10 shrink-0 items-center border-t border-[#e0e0e0] pr-3 text-[13px] font-bold"><span class="flex-1 pl-4">교과 ${s.total} · 창체 ${cca} · 총 ${s.total + cca}</span>${s.totals.map((n) => `<span class="mx-1 w-10 text-center tabular-nums">${n}</span>`).join('')}</div></section>`;
-  document.getElementById('curriculum-ai-discard').onclick = async () => { await cur('discard', file); done(); };
+  const finish = (err) => { job = null; paintSideJob(); done(err); };
+  document.getElementById('curriculum-ai-discard').onclick = async () => { await cur('discard', file); finish(); };
   document.getElementById('curriculum-ai-save').onclick = async (e) => {
     e.target.disabled = true;
     const r = await cur('save', file);
     if (r.canceled) { e.target.disabled = false; return; }
-    done(r.error);
+    finish(r.error);
   };
 }

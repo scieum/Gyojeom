@@ -6,9 +6,11 @@
 .gyo-art { display:inline-block; width:92px; flex:none; vertical-align:middle }
 .gyo-art svg { display:block; width:100%; height:auto }
 .gyo-art[data-size="18"] { width:18px }
+.gyo-art[data-size="28"] { width:28px }
 .gyo-art[data-size="32"] { width:32px }
 .gyo-art[data-size="48"] { width:48px }
 .gyo-art[data-size="144"] { width:144px }
+.gyo-art[data-size="150"] { width:150px }
 .gyo-toggle, .gyo-close, #color-picker label { cursor:pointer; border-radius:8px }
 .gyo-toggle { background:white; padding:7px 10px; font-size:13px; gap:7px; border:1px solid #e0e0e0 }
 .gyo-toggle:hover, .gyo-close:hover, #color-picker label:hover { background:#f3f5fb }

@@ -39,7 +39,7 @@ try {
   await page.locator('#nav-count-assign').waitFor();
   const n = await page.locator('#nav-count-assign').innerText();
   assert.match(n, /^\d+$/);
-  assert.equal(await page.locator('#nav-next').innerText(), `다음: 미배정 ${n}명 배정 →`);
+  assert.match(await page.locator('#nav-next').innerText(), new RegExp(`^다음: 미배정 ${n}명 배정\\s*→$`)); // 화살표는 오른쪽 끝 (시안 147:757)
   await go(page, '#/work/unassigned');
   await page.locator('#unassigned-count').waitFor();
   assert.match(await page.locator('#unassigned-count').innerText(), new RegExp(`미배정 ${n}명`));

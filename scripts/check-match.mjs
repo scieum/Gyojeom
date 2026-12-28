@@ -123,6 +123,20 @@ function yearFixtures() {
   return { 2027: y1, 2026: y2, 2025: y3 };
 }
 
+
+// 실제 AI를 부르지 않고 delay 뒤 편제표 답을 주는 가짜 (scripts/check-ai-read.mjs와 같은 방식)
+async function fakeAi(ctx, delay) {
+  await ctx.app.evaluate(({ ipcMain }, delay) => {
+    const fake = (ch, fn) => { ipcMain.removeHandler(ch); ipcMain.handle(ch, fn); };
+    const answer = JSON.stringify({ groups: [], subjects: [{ area: '학교지정', category: '국어', type: '공통과목', name: '공통국어1', credit: 4, sems: [4, 0, 0, 0, 0, 0] }] });
+    fake('ai:usage', () => [{ key: 'claude', limit: false, windows: [] }]);
+    fake('ai:status', () => ({ online: true, claude: { state: 'on' }, chatgpt: { state: 'off' } }));
+    fake('ai:ask', () => new Promise((r) => setTimeout(() => r({ key: 'claude', model: 'sonnet', answer }), delay)));
+    fake('ai:cancel', () => {});
+    fake('curriculum:ai-file', () => ({ name: '예전 편제표.xlsx', text: '과목 표 글' }));
+  }, delay);
+}
+
 const CASES = [
   {
     name: 'curriculum', ref: 'curriculum.png', max: 0.021, region: PANEL,
@@ -235,6 +249,39 @@ const CASES = [
       await ctx.page.mouse.move(500, 715);
     },
     async after(ctx) { if (await ctx.page.locator('#side.compact').count()) await ctx.page.click('#side-toggle'); }, // 접힘은 다음에도 남으니 되돌린다
+  },
+  {
+    // 피그마 261:17219: AI가 편제표를 읽는 중 (교점 캐릭터·막대·그만 읽기). 실제 AI 대신 답을 늦게 주는 가짜, 움직임은 멈춘 상태로 찍는다
+    name: 'ai-wait', ref: 'ai-wait.png', max: 0.021, region: PANEL,
+    mask: [{ x: 640, y: 431, width: 60, height: 18 }], // 매초 바뀌는 '0:42' 시계
+    async setup(ctx) {
+      if (!current) await CASES[0].setup(ctx);
+      await fakeAi(ctx, 10 * 60 * 1000);
+      await ctx.page.emulateMedia({ reducedMotion: 'reduce' });
+      await go(ctx.page, '#/curriculum/standards');
+      await go(ctx.page, '#/curriculum');
+      await ctx.page.click('#curriculum-ai');
+      await ctx.page.click('#ai-send-ok');
+      await ctx.page.locator('#curriculum-ai-wait').waitFor();
+      await ctx.page.mouse.move(5, 715);
+    },
+    async after(ctx) { await ctx.page.click('#curriculum-ai-stop'); await ctx.page.emulateMedia({ reducedMotion: null }); },
+  },
+  {
+    // 피그마 261:18116: 다른 메뉴(분반)에 있을 때 다 읽으면 사이드바에 '편제표를 다 읽었어요 · 확인하기'
+    name: 'ai-side-done', ref: 'ai-side-done.png', max: 0.021, region: { x: 8, y: 585, width: 164, height: 54 },
+    async setup(ctx) {
+      if (!current) await CASES[0].setup(ctx);
+      await fakeAi(ctx, 300);
+      await go(ctx.page, '#/curriculum/standards');
+      await go(ctx.page, '#/curriculum');
+      await ctx.page.click('#curriculum-ai');
+      await ctx.page.click('#ai-send-ok');
+      await go(ctx.page, '#/work/sections');
+      await ctx.page.locator('#side-ai-job.ai-job-done').waitFor();
+      await ctx.page.mouse.move(500, 715);
+    },
+    async after(ctx) { await ctx.page.click('#side-ai-job'); await ctx.page.click('#curriculum-ai-discard'); },
   },
 ];
 
