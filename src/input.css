@@ -5,7 +5,7 @@
 /* S19: 2차 시안 공통 모양 (docs/design/design.md '공통 화면 틀'·Components).
    화면마다 고치지 않고 여기서 한 번에 바꾼다. 층(layer) 밖에 두어 화면 코드의 옛 꾸밈보다 앞선다. */
 body { background: #f3f3f3; color: #141414; font-size: 13px;
-  font-family: "IBM Plex Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+  font-family: "IBM Plex Sans KR", "Pretendard", "Pretendard Variable", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
 #app { background: #fff; border: 1px solid #e0e0e0; border-radius: 12px; margin: 8px 8px 8px 0; padding: 16px 24px 24px; min-height: calc(100vh - 16px); }
 #side[hidden] + #app { margin: 8px; }
 #app h1 { font-size: 18px; line-height: 1.35; font-weight: 700; }
@@ -20,6 +20,10 @@ body { background: #f3f3f3; color: #141414; font-size: 13px;
 .gyo-panel { border-top: 1px solid #e0e0e0; padding-top: 16px; }
 .gyo-title + .gyo-panel { border-top: 0; padding-top: 0; }
 .gyo-title { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #e0e0e0; margin: -4px -24px 16px; padding: 0 24px 12px; }
+
+/* D1 사이드바 접었을 때: 단축키 표시와 '저장됨' 글자는 숨기고 점만 */
+#side.compact kbd, #side.compact .save-label { display: none; }
+#side.compact #save-state { text-align: center; }
 
 /* S25 편제표 PDF: 메뉴·제목 줄·버튼은 빼고 편제표만 */
 @media print {

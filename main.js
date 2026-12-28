@@ -16,6 +16,8 @@ const exporter = require('./lib/export');
 if (process.env.GYOJEOM_USER_DATA) app.setPath('userData', process.env.GYOJEOM_USER_DATA);
 
 const recentPath = () => path.join(app.getPath('userData'), 'recent.json');
+const schoolInfo = require('./lib/school-info');
+const schoolPath = () => path.join(app.getPath('userData'), 'school.json');
 
 const { fileMessage } = require('./lib/feedback');
 
@@ -42,6 +44,14 @@ function toItem(filePath) {
 }
 
 handle('recent:list', () => w.loadRecent(recentPath()).map(toItem));
+
+// 학교 정보: 이 PC에 한 번 (lib/school-info.js)
+handle('school:get', () => ({ school: schoolInfo.readSchool(schoolPath()), kinds: schoolInfo.KINDS, offices: schoolInfo.OFFICES, neisDefault: schoolInfo.DEFAULT_NEIS, regionNames: schoolInfo.REGION_NAMES }));
+handle('school:save', (event, input) => {
+  const errors = schoolInfo.validateSchool(input);
+  if (errors.length) return { errors };
+  return { ok: true, school: schoolInfo.writeSchool(schoolPath(), input) };
+});
 
 handle('work:create', async (event, input) => {
   const error = w.validateWork(input);
@@ -82,6 +92,7 @@ function readCurriculumSafe(filePath, doc) {
 handle('work:get', (event, filePath) => {
   const doc = w.readDoc(filePath);
   const cur = readCurriculumSafe(filePath, doc);
+  const school = schoolInfo.readSchool(schoolPath());
   return {
     filePath, title: w.workTitle(doc.work), work: doc.work, students: doc.student,
     enroll: enroll.enrollSummary(doc), promote: promote.promoteSummary(doc), sections: sections.sectionsSummary(doc),
@@ -91,7 +102,9 @@ handle('work:get', (event, filePath) => {
     headcount: schedule.headcountTable(doc),
     blockers: w.confirmBlockers({ assign: schedule.assignSummary(doc), promote: promote.promoteSummary(doc) }),
     curriculumMatch: cur && doc.subject.length ? curriculum.matchEnrollment(cur, doc.subject, Number(doc.work.grade)) : null,
-    joint: joint.jointSummary(doc, cur),
+    joint: joint.jointSummary(doc, cur, schoolInfo.regionName(school)),
+    school,
+    curriculumIssues: cur ? curriculum.checkCurriculum(cur).filter((i) => i.status === 'fail' || i.status === 'guide').length : null,
     credits: studentCredits(doc, cur),
   };
 });
@@ -138,15 +151,6 @@ handle('joint:received', (event, filePath, id, on) => {
   const doc = w.readDoc(filePath);
   if (!doc.joint.some((x) => x.id === id)) return { error: '그 공동교육과정 줄을 찾지 못했어요.' };
   w.writeDoc(filePath, joint.setReceived(doc, id, on));
-  return { ok: true };
-});
-
-handle('joint:region', (event, filePath, text) => {
-  const v = String(text ?? '').trim();
-  if (v.length > 30) return { errors: ['시·도 이름은 30자 안으로 넣어 주세요.'] };
-  const doc = w.readDoc(filePath);
-  doc.work.joint_region = v;
-  w.writeDoc(filePath, doc);
   return { ok: true };
 });
 
@@ -508,7 +512,7 @@ handle('curriculum:export', async (event, workFile, kind) => {
     });
     if (answer.response !== 0) return { canceled: true };
   }
-  await kinds[kind][1](cur, file);
+  await kinds[kind][1](cur, file, new Date(), schoolInfo.readSchool(schoolPath())?.name);
   return { ok: true, file };
 });
 

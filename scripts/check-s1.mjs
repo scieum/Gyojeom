@@ -9,6 +9,9 @@ import path from 'node:path';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gyojeom-s1-'));
 const folder = path.join(tmp, 'works');
 fs.mkdirSync(folder);
+// 학교 정보는 처음 한 번 넣는다 (check-school-info에서 확인). 여기서는 가짜 학교를 미리 넣어 둔다
+fs.mkdirSync(path.join(tmp, 'userdata'));
+fs.writeFileSync(path.join(tmp, 'userdata', 'school.json'), JSON.stringify({ name: '○○고등학교', kind: '일반고', office: '강원특별자치도교육청', classes: [8, 8, 8], joint_region: '', neis: { course: '주간', track: '일반계', dept: '일반학과' } }));
 
 const appRun = await electron.launch({ args: ['.'], env: { ...process.env, GYOJEOM_USER_DATA: path.join(tmp, 'userdata') } });
 try {

@@ -4,6 +4,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('gyojeom', {
   setCharacterColor: (color) => ipcRenderer.send('character:color', color),
   listRecent: () => ipcRenderer.invoke('recent:list'),
+  getSchool: () => ipcRenderer.invoke('school:get'),
+  saveSchool: (input) => ipcRenderer.invoke('school:save', input),
   createWork: (input) => ipcRenderer.invoke('work:create', input),
   openWork: (filePath) => ipcRenderer.invoke('work:open', filePath),
   getWork: (filePath) => ipcRenderer.invoke('work:get', filePath),
@@ -23,7 +25,6 @@ contextBridge.exposeInMainWorld('gyojeom', {
   addJoint: (filePath, input) => ipcRenderer.invoke('joint:add', filePath, input),
   removeJoint: (filePath, id) => ipcRenderer.invoke('joint:remove', filePath, id),
   setJointReceived: (filePath, id, on) => ipcRenderer.invoke('joint:received', filePath, id, on),
-  saveJointRegion: (filePath, text) => ipcRenderer.invoke('joint:region', filePath, text),
   saveSections: (filePath, input) => ipcRenderer.invoke('sections:save', filePath, input),
   placeBlocks: (filePath) => ipcRenderer.invoke('blocks:place', filePath),
   saveGroups: (filePath, input) => ipcRenderer.invoke('groups:save', filePath, input),

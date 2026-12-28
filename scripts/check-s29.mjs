@@ -57,13 +57,17 @@ try {
   await go(page, '#/work/upload/joint');
   await page.locator('.joint-received').first().check();
   await page.waitForFunction(() => document.getElementById('joint-count')?.innerText.includes('받음 1/1'));
-  await page.fill('#joint-region', '꿈 더하기 공동교육과정');
-  await page.click('#joint-region-save');
-  for (let i = 0; i < 50 && read(workFile).work.joint_region !== '꿈 더하기 공동교육과정'; i++) await page.waitForTimeout(100);
   doc = read(workFile);
-  assert.deepEqual([doc.joint[0].received, doc.work.joint_region], [true, '꿈 더하기 공동교육과정']);
+  assert.equal(doc.joint[0].received, true);
+  // 시·도 이름은 학교 정보에서 넣고 공동교육과정 탭에 함께 보인다
+  await page.click('#joint-region a');
+  await page.locator('#school-form').waitFor();
+  await page.fill('#s-region', '꿈 더하기 공동교육과정');
+  await page.click('#school-save');
+  await go(page, '#/work/upload/joint');
+  await page.waitForFunction(() => document.getElementById('joint-region')?.innerText.includes('꿈 더하기 공동교육과정'));
   await page.screenshot({ path: path.join(tmp, 's29.png'), fullPage: true });
-  ok('4: 성적·세특 받음 표시와 시·도 이름이 작업 파일에 남음');
+  ok('4: 성적·세특 받음 표시가 작업 파일에 남고, 시·도 이름은 학교 정보에서 넣으면 함께 보임');
 
   await queue([], [0]);
   await page.locator('.joint-remove').first().click();

@@ -4,8 +4,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-export async function launch(name) {
+export async function launch(name, { school = true } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), `gyojeom-${name}-`));
+  // 학교 정보는 처음 한 번 넣는다. 확인 장치는 가짜 학교를 미리 넣어 두고 시작한다 (school: false면 처음 켠 상태)
+  if (school) {
+    fs.mkdirSync(path.join(tmp, 'userdata'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, 'userdata', 'school.json'), JSON.stringify({ name: '○○고등학교', kind: '일반고', office: '강원특별자치도교육청', classes: [8, 8, 8], joint_region: '', neis: { course: '주간', track: '일반계', dept: '일반학과' } }));
+  }
   const app = await electron.launch({ args: ['.'], env: { ...process.env, GYOJEOM_USER_DATA: path.join(tmp, 'userdata') } });
   // 고르기 창은 queue에 넣어 둔 경로를 차례로 돌려주고, 질문 창은 answers 차례대로 답한다(없으면 첫 버튼).
   await app.evaluate(({ dialog }) => {

@@ -1,6 +1,7 @@
 // A 16px grid matches the sidebar in the second design.
 const navIcon = (() => {
   const paths = {
+    search: 'M7 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10z M10.6 10.6 14 14',
     curriculum: 'M2 2.5h12v11H2z M2 6h12 M6 6v7.5 M6 9.8h8',
     students: 'M10 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0 M2.5 13.5v-1a5 3 0 0 1 10 0v1 M12.5 3.5q3 2 0 4',
     promote: 'M2 13h3v-3h3V7h3V4h3 M3 7l5-5 M4 2h4v4',

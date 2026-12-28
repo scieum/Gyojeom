@@ -138,6 +138,7 @@ test('S24: 점검 — 총 학점, 교과(군) 필수 범위, 공통 먼저, 운�
   assert.deepEqual(['22', '25', '28', '29a'].map((n) => r[n].status), ['ok', 'ok', 'ok', 'ok']);
   assert.equal(r['23'].status, 'info'); // 기준표가 비면 참고만
   assert.equal(r['27'].status, 'guide'); // 제2외국어 1과목
+  assert.equal(r['27b'].status, 'ok'); // 일본어가 B그룹(선택)에 있어 선택권 있음
 
   const base = { area: '학교지정', type: '일반선택', kind: '', note: '' };
   c.upsertSubject(cur, { ...base, category: '국어', name: '문학', credit: 4, sems: [4, 0, 0, 0, 0, 0] }); // 공통국어2(1-2)보다 먼저

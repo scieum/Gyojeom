@@ -24,7 +24,7 @@ try {
   await page.click('.gyo-title a[href="#/curriculum/check"]');
   await page.locator('#check-table').waitFor();
   const nos = await page.locator('.check-row').evaluateAll((rows) => rows.map((r) => r.dataset.no));
-  assert.deepEqual(nos, ['19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29a', '29b', '29c', '29d']);
+  assert.deepEqual(nos, ['19', '20', '21', '22', '23', '24', '25', '26', '27', '27b', '28', '29a', '29b', '29c', '29d']);
   assert.deepEqual([await result('20'), await result('22'), await result('23'), await result('24'), await result('27'), await result('29b')], ['미충족', '충족', '참고', '미충족', '지도 필요', '직접 확인']);
   assert.match(await page.locator('.check-row[data-no="20"]').innerText(), /교과 44 \(130 모자람\)/);
   assert.match(await page.locator('.check-row[data-no="21"]').innerText(), /과학\s+10\s+4~8\s+미충족/);

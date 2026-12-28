@@ -18,13 +18,14 @@ try {
   await go(page, '#/');
   await newWork(ctx);
   await page.locator('#nav-ai').waitFor();
-  assert.equal(await page.locator('#side .gyo-nav-icon').count(), 12);
+  assert.equal(await page.locator('#side .gyo-nav-icon').count(), 13); // 메뉴 12개 + 찾기(D1)
   assert.equal(await page.locator('#side .gyo-logo stop').first().getAttribute('stop-color'), '#a4f7df');
   for (const key of ['curriculum', 'promote', 'timetable', 'exam', 'backup', 'versions', 'ai', 'export']) {
     await page.click('#nav-' + key);
     await page.locator('#nav-' + key + '[aria-current="page"]').waitFor();
     if (key === 'ai') await page.locator('.gyo-providers img').last().waitFor();
     else if (key === 'export') await page.locator('#neis-form').waitFor();
+    else if (key === 'promote' || key === 'exam') await page.locator('#app h1').waitFor(); // 진급반·고사는 src/school.mjs 화면(그림 없음)
     else await page.locator('#app .gyo-art').waitFor();
     await capture(key);
   }
