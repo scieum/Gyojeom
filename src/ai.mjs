@@ -3,7 +3,7 @@ const CARDS = [
   { key: 'claude', name: 'Claude', logo: 'brand/claude.png', how: '이 PC의 Claude Code로 연결해요', missing: 'Claude Code가 이 PC에 없어요' },
   { key: 'chatgpt', name: 'ChatGPT', logo: 'brand/chatgpt.png', how: 'ChatGPT 로그인으로 연결해요', missing: 'Codex 프로그램이 이 PC에 없어요' },
 ];
-const MODEL = { '': '기본', sonnet: 'Sonnet', opus: 'Opus', 'gpt-5': 'GPT-5' };
+const MODEL = { sonnet: 'Sonnet', opus: 'Opus', 'gpt-6.2-sol': 'GPT-6.2 Sol', 'gpt-6.3-astra': 'GPT-6.3 Astra' };
 
 // 사용량 목록에는 로그인이 풀린 계정도 남을 수 있어 카드와 같은 상태로 판단한다.
 let statusRequest = 0;
@@ -118,7 +118,7 @@ async function who() {
   return Array.isArray(list) && list.length ? (list.find((u) => !u.limit) ?? list[0]).key : null;
 }
 export const aiLink = (id) => `<a href="#/settings/ai" id="${id}" class="text-[13px] font-semibold text-[#4c6ef5]">AI 연결하기 →</a>`;
-const modelName = (m) => (m ? ` · ${m === 'gpt-5' ? 'GPT-5' : m[0].toUpperCase() + m.slice(1)}` : '');
+const modelName = (m) => (m ? ` · ${MODEL[m] ?? m}` : '');
 export const answeredBy = (a) => `${NAMES[a.key]}${modelName(a.model)}으로 답했어요`;
 
 // 2번 시안: 보내기 전에 보낼 글을 그대로 보여 준다. 보내면 true

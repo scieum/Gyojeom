@@ -66,6 +66,10 @@ test('묻기: 켜 둔 AI만, 한도·실패·학번 막기', async () => {
   await ai.ask('질문'); // Claude 한도면 켜 둔 ChatGPT로 넘어간다
   assert.equal(sent.length, 2);
   assert.equal(sent[1][0][0], 'exec');
+  // 가볍게: 기본은 Sonnet·GPT-6.2 Sol, 생각은 적게, 짧은 안내문, Codex는 안 쓰는 기능 끔
+  assert.ok(['--effort', 'low', '--system-prompt'].every((a) => sent[0][0].includes(a)));
+  assert.ok(['gpt-6.2-sol', '--ignore-user-config', 'model_reasoning_effort=low', 'features.plugins=false'].every((a) => sent[1][0].includes(a)));
+  assert.equal((await ai.status()).chatgpt.model, 'gpt-6.2-sol');
   ai.set('chatgpt', { on: false });
   reply = { code: 1, stdout: 'oops', out: '' };
   assert.match((await ai.ask('질문')).error, /답하지 못했어요/);
