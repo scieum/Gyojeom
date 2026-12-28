@@ -86,7 +86,8 @@ test('S22: 선택 그룹 고치기 — 이름·학기·택 n·학점, 과목 있
   assert.match(c.validateGroups(cur, { classes: '0', groups: [A, B] }).join(), /학급수/);
 
   const chem = cur.subjects.find((s) => s.name === '화학');
-  const input = { classes: '8', groups: [A, B, D], details: [{ id: chem.id, classes: '2', dept: '과학' }] };
+  const input = { classes: '8', groups: [A, B, D], details: [{ id: chem.id, classes: '2', dept: '과학', teachers: '3' }] };
+  assert.match(c.validateGroups(cur, { ...input, details: [{ id: chem.id, teachers: '2.5' }] }).join(), /화학: 교사 수/); // S50
   assert.deepEqual(c.validateGroups(cur, input), []);
   c.applyGroups(cur, input);
   const sum = c.curriculumSummary(cur);
@@ -94,7 +95,7 @@ test('S22: 선택 그룹 고치기 — 이름·학기·택 n·학점, 과목 있
   assert.deepEqual(sum.totals, [17, 11, 4, 4, 8, 6]); // 8학점이 2-1에서 3-1로, 새 그룹 6학점은 3-2
   assert.deepEqual(sum.groups.map((g) => [g.name, g.sem, g.subjects.length]), [['3-1 A그룹', 4, 3], ['2-2 B그룹', 3, sum.groups[1].subjects.length], ['3-2 D그룹', 5, 0]]);
   assert.equal(sum.fileTotals, null);
-  assert.deepEqual([sum.classes, chem.classes, chem.dept], [8, 2, '과학']);
+  assert.deepEqual([sum.classes, chem.classes, chem.dept, chem.teachers], [8, 2, '과학', 3]);
   assert.deepEqual(c.validateGroups(cur, { classes: '8', groups: [{ ...A, from: '3-1 A그룹' }, { ...B }] }), []); // 빈 그룹 D는 지울 수 있음
 });
 

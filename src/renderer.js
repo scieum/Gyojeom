@@ -430,7 +430,7 @@ async function showCurriculum(error, edit) {
   });
 }
 
-// S22 선택 그룹 설정 — 상태: 편제표 없음(과목표에서 시작) / 그룹 표 + 과목별 개설반수·담당교과 표
+// S22 선택 그룹 설정 — 상태: 편제표 없음(과목표에서 시작) / 그룹 표 + 과목별 개설반수·담당교과·교사 수 표
 async function showCurriculumGroups(notice) {
   if (!current) { location.hash = '#/'; return; }
   const c = await window.gyojeom.getCurriculum(current.filePath);
@@ -447,7 +447,8 @@ async function showCurriculumGroups(notice) {
   const detailRow = (x, g) => `<tr class="detail-row border-b" data-id="${x.id}"><td class="py-1 pr-2 text-[#707070]">${g ? esc(g.name) : '학교 지정'}</td>
       <td class="pr-2">${esc(x.name)}</td><td class="px-2 text-right">${x.credit}</td><td class="pr-2">${semText(x, g)}</td><td class="pr-2 text-xs text-[#707070]">${esc(x.note)}</td>
       <td class="pr-2">${num('d-classes', x.classes, g ? '' : `placeholder="${esc(s.classes ?? '')}"`)}</td>
-      <td><input class="d-dept block w-28" value="${esc(x.dept ?? '')}" placeholder="${esc(x.category.replace(/\(.*\)/, ''))}"></td></tr>`;
+      <td class="pr-2"><input class="d-dept block w-28" value="${esc(x.dept ?? '')}" placeholder="${esc(x.category.replace(/\(.*\)/, ''))}"></td>
+      <td>${num('d-teachers', x.teachers)}</td></tr>`;
   const body = !s
     ? `<div id="groups-empty" class="gyo-panel gyo-note">${appearance.art('upload')}<div><p class="mb-1 font-semibold">${c.entryYear}학년도 입학 편제표가 아직 없어요.</p>
         <a href="#/curriculum" class="text-[#4c6ef5] hover:underline">과목표에서 시작하기</a></div></div>`
@@ -460,10 +461,10 @@ async function showCurriculumGroups(notice) {
         </table>
         <button type="button" id="group-add" class="${btnGhost} mt-3">그룹 더하기</button>
       <div class="mt-6 border-t border-[#e0e0e0] pt-6">
-        <h2 class="mb-1">과목별 개설반수·담당교과</h2>
-        <p class="mb-3 text-[#707070]">비고에 "교차"라고 쓴 과목은 그 학기 학점을 반으로 세요. 비고는 과목표에서 고쳐요.</p>
+        <h2 class="mb-1">과목별 개설반수·담당교과·교사 수</h2>
+        <p class="mb-3 text-[#707070]">비고에 "교차"라고 쓴 과목은 그 학기 학점을 반으로 세요. 비고는 과목표에서 고쳐요. 교사 수는 그 과목을 가르칠 수 있는 선생님 수예요 (시간표 타임 추천에 써요).</p>
         <table id="details-table" class="w-full text-sm">
-          <thead><tr class="border-b text-left"><th class="py-1">구분</th><th>과목</th><th class="px-2 text-right">학점</th><th>학기</th><th>비고</th><th>개설반수</th><th>담당교과</th></tr></thead>
+          <thead><tr class="border-b text-left"><th class="py-1">구분</th><th>과목</th><th class="px-2 text-right">학점</th><th>학기</th><th>비고</th><th>개설반수</th><th>담당교과</th><th>교사 수</th></tr></thead>
           <tbody>${s.school.map((x) => detailRow(x)).join('')}${s.groups.flatMap((g) => g.subjects.map((x) => detailRow(x, g))).join('')}</tbody>
         </table>
       </div>
@@ -494,7 +495,7 @@ async function showCurriculumGroups(notice) {
     const input = {
       classes: document.getElementById('g-classes').value.trim(),
       groups: [...tbody.querySelectorAll('.group-row')].map((r) => ({ from: r.dataset.from || null, name: v(r, '.g-name'), sem: v(r, '.g-sem'), min: v(r, '.g-min'), max: v(r, '.g-max'), credits: v(r, '.g-credits') })),
-      details: [...document.querySelectorAll('.detail-row')].map((r) => ({ id: Number(r.dataset.id), classes: v(r, '.d-classes'), dept: v(r, '.d-dept') })),
+      details: [...document.querySelectorAll('.detail-row')].map((r) => ({ id: Number(r.dataset.id), classes: v(r, '.d-classes'), dept: v(r, '.d-dept'), teachers: v(r, '.d-teachers') })),
     };
     const res = await window.gyojeom.saveCurriculumGroups(current.filePath, input);
     if (res.errors) { // 넣은 값을 지우지 않도록 다시 그리지 않고 오류만 보인다
