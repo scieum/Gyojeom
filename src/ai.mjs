@@ -5,6 +5,23 @@ const CARDS = [
 ];
 const MODEL = { '': '기본', sonnet: 'Sonnet', opus: 'Opus', 'gpt-5': 'GPT-5' };
 
+// 사용량 목록에는 로그인이 풀린 계정도 남을 수 있어 카드와 같은 상태로 판단한다.
+let statusRequest = 0;
+async function connection(waiting) {
+  const request = ++statusRequest;
+  const s = await window.gyojeom.ai('status');
+  if (request === statusRequest) {
+    document.body.classList.toggle('ai-connected', !!s.online && !s.error &&
+      CARDS.some(({ key }) => key !== waiting && s[key]?.state === 'on'));
+  }
+  return s;
+}
+window.addEventListener('offline', () => {
+  ++statusRequest;
+  document.body.classList.remove('ai-connected');
+});
+window.addEventListener('online', () => connection());
+
 export function openAi({ app, esc, btn, btnGhost, workHeader, banner, confirmBox }) {
   const ai = window.gyojeom.ai;
   const header = workHeader('AI 연결');
@@ -32,7 +49,7 @@ export function openAi({ app, esc, btn, btnGhost, workHeader, banner, confirmBox
   }
 
   async function render() {
-    const s = await ai('status');
+    const s = await connection(waiting);
     if (location.hash !== '#/settings/ai') return;
     if (s.error) { app.innerHTML = `<section>${header}${banner('bad', 'ai-error', esc(s.error))}</section>`; return; }
     app.innerHTML = `<section>${header}<div class="mx-auto max-w-[746px] pt-2">
@@ -67,6 +84,13 @@ export async function meter() {
   const list = await window.gyojeom.ai('usage');
   let box = document.getElementById('ai-meter');
   const on = Array.isArray(list) && list.length > 0;
+  if (location.hash !== '#/settings/ai') {
+    if (on) connection();
+    else {
+      ++statusRequest;
+      document.body.classList.remove('ai-connected');
+    }
+  }
   document.body.classList.toggle('ai-meter-on', on);
   if (!on) { box?.remove(); return; }
   if (!box) { box = Object.assign(document.createElement('a'), { id: 'ai-meter', href: '#/settings/ai' }); document.body.append(box); }

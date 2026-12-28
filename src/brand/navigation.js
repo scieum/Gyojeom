@@ -16,7 +16,7 @@ const navIcon = (() => {
     versions: 'M2 3v3.5h3.5 M2.4 6.4a5.8 5.8 0 1 1 .6 5 M8 5v3.2l2 1.4',
     backup: 'M3 6h10v7.5H3z M2 2.5h12V6H2z M6.5 9h3',
     profile: 'M10.5 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0 M3 14v-.5a5 4 0 0 1 10 0v.5',
-    ai: 'M7 2.5Q7.7 8 12.5 8.5Q7.7 9 7 14.5Q6.3 9 1.5 8.5Q6.3 8 7 2.5Z M12.5 1.5V5 M10.75 3.25h3.5',
+    ai: 'M8 2.5 9.3 6.2 13 7.5 9.3 8.8 8 12.5 6.7 8.8 3 7.5 6.7 6.2Z',
     help: 'M8 14.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13z M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8q-.8.3-.8 1.2v.4 M8 11.4v.2',
   };
   return key => `<svg class="gyo-nav-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`;

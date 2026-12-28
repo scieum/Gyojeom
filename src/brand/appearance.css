@@ -39,6 +39,19 @@
 .gyo-help summary { cursor:pointer; color:#344ba6 }
 #blocks-result, #assign-empty { margin-top:12px }
 .gyo-nav-label, .gyo-providers { display:flex; align-items:center; gap:8px }
+:is(#side-ai, #nav-ai) .gyo-nav-label { padding-top: 2px }
+:is(#side-ai, #nav-ai) .gyo-nav-icon { margin-top: -2px; color: #707070 }
+.ai-connected :is(#side-ai, #nav-ai) .gyo-nav-label::after {
+  content: "" / "연결됨";
+  position: absolute;
+  right: 8px;
+  top: calc(50% - 3px);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #2f9e44;
+}
+.ai-connected #side.compact :is(#side-ai, #nav-ai) .gyo-nav-label::after { right: 1px; top: 2px }
 .gyo-nav-icon { flex:none; color:#525762 }
 #side [aria-current="page"] .gyo-nav-icon { color:#425ed8 }
 #side .gyo-logo { flex:none; transform-origin:left center; transform:scale(.625) }
