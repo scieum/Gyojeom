@@ -1,5 +1,7 @@
 ﻿// Public releases, newest first. Dates use Korea Standard Time. Keep history available offline.
 export const releases = [
+  { version: '0.4.0', date: '2026-12-29', title: '시간표와 AI에게 묻기',
+    detail: '교사 조건을 반영해 시간표를 계산·인쇄하고, 다른 양식 편제표(.xls·PDF)를 읽고, 점검 결과를 AI에게 물을 수 있어요.' },
   { version: '0.3.0', date: '2026-12-29', title: '백업과 자료 공유',
     detail: '학교 자료를 암호화해 백업하고, 받은 공유본을 읽기 전용으로 비교할 수 있어요.' },
   { version: '0.2.1', date: '2026-12-28', title: '설치 옵션과 파일 연결',
