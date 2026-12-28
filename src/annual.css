@@ -1,50 +1,24 @@
-.gyo-annual {
-  width:min(696px,95vw); max-height:94vh; margin:auto; padding:0;
-  overflow:auto; border:0; border-radius:20px; background:#fff;
-  color:#1c263b; font-size:14px; line-height:1.5; font-variant-numeric:tabular-nums;
-  box-shadow:0 24px 80px #15203b36; word-break:keep-all;
-}
-.gyo-annual::backdrop { background:#16223d47; backdrop-filter:blur(3px) }
-.gyo-annual .an-heading,.gyo-annual .an-foot,.gyo-annual .an-row {
-  display:flex; align-items:center; justify-content:space-between; gap:10px;
-}
-.gyo-annual .an-heading { justify-content:flex-start; padding:22px 26px 0; font-size:19px; letter-spacing:-.6px }
-.gyo-annual .an-tag { color:#087758; background:#e5f8ef; padding:3px 9px; font-size:12px; font-weight:650; border-radius:7px }
-.gyo-annual .draft { background:#fff2d9; color:#915605 }
-.gyo-annual .blocked { background:#ffeded; color:#bd3838 }
-#annual-close { margin-left:auto; display:grid; place-items:center; width:32px; height:32px; color:#586174; background:#f4f5f8; border-radius:50% }
-#annual-close:hover { background:#e7ebf5 }
-.gyo-annual .an-body { padding:0 26px }
-.gyo-annual .an-wait { padding:34px 26px }
-.gyo-annual .an-stats { display:flex; margin:22px 0; color:#616d81; font-size:13px }
-.gyo-annual .an-stats div { flex:1; display:flex; align-items:center; justify-content:center; gap:10px }
-.gyo-annual .an-stats div+div { border-left:1px solid #e4e8ef }
-.gyo-annual .an-stats b { font-size:16px; color:#19243c }
-.gyo-annual .an-terms { display:grid; grid-template-columns:1fr 1fr; gap:14px }
-.gyo-annual .an-terms section { --tone:#4562e7; padding:16px 20px 13px; border:1px solid #dce3f5; border-radius:15px; background:linear-gradient(#f4f7ff,#fff 55%); min-width:0 }
-.gyo-annual .an-terms section+section { --tone:#078679; border-color:#d4e9e7; background:linear-gradient(#effbf8,#fff 55%) }
-.gyo-annual .an-row { font-size:13px; line-height:1.9 }
-.gyo-annual .an-row strong { color:var(--tone); font-size:16px }
-.gyo-annual .an-row span,.gyo-annual .an-count { color:#586579 }
-.gyo-annual .an-count { margin-top:6px; font-size:15px }
-.gyo-annual .an-count b { color:#15233a; font-size:30px; letter-spacing:-1px }
-.gyo-annual .an-count span { font-size:12px; margin-left:4px }
-.gyo-annual progress { display:block; width:100%; height:6px; margin:7px 0 12px; border-radius:6px; overflow:hidden }
-.gyo-annual progress::-webkit-progress-bar { background:#e6eaf2 }
-.gyo-annual progress::-webkit-progress-value { background:var(--tone); border-radius:6px }
-.gyo-annual summary { cursor:pointer; display:flex; align-items:center; gap:6px; font-size:13px; font-weight:600; padding:10px 0 0; border-top:1px solid #e8ebf2; margin-top:10px }
-.gyo-annual summary::after { content:''; width:7px; height:7px; border:solid #64718a; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); margin:0 3px 3px auto }
-.gyo-annual details[open]>summary::after { transform:rotate(225deg); margin-bottom:-3px }
-.gyo-annual details p { font-size:13px; margin:8px 0; color:#525e72; overflow-wrap:anywhere }
-.gyo-annual .an-compare { margin:0 0 4px }
-.gyo-annual .an-compare summary { border:0; padding:16px 3px; margin:0; font-size:14px }
-.gyo-annual .an-compare span { color:#5369cf }
-.gyo-annual table { width:100%; text-align:left; margin-bottom:14px }
-.gyo-annual .an-foot { border-top:1px solid #e7eaf1; padding:18px 26px; background:#fafbfd }
-.gyo-annual .an-foot small { display:block; margin-top:3px; color:#626f84; font-size:12px }
-.gyo-annual #annual-msg { margin:0; padding:0; background:none; border:0; color:#28364e; font-size:13px; font-weight:600 }
-#annual-apply { flex-shrink:0; padding:11px 18px; border-radius:10px }
-@media(max-width:600px) {
-  .gyo-annual .an-terms { grid-template-columns:1fr }
-  .gyo-annual .an-stats div,.gyo-annual .an-foot { flex-direction:column; gap:4px }
-}
+/* docs/design/design.md — 편제표 작업 판 안의 연간 검토 */
+#app .gyo-annual { color:#141414; font-size:13px; line-height:1.5; font-variant-numeric:tabular-nums }
+.gyo-annual .an-heading,.gyo-annual .an-foot { display:flex; align-items:center; justify-content:space-between; gap:16px }
+#app .gyo-annual h2,#app .gyo-annual h3 { font-size:15px; font-weight:700; margin:0 }
+#app .gyo-annual h3 { margin:24px 0 8px }
+.gyo-annual .an-content { margin-top:4px; overflow-x:auto }
+#app .gyo-annual p { color:#707070; font-size:13px; margin:0; font-weight:400 }
+#app .gyo-annual .an-content>p:first-child { margin-bottom:12px }
+#app .gyo-annual tbody th { color:#141414 }
+.gyo-annual table { width:100%; text-align:right; border-collapse:collapse; white-space:nowrap }
+#app .gyo-annual :is(th,td) { padding:0 12px; height:40px; font-weight:400; font-size:15px }
+#app .gyo-annual thead th { height:32px; background:#f3f3f3; color:#707070; font-size:13px }
+.gyo-annual tr>:first-child { text-align:left }
+.gyo-annual tbody tr,.gyo-annual details { border-bottom:1px solid #e0e0e0 }
+.gyo-annual .an-selected { background:#edf2ff }
+.gyo-annual .an-selected span { margin-left:8px; font-size:13px; font-weight:600; color:#4c6ef5 }
+.gyo-annual summary { cursor:pointer; line-height:40px; padding:0 12px; color:#262626 }
+.gyo-annual summary span { margin:0 4px 0 12px; font-size:12px }
+#app .gyo-annual details p { padding:0 32px 8px; overflow-wrap:anywhere }
+.gyo-annual .an-error { color:#e03131 }
+.gyo-annual .an-ok { color:#2f9e44 }
+.gyo-annual .an-warning { color:#f59f00 }
+.gyo-annual .an-foot { padding:16px 0; flex-wrap:wrap }
+#app .gyo-annual .an-foot p { margin-top:4px; font-weight:300 }

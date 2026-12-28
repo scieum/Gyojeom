@@ -809,52 +809,60 @@ async function showPlans() {
   }
   document.getElementById('plan-annual').onclick=async()=>{
     const opts={weekly:Number(week.value==='other'?custom.value:week.value),base:base.checked};
-    const modal=document.createElement('dialog');
-    modal.className='gyo-annual';
-    modal.setAttribute('aria-label','연간 이동반 검토');
-    app.append(modal);modal.onclose=()=>modal.remove();
-    modal.innerHTML='<div class="an-wait" role="status">두 학기 신청과 교사 조건을 확인하고 있어요…</div>';
-    modal.showModal();
+    const annual=document.createElement('div');
+    annual.className='gyo-annual';
+    const back=()=>{
+      annual.remove();
+      controls.hidden=result.hidden=false;
+      document.getElementById('plan-annual')?.focus();
+    };
+    controls.hidden=result.hidden=true;
+    result.after(annual);
+    annual.innerHTML=`<div class="an-heading"><h2>연간 이동반 검토</h2>
+      <button type="button" class="${btnGhost}" id="annual-close">학기별 추천으로</button></div>
+      <div class="an-content" role="status">두 학기 신청과 교사 조건을 확인하고 있어요…</div>`;
+    const close=annual.querySelector('#annual-close');
+    close.onclick=back;
+    const body=annual.querySelector('.an-content');
     const r=await window.gyojeom.annualPlan(file,opts);
-    if(!modal.isConnected||!modal.open)return;
-    const close='<button type="button" id="annual-close" aria-label="닫기"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg></button>';
-    if(r.error)modal.innerHTML=`<div class="an-heading"><strong>연간 이동반 검토</strong>${close}</div><p class="an-wait" role="alert">${esc(r.error)}</p>`;
-    else{
-      const s=r.summary;
-      const can=s.ready&&!r.checks.some(c=>c.blocked);
-      const pending=[s.rooms<s.total&&'기준반',s.terms.some(t=>t.missingCaps)&&'분반 정원',r.checks.some(c=>c.messages.length)&&'담당 교사'].filter(Boolean);
-      const draft=pending.length>0;
-      modal.innerHTML=`<div class="an-heading">
-        <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#edf1ff"/><g fill="none" stroke="#4663eb" stroke-width="1.7" stroke-linecap="round"><rect x="8.5" y="9.5" width="17" height="16" rx="3"/><path d="M13 8v4m8-4v4M9 15h16m-12 5 2.5 2.5 5-5"/></g></svg>
-        <strong>연간 이동반 검토</strong><span class="an-tag ${!can?'blocked':draft?'draft':''}">${!can?'조정 필요':draft?'초안':'적용 가능'}</span>${close}</div>
-        <div class="an-body">
-          <div class="an-stats"><div>기준반 유지<b>${s.rooms}명</b></div><div>음악·미술 교차<b>${s.switched}명</b></div><div title="한 학기라도 배정이 끝나지 않은 학생">연간 미배정<b>${s.missing}명</b></div></div>
-          <div class="an-terms">${s.terms.map((t,i)=>`<section>
-            <div class="an-row"><strong>${i+1}학기</strong><span>주 ${t.times}교시</span></div>
-            <div class="an-count"><b>${t.complete}</b> / ${t.total}명 <span>배정 완료</span></div>
-            <progress aria-label="${i+1}학기 배정 완료" value="${t.complete}" max="${t.total}"></progress>
-            <div class="an-row"><span>미배정</span><b>${t.missing}명</b></div>
-            <div class="an-row"><span>분반 인원</span><b>${t.smallest}~${t.largest}명</b></div>
-            ${t.missingCaps?`<div class="an-row"><span>정원 미입력</span><b>${t.missingCaps}개 분반</b></div>`:''}
-            <details><summary>${esc(r.checks[i].status)}</summary>${r.checks[i].messages.map(msg=>`<p>${esc(msg)}</p>`).join('')||'현재 담당 교사와 잠금 조건으로 시험했어요.'}</details>
-          </section>`).join('')}</div>
-          <details class="an-compare"><summary>배정안 비교 <span>${s.scores.length}개</span></summary>
-          <p>기준반 미입력 ${s.total-s.rooms}명 · 두 학기 모두 미배정 ${s.both}명</p>
-          <table><thead><tr><th>배정안</th><th>1학기 미배정</th><th>2학기 미배정</th></tr></thead>
-          <tbody>${s.scores.map(x=>`<tr><td>${esc(x.name)}${s.selected===x.name?' ✓':''}</td><td>${x.terms[0]}명</td><td>${x.terms[1]}명</td></tr>`).join('')}</tbody></table></details>
-        </div>
-        <div class="an-foot"><div><p role="status" id="annual-msg">${!can?'미배정과 충돌 항목을 확인해 주세요.':draft?pending.join('·')+' 확인 전이라 초안으로 저장돼요.':'두 학기 분반과 학생 배정을 함께 저장해요.'}</p>
-        <small>기존 배정은 버전에 남아요. 교사 주간표는 다시 만들어 주세요.</small></div>
+    if(!annual.isConnected)return;
+    if(r.error){body.textContent=r.error;return}
+    const s=r.summary;
+    const can=s.ready&&!r.checks.some(c=>c.blocked);
+    const pending=[s.rooms<s.total&&'기준반',s.terms.some(t=>t.missingCaps)&&'분반 정원',r.checks.some(c=>c.messages.length)&&'담당 교사'].filter(Boolean);
+    const draft=pending.length>0;
+    const missed=n=>`<span class="${n?'an-error':'an-ok'}">${n}명</span>`;
+    body.removeAttribute('role');
+    body.innerHTML=`<p>학생 ${s.total}명 · 기준반 ${s.rooms===s.total?'전원 유지':(s.total-s.rooms)+'명 미입력'} · 음악·미술 교차 ${s.switched}명</p>
+      <table aria-label="학기별 배정 결과">
+        <thead><tr><th>학기</th><th>이동 수업</th><th>배정 완료</th><th>미배정</th><th>분반 인원</th><th>정원 미입력</th></tr></thead>
+        <tbody>${s.terms.map((t,i)=>`<tr><th scope="row">${i+1}학기</th><td>주 ${t.times}교시</td><td>${t.complete}명</td>
+          <td>${missed(t.missing)}</td><td>${t.smallest}~${t.largest}명</td><td>${t.missingCaps}개 분반</td></tr>`).join('')}</tbody>
+      </table>
+      ${s.missing?`<p>한 학기 이상 미배정 ${s.missing}명 · 그중 두 학기 모두 미배정 ${s.both}명</p>`:''}
+      <h3>배정안 비교</h3>
+      <table aria-label="배정안 비교"><thead><tr><th>음악·미술 배정안</th><th>1학기 미배정</th><th>2학기 미배정</th></tr></thead>
+        <tbody>${s.scores.map(x=>`<tr ${s.selected===x.name?'class="an-selected"':''}><td>${esc(x.name)}${s.selected===x.name?' <span>선택됨</span>':''}</td><td>${x.terms[0]}명</td><td>${x.terms[1]}명</td></tr>`).join('')}</tbody>
+      </table>
+      <h3>교사 주간표</h3>
+      ${r.checks.map((c,i)=>`<details><summary>${i+1}학기 <span class="${c.blocked?'an-error':c.messages.length?'an-warning':'an-ok'}">●</span> ${esc(c.status)}</summary>
+        ${c.messages.map(msg=>`<p>${esc(msg)}</p>`).join('')||'<p>현재 담당 교사와 잠금 조건으로 시험했어요.</p>'}</details>`).join('')}
+      <div class="an-foot"><div><div role="status" id="annual-msg">${!can?'미배정과 충돌 항목을 확인해 주세요.':draft?pending.join('·')+' 확인 전이라 초안으로 저장돼요.':'두 학기 분반과 학생 배정을 함께 저장해요.'}</div>
+        <p>기존 배정은 버전에 남아요. 교사 주간표는 다시 만들어 주세요.</p></div>
         ${can?`<button type="button" class="${btn}" id="annual-apply">${draft?'연간 초안 적용':'두 학기 배정 적용'}</button>`:''}</div>`;
-      const apply=modal.querySelector('#annual-apply');
-      if(apply)apply.onclick=async()=>{
-        apply.disabled=true;
-        const answer=await window.gyojeom.annualPlan(file,{...opts,apply:true,token:r.token});
-        if(answer.error){modal.querySelector('#annual-msg').setAttribute('role','alert');modal.querySelector('#annual-msg').textContent=answer.error;apply.disabled=false;return}
-        modal.close();renderSide();location.hash='#/work/assign';
-      };
-    }
-    modal.querySelector('#annual-close').onclick=()=>modal.close();
+    const apply=annual.querySelector('#annual-apply');
+    if(apply)apply.onclick=async()=>{
+      apply.disabled=close.disabled=true;
+      const answer=await window.gyojeom.annualPlan(file,{...opts,apply:true,token:r.token});
+      if(!annual.isConnected)return;
+      if(answer.error){
+        const msg=annual.querySelector('#annual-msg');
+        msg.className='an-error';msg.textContent=answer.error;
+        apply.disabled=close.disabled=false;
+        return;
+      }
+      renderSide();location.hash='#/work/assign';
+    };
   };
   custom.oninput = () => render();
   controls.addEventListener('change', (e) => {

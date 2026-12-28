@@ -43,13 +43,26 @@ try{
   doc.block_group=cur.groups.map((_,i)=>({group:(i+1)+'학기 [택6]',blocks:6,pick:6}));
   w.writeDoc(file,doc);
   await go(page,'#/curriculum/plans');
+  await page.setViewportSize({width:1000,height:720});
   await page.click('#plan-annual');
   await page.waitForSelector('#annual-apply');
   assert.deepEqual(w.readDoc(file).assignment,[]);
+  const look=await page.locator('.gyo-annual').evaluate(root=>{
+    const button=root.querySelector('#annual-apply');
+    return {
+      flat:[root,...root.querySelectorAll('*')].every(el=>getComputedStyle(el).boxShadow==='none'&&!getComputedStyle(el).backgroundImage.includes('gradient')),
+      radius:getComputedStyle(button).borderRadius,
+      fit:root.scrollWidth<=root.clientWidth&&button.getBoundingClientRect().bottom<=innerHeight
+    };
+  });
+  assert.deepEqual(look,{flat:true,radius:'8px',fit:true});
   await page.screenshot({path:path.join(tmp,'annual.png'),animations:'disabled'});
-  await page.click('.an-compare summary');
-  assert.ok(await page.locator('.an-compare table').isVisible());
-  await page.click('.an-compare summary');
+  assert.ok(await page.getByRole('table',{name:'배정안 비교'}).isVisible());
+  await page.locator('.gyo-annual summary').first().click();
+  assert.ok(await page.locator('.gyo-annual details p').first().isVisible());
+  await page.click('#annual-close');
+  assert.ok(await page.locator('#plan-annual').isVisible());
+  await page.click('#plan-annual');
   await page.click('#annual-apply');
   await page.waitForSelector('#assign-table');
   const result=w.readDoc(file);
