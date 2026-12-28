@@ -1942,6 +1942,7 @@ function route() {
   else showHome();
   pendingStudent = undefined;
   renderSide();
+  import('./ai.mjs').then((m) => m.meter());
 }
 
 window.addEventListener('hashchange', route);

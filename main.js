@@ -706,6 +706,9 @@ handle('ai:status', async () => ({ online: require('electron').net.isOnline(), .
 handle('ai:set', (event, key, input) => { ai().set(key, input); return { ok: true }; });
 handle('ai:login', (event, key) => ai().login(key));
 handle('ai:cancel', () => ai().cancel());
+handle('ai:ask', (event, text) => ai().ask(String(text)));
+handle('ai:ping', (event, key) => ai().ping(key));
+handle('ai:usage', () => ai().usage());
 handle('ai:install', (event, key) => { const url = ai().installUrl(key); if (url) shell.openExternal(url); });
 handle('app:version', () => app.getVersion());
 // The renderer cannot supply an arbitrary URL or protocol.

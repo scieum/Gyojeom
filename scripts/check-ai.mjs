@@ -31,7 +31,14 @@ try {
     await page.locator(`#ai-card-${key}[data-state="on"]`).waitFor();
     const second = await page.$eval(`#ai-model-${key}`, (s) => s.options[1].value);
     await page.selectOption(`#ai-model-${key}`, second);
-    await page.waitForTimeout(200);
+    // 연결하면 짧게 한 번 물어서 오른쪽 아래에 사용량이 뜬다 (실제 구독을 아주 조금 씀)
+    await page.locator('#ai-meter').filter({ hasText: /\d+%/ }).waitFor({ timeout: 120000 });
+    await go(page, '#/work/sections');
+    await page.locator('#ai-meter').filter({ hasText: /\d+%/ }).waitFor();
+    await shot('meter');
+    ok(`2a: 오른쪽 아래 사용량 "${(await page.locator('#ai-meter').innerText()).replace(/\s+/g, ' ')}" — 다른 화면에서도 보임`);
+    await go(page, '#/settings/ai');
+    await page.locator(`#ai-model-${key}`).waitFor();
     await shot('ai-on');
     await page.click(`#ai-off-${key}`);
     await page.locator('#ai-off-dialog').waitFor();
@@ -42,7 +49,9 @@ try {
     await page.click('#ai-off-ok');
     await page.locator(`#ai-card-${key}[data-state="off"]`).waitFor();
     const saved = JSON.parse(fs.readFileSync(path.join(tmp, 'userdata', 'ai.json'), 'utf8'));
-    assert.deepEqual(saved[key], { on: false, model: second });
+    assert.deepEqual([saved[key].on, saved[key].model], [false, second]);
+    await go(page, '#/work/sections');
+    await page.locator('#ai-meter').waitFor({ state: 'detached' }); // 끊으면 사용량도 사라짐
     ok(`2: ${key} 연결 → 모델 ${second} → 끊기(취소하면 그대로)가 이 PC 설정에만 남음`);
   } else ok('2: 로그인된 AI 프로그램이 없어 연결·끊기는 건너뜀');
 

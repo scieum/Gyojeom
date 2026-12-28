@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createAi, loggedIn } = require('../lib/ai');
+const { createAi, loggedIn, codexUsage } = require('../lib/ai');
 
 const tmp = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ai-')), 'ai.json');
 
@@ -36,4 +36,45 @@ test('없음 · 로그인 필요 · 연결 안 함 · 연결됨', async () => {
   assert.equal(s.claude.model, 'opus');
   assert.throws(() => ai.set('claude', { model: 'rm -rf' }));
   assert.throws(() => ai.set('other', { on: true }));
+});
+
+test('묻기: 켜 둔 AI만, 한도·실패·학번 막기', async () => {
+  const file = tmp();
+  const sent = [];
+  const events = [
+    { type: 'rate_limit_event', rate_limit_info: { status: 'allowed', unifiedWindows: { five_hour: { utilization: 0.24, resetsAt: 1 }, seven_day: { utilization: 0.17, resetsAt: 2 } } } },
+    { type: 'result', is_error: false, result: ' 답이에요 ' },
+  ];
+  let reply = { code: 0, stdout: events.map((e) => JSON.stringify(e)).join('\n'), out: '' };
+  const ai = createAi({ file, find: async () => 'x.exe', exec: async (_f, args, o) => {
+    if (args.includes('status')) return { code: 0, out: args.includes('--json') ? '{"loggedIn": true}' : 'Logged in using ChatGPT' };
+    sent.push([args, o?.input]);
+    return reply;
+  } });
+  assert.match((await ai.ask('질문')).error, /연결된 AI가 없어요/);
+  ai.set('claude', { on: true, model: 'opus' });
+  assert.deepEqual(await ai.ask('편제표 점검'), { key: 'claude', model: 'opus', answer: '답이에요' });
+  assert.deepEqual(ai.usage(), [{ key: 'claude', limit: false, at: ai.usage()[0].at, windows: [{ win: '5h', pct: 24, resetsAt: 1 }, { win: 'wk', pct: 17, resetsAt: 2 }] }]);
+  const [args, input] = sent.at(-1);
+  assert.equal(input, '편제표 점검'); // 글은 인자가 아니라 stdin으로
+  assert.ok(args.includes('--tools') && args[args.indexOf('--tools') + 1] === '' && args.includes('opus'));
+  reply = { code: 1, stdout: '', out: 'Claude AI usage limit reached' };
+  assert.equal((await ai.ask('질문')).limit, true);
+  assert.equal((await ai.status()).claude.state, 'limit'); // AI 연결 화면에 '한도 다 참'
+  ai.set('chatgpt', { on: true });
+  sent.length = 0;
+  await ai.ask('질문'); // Claude 한도면 켜 둔 ChatGPT로 넘어간다
+  assert.equal(sent.length, 2);
+  assert.equal(sent[1][0][0], 'exec');
+  ai.set('chatgpt', { on: false });
+  reply = { code: 1, stdout: 'oops', out: '' };
+  assert.match((await ai.ask('질문')).error, /답하지 못했어요/);
+  await assert.rejects(ai.ask('20301 김철수'), /학번처럼/);
+});
+
+test('Codex 사용량: 기록 파일의 마지막 rate_limits', () => {
+  const line = (pct, reached = null) => JSON.stringify({ type: 'event_msg', payload: { type: 'token_count', rate_limits: { primary: { used_percent: pct, window_minutes: 10080, resets_at: 9 }, secondary: null, rate_limit_reached_type: reached } } });
+  assert.deepEqual(codexUsage(['{"type":"session_meta"}', line(12), line(13)].join('\n')), { usage: [{ win: 'wk', pct: 13, resetsAt: 9 }], limit: false });
+  assert.equal(codexUsage(line(100, 'primary')).limit, true);
+  assert.deepEqual(codexUsage(''), { usage: null, limit: false });
 });
