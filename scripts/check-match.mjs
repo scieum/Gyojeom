@@ -47,6 +47,21 @@ function curriculumFixture() {
   };
 }
 
+
+// 시안 '/curriculum/groups'(116:650)와 같은 편제표: 2-1 학교 지정 6과목 18학점 + A그룹(택2·8) · C그룹(택1·2), 학기 칩 2-1 2 · 2-2 2 · 3-1 2 · 3-2 3
+function groupsFixture() {
+  const sub = [];
+  const add = (o) => sub.push({ id: sub.length + 1, area: '학교지정', group: null, type: '일반선택', kind: '', note: '', sems: [0, 0, 0, 0, 0, 0], ...o });
+  [['문학', '국어', 4, '국어'], ['대수', '수학', 4, '수학'], ['영어Ⅰ', '영어', 4, '영어'], ['운동과 건강', '체육', 2, '체육'], ['미술', '예술', 2, '미술'], ['기술·가정', '기술·가정/정보', 2, '기술·가정']]
+    .forEach(([name, category, n, dept]) => add({ name, category, credit: n, sems: Object.assign([0, 0, 0, 0, 0, 0], { 2: n }), dept }));
+  const grp = (name, list) => list.forEach(([n, category, credit, classes, dept]) => add({ area: '학생선택', group: name, name: n, category, credit, classes, dept, type: '진로선택' }));
+  grp('2-1 A그룹', [['물리학', '과학', 4, 4, '물리'], ['화학', '과학', 4, 4, '화학'], ['생명과학', '과학', 4, 5, '생명과학'], ['지구과학', '과학', 4, 3, '지구과학']]);
+  grp('2-1 C그룹', [['일본어', '제2외국어/한문', 2, 5, '일본어'], ['중국어', '제2외국어/한문', 2, 3, '중국어']]);
+  const groups = [['2-1 A그룹', 2, 2, 8], ['2-1 C그룹', 2, 1, 2], ['2-2 B그룹', 3, 2, 8], ['2-2 D그룹', 3, 1, 2], ['3-1 E그룹', 4, 2, 8], ['3-1 F그룹', 4, 1, 4], ['3-2 G그룹', 5, 2, 8], ['3-2 H그룹', 5, 1, 4], ['3-2 I그룹', 5, 1, 2]];
+  return { format: 'gyojeom-curriculum', version: 1, entry_year: 2026, source_file: '편제표.xlsx', created_at: '2026-12-01T00:00:00.000Z', subjects: sub, classes: 8, file_totals: null,
+    groups: groups.map(([name, sem, k, credits]) => ({ name, label: '학생선택', sem, min: k, max: k, credits })), cca: [] };
+}
+
 const CASES = [
   {
     name: 'curriculum', ref: 'curriculum.png', max: 0.021, region: PANEL,
@@ -69,6 +84,16 @@ const CASES = [
       await ctx.page.evaluate(() => { document.getElementById('curriculum-scroll').scrollTop = 144; });
       await ctx.page.click('#f-type');
       await ctx.page.mouse.move(5, 715); // 마우스를 치워 글자가 파래지지 않게
+    },
+  },
+  {
+    name: 'curriculum-groups', ref: 'curriculum-groups.png', max: 0.021, region: PANEL,
+    async setup(ctx) {
+      if (!current) await CASES[0].setup(ctx);
+      fs.writeFileSync(path.join(path.dirname(current), '2026학년도_입학_편제표.gyojeom'), JSON.stringify(groupsFixture()));
+      await go(ctx.page, '#/curriculum/groups');
+      await ctx.page.locator('#groups-list').waitFor();
+      await ctx.page.mouse.move(5, 715);
     },
   },
 ];

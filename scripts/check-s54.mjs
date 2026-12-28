@@ -22,7 +22,7 @@ try {
     category: '국어', type: '공통과목', note: '', credit: 4, sems: [0, 0, i ? 4 : 3, i ? 4 : 2, 0, 0], teachers: 2 });
   c.writeCurriculum(file, c.newCurriculum(2025, { groups, subjects, classes: 4, cca: [{ sems: [0, 0, 3, 3, 0, 0] }] }, '예시.xlsx'));
   await go(page, '#/curriculum/groups');
-  await page.locator('#groups-table').waitFor();
+  await page.locator('#groups-list').waitFor();
   await page.getByRole('link', { name: '타임 추천' }).click();
   const cards = page.locator('.plan-card');
   await cards.nth(2).waitFor();

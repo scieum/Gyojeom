@@ -9,7 +9,9 @@ const { makeCurriculumXlsx } = require('./fixtures.js');
 const c = require('../lib/curriculum.js');
 const ctx = await launch('s50');
 const { page, tmp, queue } = ctx;
-const chem = () => page.locator('#details-table .detail-row', { hasText: '화학' });
+const chem = () => page.locator('.group-row .detail-row', { hasText: '화학' });
+// 선택 그룹 화면은 카드를 펼쳐 고치고, 칸을 고치고 나오면 바로 저장한다 (피그마 '/curriculum/groups')
+const put = async (loc, value) => { await loc.fill(value); await loc.press('Tab'); };
 try {
   const file = path.join(tmp, '편제표.xlsx');
   await makeCurriculumXlsx(file);
@@ -19,23 +21,22 @@ try {
   await page.click('#curriculum-import');
   await page.locator('#curriculum-table').waitFor();
   await go(page, '#/curriculum/groups');
-  await page.locator('#details-table').waitFor();
-  assert.ok((await page.locator('#details-table thead').innerText()).includes('교사 수'));
+  await page.click('.gyo-gcard[data-open="2-1 A그룹"]');
+  await chem().waitFor();
+  assert.ok((await page.locator('.group-row thead').innerText()).includes('교사 수'));
   ok('1: 과목별 표에 "교사 수" 칸');
 
-  await chem().locator('.d-teachers').fill('1.5');
-  await page.click('#groups-save');
+  await put(chem().locator('.d-teachers'), '1.5');
   await page.locator('#groups-error-list').waitFor();
   assert.match(await page.locator('#groups-error-list').innerText(), /화학: 교사 수/);
   ok('2: 정수가 아니면 막음');
 
-  await chem().locator('.d-teachers').fill('2');
-  await page.click('#groups-save');
+  await put(chem().locator('.d-teachers'), '2');
   await page.locator('#groups-saved').waitFor();
   await go(page, '#/curriculum');
   await page.locator('#curriculum-table').waitFor();
   await go(page, '#/curriculum/groups');
-  await page.locator('#details-table').waitFor();
+  await chem().waitFor(); // 펼친 카드가 그대로
   assert.equal(await chem().locator('.d-teachers').inputValue(), '2');
   const cur = c.readCurriculum(path.join(path.dirname(workFile), '2025학년도_입학_편제표.gyojeom'));
   assert.equal(cur.subjects.find((s) => s.name === '화학').teachers, 2);
