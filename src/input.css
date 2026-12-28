@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./updates.css";
 @source "./index.html";
 @source "./renderer.js";
 @source "./ai.mjs";

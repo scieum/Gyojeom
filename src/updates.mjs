@@ -1,0 +1,61 @@
+﻿// Public releases, newest first. Dates use Korea Standard Time. Keep history available offline.
+export const releases = [
+  { version: '0.3.0', date: '2026-12-29', title: '백업과 자료 공유',
+    detail: '학교 자료를 암호화해 백업하고, 받은 공유본을 읽기 전용으로 비교할 수 있어요.' },
+  { version: '0.2.1', date: '2026-12-28', title: '설치 옵션과 파일 연결',
+    detail: '바탕 화면 바로가기를 선택하고, 연결한 .gyojeom 작업 파일을 더블클릭해 열 수 있어요.' },
+  { version: '0.2.0', date: '2026-12-28', title: 'Windows 설치와 자동 업데이트',
+    detail: '설치 파일을 한 번 실행하면 교점에서 새 버전을 확인하고 받을 수 있어요.' },
+  { version: '0.1.0-preview.1', date: '2026-12-28', title: '첫 Windows 시험판',
+    detail: 'ZIP 파일을 풀고 교점을 실행해 PC에 작업을 저장할 수 있어요.' },
+];
+
+const policy = ['새 버전을 5회 미루거나 첫 안내 후 14일이 지나면 자동으로 받아요.',
+  '작업을 마친 뒤 교점을 닫고 바로가기로 다시 열면 적용돼요.'];
+export const releaseSearch = ['교점 상세페이지 홈페이지 버전 기록 업데이트 확인 배포일 개선 내용', ...policy,
+  ...releases.map(r => 'v' + r.version + ' ' + r.date.replaceAll('-', '.') + ' ' + r.title + ' ' + r.detail)].join(' ');
+
+export async function showUpdates(body, checkUpdate) {
+  body.innerHTML = `
+    <div class="updates-heading">
+      <h2>교점 업데이트</h2>
+      <a id="product-page" href="https://gyojeom.vercel.app/" title="기본 브라우저에서 열기">교점 상세페이지 <span aria-hidden="true">↗</span></a>
+    </div>
+    <p role="alert" id="details-error" hidden>브라우저를 열지 못했어요. 주소를 복사해 열어 주세요. https://gyojeom.vercel.app/</p>
+    <div class="updates-panel">
+      <div class="updates-heading">
+        <p>현재 버전 <strong id="help-version">…</strong></p>
+        <button type="button" id="check-update">업데이트 확인</button>
+      </div>
+      <p class="updates-policy">${policy.join('<br>')}</p>
+    </div>
+    <h3 id="release-title">버전 기록</h3>
+    <div class="release-list">
+      <table aria-labelledby="release-title">
+        <thead><tr><th scope="col">버전 · 배포일</th><th scope="col">개선 내용</th></tr></thead>
+        <tbody>${releases.map(r => `<tr data-version="${r.version}">
+          <th scope="row">v${r.version}<time datetime="${r.date}">${r.date.replaceAll('-', '.')}</time></th>
+          <td><strong>${r.title}</strong><p>${r.detail}</p></td>
+        </tr>`).join('')}</tbody>
+      </table>
+    </div>`;
+  const version = body.querySelector('#help-version');
+  const link = body.querySelector('#product-page');
+  const error = body.querySelector('#details-error');
+  body.querySelector('#check-update').onclick = checkUpdate;
+  link.onauxclick = e => e.preventDefault();
+  link.onclick = async e => {
+    e.preventDefault();
+    error.hidden = true;
+    try { error.hidden = !!(await window.gyojeom.openDetails())?.ok; }
+    catch { error.hidden = false; }
+  };
+  try {
+    const current = await window.gyojeom.appVersion();
+    if (!version.isConnected || typeof current !== 'string') throw Error();
+    version.textContent = 'v' + current;
+    for (const row of body.querySelectorAll('[data-version]')) {
+      if (row.dataset.version === current) row.setAttribute('aria-current', 'true');
+    }
+  } catch { version.textContent = '확인 불가'; }
+}

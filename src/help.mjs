@@ -1,4 +1,6 @@
 // 도움말 (피그마 '/help'): 왼쪽 주제 목록, 오른쪽 번호 단계 + 회색 안내 + 관련 바로 가기. 맨 끝은 교점 업데이트 (decisions 28)
+import { releaseSearch, showUpdates } from './updates.mjs';
+
 const TOPICS = [
   { id: 'start', title: '처음 시작하기', steps: [
     '처음 켜면 학교 정보(학교 이름, 시·도 교육청, 학년별 학급 수)부터 넣어요.',
@@ -60,34 +62,30 @@ const TOPICS = [
     'Claude는 Claude Code가, ChatGPT는 Codex 프로그램이 이 PC에 깔려 있어야 해요. 없으면 "설치 방법 보기"를 눌러요.',
     '"연결 끊기"는 교점에서만 끊어요. 그 프로그램의 로그인은 그대로예요.'],
     note: 'AI에는 학생 이름·학번·성적을 보내지 않아요. AI를 연결하지 않아도 교점의 모든 기능을 쓸 수 있어요.', links: [['AI 연결', '#/settings/ai']] },
-  { id: 'update', title: '교점 업데이트', steps: [
-    '새 버전이 나오면 교점이 저절로 받아요.',
-    '아래 "업데이트 확인"을 누르면 지금 바로 새 버전이 있는지 확인해요.'],
+  { id: 'update', title: '교점 업데이트', steps: [releaseSearch],
     note: '', links: [] },
 ];
 
-export function openHelp({ app, esc, btnGhost, workHeader, checkUpdate }) {
+export function openHelp({ app, esc, workHeader, checkUpdate }) {
   let pick = TOPICS[0].id;
   const flat = (s) => s.replace(/\s+/g, '').toLowerCase();
   app.innerHTML = `<section class="gyo-full">${workHeader('도움말', { action: '<input id="help-search" type="search" aria-label="도움말 찾기" placeholder="도움말 찾기" class="h-8 w-[240px]">' })}
-    <div class="grid min-h-[640px] grid-cols-[220px_1fr]"><nav id="help-topics" aria-label="도움말 주제" class="border-r border-[#e0e0e0] p-2"></nav>
+    <div class="help-layout grid min-h-0 flex-1 grid-cols-[220px_minmax(0,1fr)] overflow-auto"><nav id="help-topics" aria-label="도움말 주제" class="border-r border-[#e0e0e0] p-2"></nav>
     <article id="help-body" class="max-w-[560px] px-10 py-8"></article></div></section>`;
   const nav = document.getElementById('help-topics');
   const body = document.getElementById('help-body');
   const search = document.getElementById('help-search');
 
-  async function show() {
+  function show() {
     const t = TOPICS.find((x) => x.id === pick);
+    body.classList.toggle('has-updates', t.id === 'update');
+    body.parentElement.scrollTop = 0;
+    if (t.id === 'update') return showUpdates(body, checkUpdate);
     const min = Math.max(1, Math.round(t.steps.join('').length / 300));
     body.innerHTML = `<h2 class="text-[18px]!">${t.title}</h2><p class="mb-5 mt-1 text-[12px] text-[#707070]">${min}분이면 읽어요</p>
       <ol class="flex flex-col gap-3">${t.steps.map((s, i) => `<li class="flex gap-3"><span class="flex h-7 w-7 flex-none items-center justify-center rounded-md bg-[#f3f3f3] text-[13px] font-semibold">${i + 1}</span><span class="pt-0.5 text-[15px]">${esc(s)}</span></li>`).join('')}</ol>
       ${t.note ? `<p class="mt-5 rounded-lg bg-[#f3f3f3] px-4 py-3 text-[#505768]">${esc(t.note)}</p>` : ''}
-      ${t.id === 'update' ? `<div class="mt-5 flex items-center gap-3"><span id="help-version" class="text-[#505768]">지금 버전 …</span><button type="button" id="check-update" class="${btnGhost}">업데이트 확인</button></div>` : ''}
       ${t.links.length ? `<p class="mt-5 flex gap-4 text-[13px]"><span class="text-[#707070]">관련:</span>${t.links.map(([n, h]) => `<a href="${h}" class="font-semibold">${n}</a>`).join('')}</p>` : ''}`;
-    if (t.id === 'update') {
-      document.getElementById('check-update').onclick = checkUpdate;
-      document.getElementById('help-version').textContent = `지금 버전 ${await window.gyojeom.appVersion()}`;
-    }
   }
   function list() {
     const q = flat(search.value);
@@ -95,8 +93,12 @@ export function openHelp({ app, esc, btnGhost, workHeader, checkUpdate }) {
     if (hits.length && !hits.some((t) => t.id === pick)) { pick = hits[0].id; show(); }
     nav.innerHTML = hits.map((t) => `<button type="button" data-topic="${t.id}" ${t.id === pick ? 'aria-current="true"' : ''} class="block h-9 w-full rounded-lg px-3 text-left ${t.id === pick ? 'bg-[#f3f3f3] font-semibold' : 'hover:bg-[#f8f8f8]'}">${t.title}</button>`).join('')
       || '<p id="help-none" class="px-3 py-2 text-[#707070]">찾는 도움말이 없어요.</p>';
+    const selected = nav.querySelector('[aria-current]');
+    if (selected && nav.scrollWidth > nav.clientWidth) {
+      selected.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant', container: 'nearest' });
+    }
   }
-  nav.addEventListener('click', (e) => { const b = e.target.closest('[data-topic]'); if (!b) return; pick = b.dataset.topic; list(); show(); });
+  nav.addEventListener('click', (e) => { const b = e.target.closest('[data-topic]'); if (!b) return; pick = b.dataset.topic; show(); list(); });
   search.addEventListener('input', list);
   list();
   show();

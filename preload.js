@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('gyojeom', {
   setCharacterColor: (color) => ipcRenderer.send('character:color', color),
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   appVersion: () => ipcRenderer.invoke('app:version'),
+  openDetails: () => ipcRenderer.invoke('app:openDetails'),
   ai: (action, ...args) => ipcRenderer.invoke(`ai:${action}`, ...args), // status · set · login · cancel · install
   transfer: (action, input) => ipcRenderer.invoke('transfer', action, input),
   listRecent: () => ipcRenderer.invoke('recent:list'),

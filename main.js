@@ -707,3 +707,8 @@ handle('ai:login', (event, key) => ai().login(key));
 handle('ai:cancel', () => ai().cancel());
 handle('ai:install', (event, key) => { const url = ai().installUrl(key); if (url) shell.openExternal(url); });
 handle('app:version', () => app.getVersion());
+// The renderer cannot supply an arbitrary URL or protocol.
+handle('app:openDetails', async () => {
+  await shell.openExternal('https://gyojeom.vercel.app/');
+  return { ok: true };
+});
