@@ -34,7 +34,7 @@
 .tt-detail { width: 280px; flex: none; border-left: 1px solid #e0e0e0; padding: 16px; display: flex; flex-direction: column; gap: 14px; font-size: 13px; }
 .tt-detail h2 { font-size: 18px; font-weight: 700; }
 .tt-label { font-size: 12px; font-weight: 600; color: #707070; margin-bottom: 6px; }
-.tt-seg { display: inline-flex; border-radius: 8px; background: #f3f3f3; padding: 4px; }
+.tt-seg { display: inline-flex; flex-wrap: wrap; border-radius: 8px; background: #f3f3f3; padding: 4px; }
 .tt-seg button { padding: 4px 12px; border-radius: 8px; color: #707070; }
 .tt-seg button.on { background: #fff; color: #141414; font-weight: 600; }
 .tt-days { display: flex; gap: 6px; }
