@@ -522,3 +522,7 @@ function createWindow() {
 
 app.whenReady().then(createWindow);
 app.on('window-all-closed', () => app.quit());
+
+// 진급반과 고사 자료는 작업 파일에서만 처리한다.
+handle('school:task', (event, ...args) =>
+  require('./lib/school')(dialog, BrowserWindow.fromWebContents(event.sender), ...args));

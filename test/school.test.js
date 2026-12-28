@@ -1,0 +1,199 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Excel = require('exceljs');
+const { parseScores, ranking, importScores } = require('../lib/ranking');
+const fs = require('node:fs');
+const path = require('node:path');
+function sheet(room=1) {
+  const wb = new Excel.Workbook();
+  const ws = wb.addWorksheet('○○고등학교');
+  ws.addRows([['1학년 '+room+'반'],['번호','이름','학년','학기','교과','과목','단위','석차등급','성취도','원점수','평균','표준편차'],
+    [17,'학생017',1,1,'수학','수학',2,2,'',80,70,10]]);
+  return ws;
+}
+const mark = parseScores(sheet())[0];
+test('S30 여러 반과 중복 검사',async t=>{
+  const tmp=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'fake-grades-'));
+  t.after(()=>fs.rmSync(tmp,{recursive:true}));
+  const files=[1,2].map(n=>path.join(tmp,n+'.xlsx'));
+  for (const [i,file] of files.entries()) await sheet(i+1).workbook.xlsx.writeFile(file);
+  assert.equal((await importScores(files,2)).length,2);
+  await assert.rejects(importScores([files[0],files[0]],2),/중복/);
+});
+test('S31 과목 선택, 환산, 비율',()=>{
+  const rows=[mark,{...mark,key:'과학',year:2,grade:null,level:'A',raw:null}];
+  const conversions=[{level:'A',grade:1,raw:90}];
+  const s=ranking({rows,weights:[1,3],conversions}).students[0];
+  assert.equal(s.grade,1.25);
+  assert.equal(s.z,1.75);
+  assert.equal(ranking({rows,selected:[]}).students[0].grade,null);
+  assert.throws(()=>ranking({rows,weights:[-1,1]}));
+});
+test('S32 동점, 표준편차 0',()=>{
+  const list=ranking({rows:[mark,{...mark,no:'10118'},{...mark,no:'10119',grade:3,sd:0}]}).students;
+  assert.deepEqual(list.map(s=>s.gradeRank),[1,1,3]);
+  assert.deepEqual(list.map(s=>s.zRank),[1,1,undefined]);
+});
+
+const { roster, constraints, assign, promotion } = require('../lib/promotion');
+function fake() {
+  return { work:{grade:2}, student:[17,18,19,20].map(n=>({student_no:String(10100+n),name:'학생0'+n,gender:n%2?'남':'여'})),
+    subject:[{id:1,name:'화학Ⅱ',semester:2,group:'2학기'}],enrollment:[{student_no:'10117',subject_id:1}] };
+}
+const ranked=()=>ranking({rows:[mark]});
+test('S33 신청만 있는 학생과 과학 점검',()=>{
+  const {list,subjects}=roster(fake(),ranked());
+  assert.equal(list.length,4);
+  assert.equal(subjects[0].sum,2);
+  assert.deepEqual(list[0].science,['화학Ⅱ']);
+});
+const rules={count:2,limits:{'2학기 · 화학Ⅱ':[1]},pairs:[['10117','10118']]};
+test('S34 조건 교집합과 잘못된 분리',()=>{
+  const d=roster(fake(),ranked());
+  constraints(d,rules);
+  assert.deepEqual(d.list[0].allowed,[1]);
+  assert.throws(()=>constraints(d,{pairs:[['10117','10117']]}));
+});
+test('S35 분리와 불가능 조건',()=>{
+  const d=roster(fake(),ranked());
+  const plan=assign(d.list,constraints(d,rules));
+  assert.equal(plan['10118'],2);
+  assert.equal(plan['10117'],1);
+  const r=promotion(fake(),ranked(),{},'assign',{...rules,limits:{...rules.limits,남:[2]}});
+  assert.equal(r.list[0].problem,'미배정');
+});
+
+const { rowsFor, promoteBook, report } = require('../lib/promotion');
+test('S36 이동 조건과 성별 교환',()=>{
+  const state={rules,plan:{10117:1,10118:2,10119:1,10120:2}};
+  assert.throws(()=>promotion(fake(),ranked(),state,'move',{no:'10118',room:1}));
+  promotion(fake(),ranked(),state,'balance');
+  assert.notEqual(state.plan[10117],state.plan[10119]);
+  assert.notEqual(state.plan[10117],state.plan[10118]);
+});
+test('S37 기존 진급자료와 엑셀 호환',()=>{
+  const doc=fake(), state={};
+  promotion(doc,ranked(),state,'assign',rules);
+  const r=promotion(doc,ranked(),state,'apply');
+  assert.equal(doc.student[0].new_student_no,'20101');
+  assert.deepEqual(require('../lib/promote').parsePromoteSheet(promoteBook(rowsFor(doc,r.list)).worksheets[0]),doc.promote_row);
+});
+test('S38 교과군·학기별 등급',()=>{
+  const r=report(ranked().students[0]);
+  assert.deepEqual(r.terms,[['1-1',2]]);
+  assert.deepEqual(r.groups[1],['수학',2]);
+  assert.equal(r.groups[0][1],null);
+});
+
+const { exam,examRoster,validateRooms }=require('../lib/exam');
+const work=require('../lib/work');
+function saved(t) {
+  const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'fake-work-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true}));
+  return work.createWorkFile(dir,{schoolYear:2027,grade:2}).filePath;
+}
+test('S39 성적표 다시 열기',t=>{
+  const file=saved(t),doc=work.readDoc(file);
+  doc.promotion={rows:[mark]};
+  work.writeDoc(file,doc);
+  assert.deepEqual(report(ranking(work.readDoc(file).promotion).students[0]),report(ranked().students[0]));
+});
+function exams() {
+  return {...fake(),assignment:[{student_no:'10117',subject_id:1,section_id:1}],section:[{id:1,subject_id:1}]};
+}
+test('S40 학기 선택과 이동반 누락',()=>{
+  const d=exams();
+  assert.equal(examRoster(d,1).subjects.length,0);
+  assert.deepEqual(examRoster(d,2).subjects[0].missing,[]);
+  d.assignment=[];
+  assert.deepEqual(examRoster(d,2).subjects[0].missing,['10117']);
+});
+const rooms=[{name:'가',capacity:2,kind:'고사실'},{name:'나',capacity:3,kind:'자습실'}];
+test('S41 정원과 실 중복',()=>{
+  assert.throws(()=>validateRooms([...rooms,rooms[0]]));
+  assert.throws(()=>validateRooms([{...rooms[0],capacity:0}]));
+  assert.equal(exam(exams(),'rooms',{rooms,term:2}).term,2);
+});
+
+const { periods,splitRooms,allocate }=require('../lib/exam');
+const entry={date:'2027-10-01',period:1,key:'2학기 · 화학Ⅱ'};
+test('S42 날짜와 교시 저장',()=>{
+  const doc=exams();
+  exam(doc,'rooms',{term:2,rooms});
+  exam(doc,'schedule',[entry]);
+  assert.deepEqual(exam(doc,'get').entries,[entry]);
+  assert.throws(()=>exam(doc,'schedule',[{...entry,date:'2027-02-30'}]));
+});
+test('S43 중복·동시 응시',()=>{
+  const d=examRoster(exams(),2);
+  d.subjects.push({...d.subjects[0],key:'과학'});
+  assert.throws(()=>periods(d,[entry,entry]),/중복/);
+  assert.throws(()=>periods(d,[entry,{...entry,key:'과학'}]),/겹쳐/);
+});
+test('S44 과목 분리, 정원 부족, 여러 방 조합',()=>{
+  const d=examRoster(exams(),2);
+  assert.equal(allocate(d,rooms,[entry])[0].groups[0].people.length,1);
+  const courses=[8,7].map(n=>({members:Array(n).fill(1)}));
+  assert.throws(()=>splitRooms(courses,rooms),/부족/);
+  const groups=splitRooms(courses,[7,5,3].map(capacity=>({capacity})));
+  assert.deepEqual(groups.map(g=>g.people.length),[5,3,7]);
+});
+
+const { moveSeat, attendance }=require('../lib/exam');
+const slots=()=>allocate(examRoster(exams(),2),rooms,[entry]);
+test('S45 응시와 자습 전원 일치',()=>{
+  const groups=slots()[0].groups;
+  assert.equal(groups[1].people.length,3);
+  assert.equal(new Set(groups.flatMap(g=>g.people.map(p=>p.id))).size,4);
+  assert.throws(()=>allocate(examRoster(exams(),2),[rooms[0]],[entry]),/자습실/);
+});
+test('S46 빈 실 이동과 용도 제한',()=>{
+  const slot=slots()[0];
+  assert.throws(()=>moveSeat(slot,rooms,{from:'가',to:'나',id:'10117'}));
+  moveSeat(slot,[...rooms,{...rooms[0],name:'다'}],{from:'가',to:'다',id:'10117'});
+  assert.equal(slot.groups.find(g=>g.name==='다').people[0].no,'10117');
+});
+test('S47 고사실 출석부 엑셀 다시 읽기',async()=>{
+  const book=new Excel.Workbook();
+  await book.xlsx.load(await attendance(slots()).xlsx.writeBuffer());
+  assert.equal(book.worksheets[0].getCell('D2').text,'가');
+  assert.equal(book.worksheets[1].getCell('C4').text,'학생017');
+  assert.equal(book.worksheets.length,2);
+});
+
+test('S48 자습실 출석부에 응시자 제외',()=>{
+  const ws=attendance(slots(),'자습실').worksheets[1];
+  assert.deepEqual(ws.getColumn(2).values.slice(4),['10118','10119','10120']);
+});
+test('S49 다시 열기와 변경된 명단 출력 차단',t=>{
+  const doc=exams(),file=saved(t);
+  exam(doc,'rooms',{term:2,rooms});
+  exam(doc,'allocate',[entry]);
+  work.writeDoc(file,{...work.readDoc(file),...doc});
+  const loaded=work.readDoc(file);
+  assert.equal(exam(loaded,'get').slots.length,1);
+  loaded.student[1].name='학생099';
+  assert.equal(exam(loaded,'get').stale,true);
+  assert.throws(()=>exam(loaded,'attendance','고사실'),/다시 배정/);
+});
+
+test('S49 기존 네 자리 학번과 성적 대조 및 변경 안내',()=>{
+  const doc=fake(),state={};
+  doc.student=doc.student.map(s=>({...s,student_no:s.student_no.replace('10','1')}));
+  doc.enrollment[0].student_no='1117';
+  const r=promotion(doc,ranked(),state,'assign',{count:2,limits:{},pairs:[]});
+  assert.equal(r.list.length,4);
+  assert.equal(r.list[0].only,'');
+  promotion(doc,ranked(),state,'apply');
+  assert.equal(doc.student[0].new_student_no,'2101');
+  doc.student[1].gender='남';
+  assert.equal(promotion(doc,ranked(),state,'get').review,true);
+});
+test('S49 동기화 위치 성적 가져오기 차단',async t=>{
+  const file=saved(t),dir=path.join(path.dirname(file),'OneDrive');
+  fs.mkdirSync(dir);
+  const dest=path.join(dir,'fake.gyojeom');
+  fs.copyFileSync(file,dest);
+  const result=await require('../lib/school')({},null,dest,'promote','import');
+  assert.match(result.error,/동기화/);
+});

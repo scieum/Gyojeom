@@ -1125,6 +1125,11 @@ function route() {
   if (h === '#/work/new') showNew();
   else if (h === '#/work') showWork();
   else if (h === '#/work/upload/enroll') showEnroll();
+  else if ((h === '#/promote' || h === '#/exam') && current) {
+    import('./school.mjs').then(({ openPanel }) => {
+      if (location.hash === h && current) openPanel({ app, path:current.filePath, esc, btn, btnGhost, workHeader, renderSide }, h.slice(2));
+    });
+  }
   else if (h === '#/work/upload/promote') showPromote();
   else if (h === '#/work/sections') showSections();
   else if (h === '#/work/blocks') showBlocks();
