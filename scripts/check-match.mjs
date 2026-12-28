@@ -62,6 +62,40 @@ function groupsFixture() {
     groups: groups.map(([name, sem, k, credits]) => ({ name, label: '학생선택', sem, min: k, max: k, credits })), cca: [] };
 }
 
+// 시안 '/curriculum/check'(116:840)와 같은 점검 결과: 생활·교양 12/16(미충족), 국·수·영 최대 85(지도 필요), 나머지 충족
+function checkFixture() {
+  const sub = [];
+  const at = (i, n) => Object.assign([0, 0, 0, 0, 0, 0], { [i]: n });
+  const add = (category, type, name, sem, n) => sub.push({ id: sub.length + 1, area: '학교지정', group: null, category, type, kind: '', note: '', name, credit: n, sems: at(sem, n) });
+  const G = '공통과목', I = '일반선택', J = '진로선택', U = '융합선택';
+  [['공통국어1', 0], ['공통국어2', 1]].forEach(([n, s]) => add('국어', G, n, s, 4));
+  [['문학', 2], ['독서와 작문', 3], ['화법과 언어', 4]].forEach(([n, s]) => add('국어', I, n, s, 4));
+  [['공통수학1', 0], ['공통수학2', 1]].forEach(([n, s]) => add('수학', G, n, s, 4));
+  [['대수', 2], ['미적분Ⅰ', 3], ['확률과 통계', 4]].forEach(([n, s]) => add('수학', I, n, s, 4));
+  [['공통영어1', 0], ['공통영어2', 1]].forEach(([n, s]) => add('영어', G, n, s, 4));
+  [['영어Ⅰ', 2], ['영어Ⅱ', 3]].forEach(([n, s]) => add('영어', I, n, s, 4));
+  const SOC = '사회(역사/도덕 포함)';
+  add(SOC, G, '한국사1', 0, 3); add(SOC, G, '한국사2', 1, 3); add(SOC, G, '통합사회1', 0, 4); add(SOC, G, '통합사회2', 1, 4); add(SOC, I, '사회와 문화', 2, 4);
+  add('과학', G, '통합과학1', 0, 4); add('과학', G, '통합과학2', 1, 4); add('과학', G, '과학탐구실험1', 0, 1); add('과학', G, '과학탐구실험2', 1, 1);
+  add('체육', I, '체육1', 0, 2); add('체육', I, '체육2', 1, 2); add('체육', J, '운동과 건강', 2, 2); add('체육', J, '스포츠 문화', 3, 2); add('체육', J, '스포츠 과학', 4, 2); add('체육', U, '스포츠 생활1', 5, 2);
+  add('예술', I, '음악', 0, 3); add('예술', I, '미술', 1, 3); add('예술', J, '음악 연주와 창작', 2, 2); add('예술', J, '미술 창작', 3, 2);
+  add('기술·가정/정보', I, '정보', 0, 4); add('기술·가정/정보', I, '기술·가정', 1, 4);
+  const groups = [];
+  const grp = (name, sem, k, credits, list) => { groups.push({ name, label: '학생선택', sem, min: k, max: k, credits }); list.forEach(([n, category, c]) => sub.push({ id: sub.length + 1, area: '학생선택', group: name, category, type: J, kind: '', note: '', name: n, credit: c, sems: [0, 0, 0, 0, 0, 0] })); };
+  grp('2-1 A그룹', 2, 1, 4, [['일본어', '제2외국어/한문', 4], ['중국어', '제2외국어/한문', 4]]);
+  grp('2-2 B그룹', 3, 2, 8, [['수학과제 탐구', '수학', 4], ['직무 영어', '영어', 4], ['세계사', SOC, 4], ['물리학', '과학', 4]]);
+  grp('3-1 C그룹', 4, 2, 8, [['기하', '수학', 4], ['미적분Ⅱ', '수학', 4], ['화학', '과학', 4], ['지구과학', '과학', 4]]);
+  grp('3-2 D그룹', 5, 3, 13, [['심화 영어', '영어', 5], ['경제 수학', '수학', 4], ['주제 탐구 독서', '국어', 4], ['생명과학', '과학', 4], ['정치', SOC, 4], ['경제', SOC, 4]]);
+  // 교과 174가 되도록 3학년 사회·과학 학교 지정 과목으로 채운다 (한 학기 4학점씩)
+  const names = ['한국지리 탐구', '윤리와 사상', '법과 사회', '세계시민과 지리', '현대사회와 윤리', '역학과 에너지', '물질과 에너지', '세포와 물질대사', '지구시스템과학', '전자기와 양자', '생물의 유전', '행성우주과학', '화학 반응의 세계', '기후변화와 환경생태', '융합과학 탐구', '과학의 역사와 문화'];
+  const total = () => sub.filter((s) => !s.group).reduce((a, s) => a + s.credit, 0) + groups.reduce((a, g) => a + g.credits, 0);
+  let k = 0;
+  while (total() + 4 <= 174) { const n = names[k]; add(k < 5 ? SOC : '과학', J, n, 2 + (k % 4), 4); k++; }
+  if (total() < 174) add('과학', J, '과학과제 연구', 5, 174 - total());
+  return { format: 'gyojeom-curriculum', version: 1, entry_year: 2026, source_file: '편제표.xlsx', created_at: '2026-12-01T00:00:00.000Z', subjects: sub, classes: 8, file_totals: null, groups,
+    cca: ['자율·자치 활동', '동아리 활동', '진로 활동'].map((name) => ({ name, sems: [1, 1, 1, 1, 1, 1], credit: 6 })) };
+}
+
 const CASES = [
   {
     name: 'curriculum', ref: 'curriculum.png', max: 0.021, region: PANEL,
@@ -94,6 +128,18 @@ const CASES = [
       await go(ctx.page, '#/curriculum/groups');
       await ctx.page.locator('#groups-list').waitFor();
       await ctx.page.mouse.move(5, 715);
+    },
+  },
+  {
+    name: 'curriculum-check', ref: 'curriculum-check.png', max: 0.021, region: PANEL,
+    async setup(ctx) {
+      if (!current) await CASES[0].setup(ctx);
+      fs.writeFileSync(path.join(path.dirname(current), '2026학년도_입학_편제표.gyojeom'), JSON.stringify(checkFixture()));
+      await go(ctx.page, '#/curriculum/check');
+      await ctx.page.locator('#check-list').waitFor();
+      await ctx.page.mouse.move(5, 715);
+      // 점검 시각은 시안과 같은 글로 바꿔 찍는다 (날마다 달라서)
+      await ctx.page.evaluate(() => { const t = [...document.querySelectorAll('.gyo-checks span')].find((x) => / 점검$/.test(x.textContent)); if (t) t.textContent = '12월 28일 14:40 점검'; });
     },
   },
 ];
