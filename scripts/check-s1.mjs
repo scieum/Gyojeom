@@ -22,16 +22,16 @@ try {
 
   // 2) 잘못된 학년도는 막는다
   await page.click('#new-work');
-  await page.fill('#entry-other', '1999');
-  await page.locator('#entry-other').dispatchEvent('change');
+  await page.fill('#year-other', '1999');
+  await page.locator('#year-other').dispatchEvent('change');
   await page.click('.grade-card[data-v="1"]');
   await page.click('#create');
   assert.match(await page.locator('#form-error').innerText(), /학년도/);
   console.log('OK 2: 1999 입력 시 오류 문구');
 
   // 3) 완료 조건: 2027학년도 3학년으로 만들면 제목이 보이고 파일이 생긴다
-  await page.fill('#entry-other', '2025');
-  await page.locator('#entry-other').dispatchEvent('change');
+  await page.fill('#year-other', '2027');
+  await page.locator('#year-other').dispatchEvent('change');
   await page.click('.grade-card[data-v="3"]');
   assert.match(await page.locator('#new-summary').innerText(), /2025학년도 입학 · 3학년 \(2027학년도\)/);
   await page.click('#create');
@@ -50,8 +50,8 @@ try {
   // 5) 같은 작업을 또 만들면 덮어쓰지 않고 그 작업을 연다
   const before = fs.readFileSync(file, 'utf8');
   await page.click('#new-work');
-  await page.fill('#entry-other', '2025');
-  await page.locator('#entry-other').dispatchEvent('change');
+  await page.fill('#year-other', '2027');
+  await page.locator('#year-other').dispatchEvent('change');
   await page.click('.grade-card[data-v="3"]');
   await page.click('#create');
   assert.equal(await page.locator('#work-title').innerText(), '2027학년도 3학년');
@@ -72,6 +72,20 @@ try {
   await page.waitForFunction(() => location.hash === '#/curriculum');
   assert.ok(fs.existsSync(path.join(folder, `${y}학년도_2학년.gyojeom`)));
   console.log('OK 6: 이번 학년도 카드로 바로 시작, 편제표 카드는 그 입학년도 편제표로');
+
+  // 7) 처음 화면에서 학년도를 넘기면 1·2·3학년 입학년도가 따라 바뀌고, 새 작업 화면도 그 학년도로 열림
+  await page.evaluate(() => { location.hash = '#/'; });
+  await page.locator('#year-next').waitFor();
+  await page.click('#year-next');
+  assert.equal(await page.locator('#quick-year').innerText(), `${y + 1}학년도 작업`);
+  assert.match(await page.locator('.quick-work[data-grade="1"]').innerText(), new RegExp(`${y + 1}학년도 입학`));
+  assert.match(await page.locator('.quick-work[data-grade="3"]').innerText(), new RegExp(`${y - 1}학년도 입학`));
+  await page.screenshot({ path: path.join(tmp, 'home.png') });
+  await page.click('#new-work');
+  assert.equal(await page.locator('.year-card[aria-pressed="true"]').innerText(), `${y + 1}학년도`);
+  assert.match(await page.locator('.grade-card[data-v="2"]').innerText(), new RegExp(`${y}학년도 입학`));
+  await page.screenshot({ path: path.join(tmp, 'new.png') });
+  console.log('OK 7: 학년도를 넘기면 학년마다 입학년도가 자동으로 바뀜 (처음 화면·새 작업)');
 
   console.log(`\nS1 완료 조건 통과. 화면 캡처: ${path.join(tmp, 'work.png')}`);
 } finally {

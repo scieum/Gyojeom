@@ -33,8 +33,8 @@ export async function newWork({ page, tmp, queue }, year = '2027', grade = '3') 
   const folder = path.join(tmp, 'works'); // 작업은 폴더를 묻지 않고 GYOJEOM_WORK_DIR에 만들어진다
   await page.click('#new-work');
   // D2 새 작업: 입학년도(다른 입학년도 칸)와 학년 카드
-  await page.fill('#entry-other', String(Number(year) - Number(grade) + 1));
-  await page.locator('#entry-other').dispatchEvent('change');
+  await page.fill('#year-other', String(year)); // 학년도를 넣으면 학년마다 입학년도가 따라 바뀐다
+  await page.locator('#year-other').dispatchEvent('change');
   await page.click(`.grade-card[data-v="${grade}"]`);
   await page.click('#create');
   await page.locator('#work-title').waitFor();

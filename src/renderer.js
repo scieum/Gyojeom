@@ -70,9 +70,10 @@ async function showHome(error) {
   const box = document.getElementById('recent');
   if (!box) return;
   // 이번 학년도 1·2·3학년 작업은 늘 위에 보인다. 누르면 열고, 없으면 바로 만든다 (폴더를 묻지 않음)
-  const year = nextSchoolYear();
+  const year = pickedYear();
   const has = (g) => (list.error ? [] : list).find((x) => !x.error && Number(x.work.school_year) === year && Number(x.work.grade) === g);
-  const quick = `<h2 class="mb-2">${year}학년도 작업</h2><div id="quick-works" class="mb-8 grid grid-cols-3 gap-3">${[1, 2, 3].map((g) => `<button type="button" class="quick-work rounded-xl border border-[#e0e0e0] bg-white px-4 py-4 text-left hover:bg-[#f9f9f9]" data-grade="${g}">
+  const yearBtn = (id, label, d) => `<button type="button" id="${id}" data-d="${d}" aria-label="${label}" class="year-step flex h-7 w-7 items-center justify-center rounded-lg text-[#707070] hover:bg-[#f3f3f3]">${d < 0 ? '‹' : '›'}</button>`;
+  const quick = `<div class="mb-2 flex items-center gap-1"><h2 id="quick-year">${year}학년도 작업</h2>${yearBtn('year-prev', '이전 학년도', -1)}${yearBtn('year-next', '다음 학년도', 1)}</div><div id="quick-works" class="mb-8 grid grid-cols-3 gap-3">${[1, 2, 3].map((g) => `<button type="button" class="quick-work rounded-xl border border-[#e0e0e0] bg-white px-4 py-4 text-left hover:bg-[#f9f9f9]" data-grade="${g}">
       <span class="block text-[15px] font-semibold">${g}학년</span><span class="block whitespace-nowrap text-xs text-[#707070]">${year - g + 1}학년도 입학 · ${has(g) ? '열기 →' : '새로 시작 →'}</span></button>`).join('')}</div>
     <h2 class="mb-2">편제표</h2><div id="quick-curricula" class="mb-8 grid grid-cols-3 gap-3">${[1, 2, 3].map((g) => `<button type="button" class="quick-curriculum rounded-xl border border-[#e0e0e0] bg-white px-4 py-4 text-left hover:bg-[#f9f9f9]" data-grade="${g}">
       <span class="block whitespace-nowrap text-[15px] font-semibold">${year - g + 1}학년도 입학</span><span class="block whitespace-nowrap text-xs text-[#707070]">편제표 만들기·고치기 →</span></button>`).join('')}</div>`;
@@ -84,6 +85,7 @@ async function showHome(error) {
     if (res.error) showHome(res.error); else { current = res; location.hash = hash; }
   };
   const bindQuick = () => {
+    box.querySelectorAll('.year-step').forEach((b) => b.addEventListener('click', () => { schoolYearPick = year + Number(b.dataset.d); showHome(); }));
     box.querySelectorAll('.quick-work').forEach((b) => b.addEventListener('click', () => start(Number(b.dataset.grade), '#/work')));
     box.querySelectorAll('.quick-curriculum').forEach((b) => b.addEventListener('click', () => start(Number(b.dataset.grade), '#/curriculum')));
   };
@@ -118,12 +120,14 @@ async function showHome(error) {
   bindQuick();
 }
 const nextSchoolYear = () => { const now = new Date(); return now.getFullYear() + (now.getMonth() >= 7 ? 1 : 0); }; // 8월부터는 다음 학년도를 준비
+// 고른 학년도: 처음 화면(◀ ▶)과 새 작업 화면이 같이 쓴다. 학년도를 바꾸면 1·2·3학년 입학년도가 따라 바뀐다
+let schoolYearPick = null;
+const pickedYear = () => schoolYearPick ?? nextSchoolYear();
 
-// D2 새 작업 (피그마 '/work/new'): 입학년도 카드 3개 + 학년 카드 3개 → 만들어질 작업 → 만들기 (문서\Gyojeom에 저장)
+// D2 새 작업 (피그마 '/work/new'): 학년도 카드 3개 + 학년 카드 3개(입학년도 자동) → 만들어질 작업 → 만들기 (문서\Gyojeom에 저장)
 async function showNew() {
   if (!(await window.gyojeom.getSchool()).school) { location.hash = '#/settings/school'; return; }
-  const next = nextSchoolYear();
-  let entry = next - 1;
+  let year = pickedYear(); // 학년도를 고르면 학년마다 입학년도가 따라 바뀐다 (사용자 결정)
   let grade = 2;
   app.replaceChildren(el(`<section>
     <div class="gyo-title"><h1>새 작업 만들기</h1></div>
@@ -133,29 +137,30 @@ async function showNew() {
   const card = (cls, data, on, title, sub = '') => `<button type="button" class="${cls} rounded-lg border px-4 py-3 text-left ${on ? 'border-[#4c6ef5] bg-[#edf2ff] font-semibold' : 'border-[#e0e0e0] bg-white hover:bg-[#f9f9f9]'}" data-v="${data}" aria-pressed="${on}">
       <span class="block">${title}</span>${sub ? `<span class="block text-xs font-normal text-[#707070]">${sub}</span>` : ''}</button>`;
   const paint = () => {
-    const years = [next - 2, next - 1, next];
+    const base = pickedYear();
+    const years = [base - 1, base, base + 1];
     document.getElementById('new-body').innerHTML = `
-      <h2 class="mb-2">입학년도</h2>
-      <div class="grid grid-cols-3 gap-3">${years.map((y) => card('entry-card', y, y === entry, `${y}학년도 입학`)).join('')}</div>
-      <label class="mt-2 flex items-center gap-2 text-sm text-[#707070]">다른 입학년도<input id="entry-other" class="block w-28" inputmode="numeric" value="${years.includes(entry) ? '' : entry}" placeholder="예: ${next - 3}"></label>
+      <h2 class="mb-2">학년도</h2>
+      <div class="grid grid-cols-3 gap-3">${years.map((y) => card('year-card', y, y === year, `${y}학년도`)).join('')}</div>
+      <label class="mt-2 flex items-center gap-2 text-sm text-[#707070]">다른 학년도<input id="year-other" class="block w-28" inputmode="numeric" value="${years.includes(year) ? '' : year}" placeholder="예: ${base - 2}"></label>
       <h2 class="mb-2 mt-6">학년</h2>
-      <div class="grid grid-cols-3 gap-3">${[1, 2, 3].map((g) => card('grade-card', g, g === grade, `${g}학년`, `${entry + g - 1}학년도`)).join('')}</div>
+      <div class="grid grid-cols-3 gap-3">${[1, 2, 3].map((g) => card('grade-card', g, g === grade, `${g}학년`, `${year - g + 1}학년도 입학`)).join('')}</div>
       <div id="new-summary" class="mt-6 rounded-xl bg-[#f3f3f3] px-4 py-3"><p class="text-xs text-[#707070]">만들어질 작업</p>
-        <p class="font-semibold">${entry}학년도 입학 · ${grade}학년 (${entry + grade - 1}학년도)</p></div>`;
-    document.querySelectorAll('.entry-card').forEach((b) => b.addEventListener('click', () => { entry = Number(b.dataset.v); grade = Math.min(3, Math.max(1, next - entry + 1)); paint(); }));
+        <p class="font-semibold">${year - grade + 1}학년도 입학 · ${grade}학년 (${year}학년도)</p></div>`;
+    document.querySelectorAll('.year-card').forEach((b) => b.addEventListener('click', () => { year = Number(b.dataset.v); paint(); }));
     document.querySelectorAll('.grade-card').forEach((b) => b.addEventListener('click', () => { grade = Number(b.dataset.v); paint(); }));
-    document.getElementById('entry-other').addEventListener('change', (e) => { const v = Number(e.target.value); if (v) { entry = v; paint(); } });
+    document.getElementById('year-other').addEventListener('change', (e) => { const v = Number(e.target.value); if (v) { year = v; paint(); } });
   };
   paint();
   document.getElementById('new-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const other = Number(document.getElementById('entry-other').value);
-    if (other) entry = other;
+    const other = Number(document.getElementById('year-other').value);
+    if (other) year = other;
     const err = document.getElementById('form-error');
     err.textContent = '';
-    const res = await window.gyojeom.createWork({ schoolYear: String(entry + grade - 1), grade: String(grade) });
+    const res = await window.gyojeom.createWork({ schoolYear: String(year), grade: String(grade) });
     if (res.error) err.textContent = res.error;
-    else if (!res.canceled) { current = res; location.hash = '#/work'; }
+    else if (!res.canceled) { schoolYearPick = year; current = res; location.hash = '#/work'; }
   });
 }
 

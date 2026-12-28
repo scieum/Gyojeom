@@ -43,8 +43,8 @@ try {
   await fixtures.makeEnrollXlsx(enroll);
   await fixtures.makePromoteXlsx(promote);
   await queue([promote,enroll]);
-  await page.fill('#entry-other','2025');
-  await page.locator('#entry-other').dispatchEvent('change');
+  await page.fill('#year-other','2027');
+  await page.locator('#year-other').dispatchEvent('change');
   await page.click('.grade-card[data-v="3"]');
   await page.click('#create');
   await page.click('#side-toggle');
