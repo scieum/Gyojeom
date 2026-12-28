@@ -49,7 +49,7 @@
   function inputs(){
     const f=new FormData(q('form'));
     return {kind:mode,author:f.get('author'),note:f.get('note'),password:f.get('secret'),
-      ids:f.getAll('item').map(i=>state.items[i].id),
+      ids:mode==='backup'?state.items.map(item=>item.id):f.getAll('item').map(i=>state.items[i].id),
       fields:{roster:f.has('roster'),exam:f.has('exam'),scores:f.has('scores')}};
   }
   let selectedId;
@@ -125,7 +125,7 @@
       if(action==='pick')requestPassword(result.name);
       if(action==='open')preview(result);
       if(action==='apply')home(await api('list'));
-      if(result.saved||result.restored){
+      if(action==='export'||action==='restore'){
         refresh=!!result.restored;
         frame(result.saved?'저장 완료 · v'+result.revision:'복원 완료','<div class="tr-note">'+safe(result.saved||result.restored)+'</div>'+
           (refresh?'<p>창을 닫으면 최근 작업을 새로 불러옵니다. 목록에 없는 자료는 다른 작업 파일 열기로 여세요.</p>':'')+'<footer>'+btn('close','확인',true)+'</footer>');
@@ -142,5 +142,11 @@
   dialog.onclick=e=>{const b=e.target.closest('[data-do]');if(b)act(b.dataset.do,b.dataset.index);};
   dialog.onsubmit=e=>{e.preventDefault();act(e.target.id==='tr-write'?'export':'open');};
   dialog.oncancel=e=>{if(busy)e.preventDefault();};
-  dialog.onclose=()=>{api('clear');dialog.replaceChildren();state=view=null;if(refresh)location.reload();};
+  dialog.onclose=()=>{
+    api('clear');dialog.replaceChildren();state=view=null;
+    if(refresh){
+      history.replaceState(null,'',location.pathname ? location.href.split('#')[0] : location.href);
+      location.reload();
+    }
+  };
 })();
