@@ -2,7 +2,7 @@ Unicode true
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
 !include "x64.nsh"
-Name "교점 Gyojeom"
+Name "교점(Gyojeom)"
 OutFile "${OUTPUT}"
 RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\Programs\Gyojeom"
@@ -51,7 +51,7 @@ Section
   CreateShortCut "$SMPROGRAMS\교점(Gyojeom).lnk" "$INSTDIR\app-${VERSION}\Gyojeom.exe" "" "$INSTDIR\app-${VERSION}\resources\app\src\brand\favicon.ico"
   IfErrors failed
   CreateShortCut "$DESKTOP\교점(Gyojeom).lnk" "$INSTDIR\app-${VERSION}\Gyojeom.exe" "" "$INSTDIR\app-${VERSION}\resources\app\src\brand\favicon.ico"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Gyojeom" "DisplayName" "교점 Gyojeom"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Gyojeom" "DisplayName" "교점(Gyojeom)"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Gyojeom" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Gyojeom" "UninstallString" '"$INSTDIR\app-${VERSION}\Uninstall.exe"'
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Gyojeom" "DisplayIcon" "$INSTDIR\app-${VERSION}\resources\app\src\brand\favicon.ico"
