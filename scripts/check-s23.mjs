@@ -61,7 +61,7 @@ try {
   assert.deepEqual([cur.standards.required.한국사, s화학.base, s화학.min_credit, s화학.max_credit], [5, 4, 3, 5]);
   await page.click('.gyo-title a[href="#/curriculum"]');
   await page.locator('#curriculum-table').waitFor();
-  assert.match(await page.locator('#curriculum-table tfoot').innerText(), /창체 18/);
+  assert.match(await page.locator('#curriculum-total').innerText(), /창체 18/);
   await go(page, '#/curriculum/standards');
   await page.locator('#sem-totals').waitFor();
   await page.screenshot({ path: path.join(tmp, 's23.png'), fullPage: true });

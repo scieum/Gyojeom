@@ -17,6 +17,8 @@ const exporter = require('./lib/export');
 // 자동 확인(scripts/check-s1.mjs)이 실제 최근 작업 목록을 건드리지 않도록 저장 위치를 바꿀 수 있게 한다.
 if (process.env.GYOJEOM_USER_DATA) app.setPath('userData', process.env.GYOJEOM_USER_DATA);
 
+// 시안 맞추기 게이트(scripts/check-match.mjs)는 피그마 그림처럼 회색 글자 다듬기로 찍어 비교한다
+if (process.env.GYOJEOM_MATCH) app.commandLine.appendSwitch('disable-lcd-text');
 const recentPath = () => path.join(app.getPath('userData'), 'recent.json');
 const schoolInfo = require('./lib/school-info');
 const schoolPath = () => path.join(app.getPath('userData'), 'school.json');
@@ -64,31 +66,17 @@ handle('school:save', (event, input) => {
 });
 
 handle('work:create', async (event, input) => {
+// 작업 파일은 폴더를 묻지 않고 문서\Gyojeom에 둔다(사용자 결정). 확인 장치는 GYOJEOM_WORK_DIR로 바꾼다.
+const workDir = () => process.env.GYOJEOM_WORK_DIR || path.join(app.getPath('documents'), 'Gyojeom');
+
   const error = w.validateWork(input);
   if (error) return { error };
-
-  const win = BrowserWindow.fromWebContents(event.sender);
-  const pick = await dialog.showOpenDialog(win, {
-    title: '작업 파일을 저장할 폴더 고르기',
-    properties: ['openDirectory', 'createDirectory'],
-  });
-  if (pick.canceled || !pick.filePaths[0]) return { canceled: true };
-
-  const folder = pick.filePaths[0];
+  const folder = workDir();
+  fs.mkdirSync(folder, { recursive: true });
   const target = path.join(folder, w.workFileName(input));
-  if (fs.existsSync(target)) {
-    const answer = await dialog.showMessageBox(win, {
-      type: 'warning',
-      buttons: ['덮어쓰기', '취소'],
-      defaultId: 1,
-      cancelId: 1,
-      message: `${path.basename(target)} 파일이 이미 있어요. 덮어쓸까요?`,
-      detail: '덮어쓰면 그 작업에 저장된 내용이 모두 사라져요.',
-    });
-    if (answer.response !== 0) return { canceled: true };
-  }
-
-  const { filePath, work } = w.createWorkFile(folder, input);
+  // 같은 작업이 이미 있으면 덮어쓰지 않고 그 작업을 연다 (자료가 지워지지 않게)
+  const filePath = fs.existsSync(target) ? target : w.createWorkFile(folder, input).filePath;
+  const work = w.readWork(filePath);
   w.addRecent(recentPath(), filePath);
   return { filePath, title: w.workTitle(work), work };
 });

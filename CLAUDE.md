@@ -31,4 +31,5 @@
 
 - 화면 디자인을 리서치 → 설계 → 컨셉 시안(사람 승인) → 제작 → 검토 순서로 만드는 장치. 결정 문서는 `docs/design/harness-*.md`
 - 돌리는 순서는 `.claude/skills/run-harness/SKILL.md`를 따른다
+- 코드 화면이 시안과 같은지는 `npm run check:match`로 본다: 시안 크기(1000×720)로 찍어 피그마 그림(`docs/design/run/match/`)과 픽셀 비교, 다른 픽셀 2.1% 이하만 통과 (글자 그리기 차이 약 1.6% + 여유). 화면을 시안에 맞출 때마다 그 시안을 여기에 더한다
 - 통과 여부는 `npm run check:design`의 숫자로만 판단한다. 승인 기록(`docs/design/run/approval.md`)과 규칙(`docs/design/design.md`)은 사용자만 바꾼다

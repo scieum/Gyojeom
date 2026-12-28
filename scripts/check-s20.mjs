@@ -46,7 +46,7 @@ try {
   assert.equal(await bg(9), await bg(11));
   assert.notEqual(await bg(9), await bg(12));
   assert.notEqual(await bg(9), 'rgba(0, 0, 0, 0)');
-  assert.match(await page.locator('#curriculum-table tfoot').innerText(), /교과 44 · 창체 18 · 총 62/);
+  assert.match(await page.locator('#curriculum-total').innerText(), /교과 44 · 창체 18 · 총 62/);
   assert.equal(await page.locator('#curriculum-mismatch').count(), 0);
   assert.ok(fs.existsSync(path.join(path.dirname(workFile), '2025학년도_입학_편제표.gyojeom')));
   await page.screenshot({ path: path.join(tmp, 's20.png'), fullPage: true });

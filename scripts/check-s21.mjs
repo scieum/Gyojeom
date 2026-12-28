@@ -8,7 +8,7 @@ const c = createRequire(import.meta.url)('../lib/curriculum.js');
 const ctx = await launch('s21');
 const { page, tmp, queue } = ctx;
 const names = () => page.locator('#curriculum-table .subject-edit').allInnerTexts();
-const total = async (i) => Number((await page.locator('#curriculum-table tfoot td').nth(1 + i).innerText()).trim());
+const total = async (i) => Number((await page.locator('#curriculum-total .sem-total').nth(i).innerText()).trim());
 try {
   const workFile = await newWork(ctx); // 2027학년도 3학년 → 2025학년도 입학
   // 같은 폴더에 2024학년도 입학 편제표를 미리 둔다 (지난해 편제표)
@@ -52,7 +52,7 @@ try {
   // 정렬: 교과(군)순은 국어·수학·과학, 학기순은 1-1·2-1·3-1
   assert.deepEqual(await names(), ['공통국어1', '대수', '지구과학']);
   await page.click('#sort-semester');
-  await page.locator('#sort-semester.bg-white').waitFor();
+  await page.locator('#sort-semester[aria-pressed="true"]').waitFor();
   assert.deepEqual(await names(), ['공통국어1', '대수', '지구과학']);
   await page.click('.subject-edit:text("공통국어1")');
   await page.fill('#f-sem-0', '');
@@ -61,7 +61,7 @@ try {
   await page.waitForFunction(() => !document.getElementById('subject-form'));
   assert.deepEqual(await names(), ['대수', '지구과학', '공통국어1']); // 학기순: 2-1, 3-1, 3-2
   await page.click('#sort-category');
-  await page.locator('#sort-category.bg-white').waitFor();
+  await page.locator('#sort-category[aria-pressed="true"]').waitFor();
   assert.deepEqual(await names(), ['공통국어1', '대수', '지구과학']);
   ok('4: 학기순·교과(군)순 정렬 전환');
 
@@ -81,7 +81,7 @@ try {
   await page.click('#curriculum-start-empty');
   await page.locator('#subject-form').waitFor();
   assert.equal(await page.locator('#curriculum-table .subject-edit').count(), 0);
-  assert.match(await page.locator('#curriculum-table tfoot').innerText(), /창체 18/);
+  assert.match(await page.locator('#curriculum-total').innerText(), /창체 18/);
   await page.screenshot({ path: path.join(tmp, 's21.png'), fullPage: true });
   ok('6: 빈 표로 시작하면 과목 0개 + 바로 과목 더하기 칸, 창체 18');
 

@@ -11,7 +11,7 @@ export async function launch(name, { school = true } = {}) {
     fs.mkdirSync(path.join(tmp, 'userdata'), { recursive: true });
     fs.writeFileSync(path.join(tmp, 'userdata', 'school.json'), JSON.stringify({ name: '○○고등학교', kind: '일반고', office: '강원특별자치도교육청', classes: [8, 8, 8], joint_region: '', neis: { course: '주간', track: '일반계', dept: '일반학과' } }));
   }
-  const app = await electron.launch({ args: ['.'], env: { ...process.env, GYOJEOM_USER_DATA: path.join(tmp, 'userdata') } });
+  const app = await electron.launch({ args: ['.'], env: { ...process.env, GYOJEOM_USER_DATA: path.join(tmp, 'userdata'), GYOJEOM_WORK_DIR: path.join(tmp, 'works') } });
   // 고르기 창은 queue에 넣어 둔 경로를 차례로 돌려주고, 질문 창은 answers 차례대로 답한다(없으면 첫 버튼).
   await app.evaluate(({ dialog }) => {
     globalThis.__open = [];
@@ -30,9 +30,7 @@ export async function launch(name, { school = true } = {}) {
 }
 
 export async function newWork({ page, tmp, queue }, year = '2027', grade = '3') {
-  const folder = path.join(tmp, 'works');
-  fs.mkdirSync(folder, { recursive: true });
-  await queue([folder]);
+  const folder = path.join(tmp, 'works'); // 작업은 폴더를 묻지 않고 GYOJEOM_WORK_DIR에 만들어진다
   await page.click('#new-work');
   // D2 새 작업: 입학년도(다른 입학년도 칸)와 학년 카드
   await page.fill('#entry-other', String(Number(year) - Number(grade) + 1));

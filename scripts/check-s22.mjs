@@ -9,7 +9,7 @@ const { makeCurriculumXlsx } = require('./fixtures.js');
 const c = require('../lib/curriculum.js');
 const ctx = await launch('s22');
 const { page, tmp, queue } = ctx;
-const total = async (i) => Number((await page.locator('#curriculum-table tfoot td').nth(1 + i).innerText()).trim());
+const total = async (i) => Number((await page.locator('#curriculum-total .sem-total').nth(i).innerText()).trim());
 const row = (name) => page.locator('#groups-table .group-row', { has: page.locator(`input.g-name[value="${name}"]`) });
 const saved = () => page.locator('#groups-saved').waitFor();
 try {

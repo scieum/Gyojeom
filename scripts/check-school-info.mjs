@@ -39,6 +39,21 @@ try {
   assert.equal(await page.inputValue('#neis-dept'), '7차일반');
   ok('3: 나이스 내보내기 과정·계열·학과는 학교 정보 값으로 채워짐');
 
+  // 고칠 때: 저장하면 들어오기 전 화면으로, '뒤로'는 저장 없이 돌아감
+  await go(page, '#/settings/school');
+  await page.locator('#school-form').waitFor();
+  await page.fill('#s-dept', '일반');
+  await page.click('#school-save');
+  await page.waitForFunction(() => location.hash === '#/work/export');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(tmp, 'userdata', 'school.json'), 'utf8')).neis.dept, '일반');
+  await go(page, '#/settings/school');
+  await page.locator('#school-back').waitFor();
+  await page.fill('#s-dept', '저장 안 함');
+  await page.click('#school-back');
+  await page.waitForFunction(() => location.hash === '#/work/export');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(tmp, 'userdata', 'school.json'), 'utf8')).neis.dept, '일반');
+  ok('3b: 학교 정보를 고쳐 저장하면 원래 화면으로 돌아가고, "뒤로"는 저장하지 않고 돌아감');
+
   // 사이드바: 작업 고르기 · 찾기 · 저장됨
   assert.match(await page.locator('#nav-work').innerText(), /2025학년도 입학 · 3학년/);
   await page.click('#nav-work');

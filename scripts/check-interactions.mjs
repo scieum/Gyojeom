@@ -42,7 +42,7 @@ try {
   const enroll = path.join(tmp,'test.xlsx'), promote = path.join(tmp,'promotion.xlsx');
   await fixtures.makeEnrollXlsx(enroll);
   await fixtures.makePromoteXlsx(promote);
-  await queue([tmp,promote,enroll]);
+  await queue([promote,enroll]);
   await page.fill('#entry-other','2025');
   await page.locator('#entry-other').dispatchEvent('change');
   await page.click('.grade-card[data-v="3"]');
@@ -81,7 +81,7 @@ try {
   await page.click('#nav-assign');
   await page.click('#assign-run');
   await see('#assign-unassigned');
-  const file = path.join(tmp,'2027학년도_3학년.gyojeom');
+  const file = path.join(tmp,'works','2027학년도_3학년.gyojeom');
   const doc = JSON.parse(fs.readFileSync(file,'utf8'));
   let move;
   for (const a of doc.assignment) {
