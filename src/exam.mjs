@@ -2,11 +2,32 @@ import {setupReports} from './exam-reports.mjs';
 import {setupStaff,setupSeats} from './exam-staff.mjs';
 import { planRooms } from '../lib/exam-rooms.mjs';
 
-function initPlanner({data,$,on,esc,readDates,readRooms,addDate,refresh,title}){
-  const {subjects,students,grade,classes,specialRooms={}}=data;
-  const days=new Set();
+// 피그마 '고사' 시안: 기간 · 고사실 · 시간표 · 고사실 배정 · 출석부 탭. 한 번 그리고 지금 탭만 보인다 (다른 탭 칸은 숨김)
+const TABS={'#/exam':'period','#/exam/rooms':'rooms','#/exam/schedule':'schedule','#/exam/assign':'assign','#/exam/roster':'roster'};
+const pick={key:null,slot:0}; // 탭을 옮겨도 고른 시험 시간을 기억한다
+// 저장 안 한 시간표·실 목록이 있으면 다른 화면으로 가기 전에 저장한다 (저장 못 하면 머문다)
+let leave=null;
+addEventListener('hashchange',async e=>{
+  if(!leave)return;
+  const to=location.hash,save=leave;
+  e.stopImmediatePropagation(); // capture라 renderer의 route보다 먼저 온다: 지금 화면을 지우지 않게 막는다
+  history.replaceState(null,'',e.oldURL);
+  if(await save()){leave=null;location.hash=to;}
+},true);
+const WEEK='일월화수목금토';
+const wd=d=>WEEK[new Date(d+'T00:00:00').getDay()];
+const md=d=>{const [,m,dd]=d.split('-');return `${+m}월 ${+dd}일 (${wd(d)})`;};
+const dotted=d=>{const [y,m,dd]=d.split('-');return `${y}. ${+m}. ${+dd}. (${wd(d)})`;};
+const clock=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const minutes=t=>+t.slice(0,2)*60+ +t.slice(3);
+// 교시 시간을 아직 안 넣었으면 시안처럼 9시부터 50분 시험 · 30분 쉼
+const timeOf=(times,p)=>times?.[p-1]??[clock(540+(p-1)*80),clock(590+(p-1)*80)];
+
+function initPlanner({data,$,esc,readRooms,addDate,refresh,dayList,times}){
+  const {subjects,students}=data;
   let selected=null;
   const byKey=new Map(subjects.map(c=>[c.key,c]));
+  const {grade,classes,specialRooms={}}=data;
   const names=Array.from({length:classes||0},(_,i)=>`${grade}-${i+1}`);
   const special=Object.entries(specialRooms).flatMap(([name,n])=>Array.from({length:n},(_,i)=>n===1?name:name+' '+(i+1)));
   $('ex-source').innerHTML=[names,special].map((list,i)=>`<option value="${i}" ${list.length?'':'disabled'}>${i?'시간표 특별실':grade+'학년 교실'} · ${list.length}실</option>`).join('');
@@ -17,19 +38,18 @@ function initPlanner({data,$,on,esc,readDates,readRooms,addDate,refresh,title}){
     $('ex-import').disabled=!list.length;
   }
   listRooms();
-  on('ex-source',listRooms,'change');
-  on('ex-toggle',()=>{
+  $('ex-source').addEventListener('change',listRooms);
+  $('ex-toggle').onclick=()=>{
     const inputs=[...$('ex-pick').querySelectorAll('input')];
     const all=inputs.every(el=>el.checked);
     inputs.forEach(el=>el.checked=!all);
-  });
+  };
   function bulk(importing){
     const grid=$('ex-use-grid').checked;
     const inputs=grid?[$('ex-width'),$('ex-height')]:[$('ex-cap')];
     if(!inputs.every(el=>el.reportValidity()))return;
     const size=inputs.map(el=>el.value).join(' × ');
-    const index=$('ex-kind').value;
-    const area=$('room'+index);
+    const area=$('room'+$('ex-kind').value);
     const list=$('ex-source').value==='0'?names:special;
     const existing=new Set(readRooms().map(r=>r.name));
     if(importing){
@@ -38,7 +58,8 @@ function initPlanner({data,$,on,esc,readDates,readRooms,addDate,refresh,title}){
       area.value=[area.value.trim(),...chosen.map(n=>n+', '+size)].filter(Boolean).join('\n');
       $('ex-feedback').textContent=chosen.length+'실을 추가했어요. 실 목록을 저장하세요.';
     }else{
-      area.value=area.value.split('\n').filter(l=>l.trim()).map(l=>l.split(',')[0].trim()+', '+size).join('\n');
+      // 이름과 위치는 두고 크기만 바꾼다
+      area.value=area.value.split('\n').filter(l=>l.trim()).map(l=>{const [n,,...rest]=l.split(',');return [n.trim(),size,...rest.map(x=>x.trim())].join(', ');}).join('\n');
       $('ex-feedback').textContent=area.value?'정원을 변경했어요. 실 목록을 저장하세요.':'변경할 실이 없어요.';
     }
     refresh();
@@ -50,30 +71,22 @@ function initPlanner({data,$,on,esc,readDates,readRooms,addDate,refresh,title}){
     $('ex-width').disabled=$('ex-height').disabled=!grid;
     $('ex-size').textContent=grid?'정원 '+(+$('ex-width').value * +$('ex-height').value)+'명':'';
   }
-  for(const id of ['ex-use-grid','ex-width','ex-height'])on(id,updateSize,'input');
+  for(const id of ['ex-use-grid','ex-width','ex-height'])$(id).addEventListener('input',updateSize);
   updateSize();
-  on('ex-import',()=>bulk(true));
-  on('ex-bulk',()=>bulk(false));
-  on('ex-new-day',()=>{
-    const input=$('ex-day');
-    if(!input.reportValidity()) return;
-    days.add(input.value);
-    input.value='';
-    refresh();
-  });
-  on('ex-periods',refresh,'change');
+  $('ex-import').onclick=()=>bulk(true);
+  $('ex-bulk').onclick=()=>bulk(false);
   function draw(dates,locked){
-    $('ex-tools').disabled=locked;
     if(locked)selected=null;
     const assigned=new Set(dates.map(d=>d.key));
-    for(const d of dates) if(d.date) days.add(d.date);
-    const sorted=[...days].sort();
-    const count=Math.max(+$('ex-periods').value,...dates.map(d=>d.period));
-    $('ex-periods').value=count;
+    const per=new Map(dayList.map(d=>[d.date,d.periods]));
+    for(const d of dates) if(d.date) per.set(d.date,Math.max(per.get(d.date)??0,d.period));
+    const sorted=[...per.keys()].sort();
+    const count=Math.max(0,...per.values());
     const rooms=readRooms();
-    const chip=(c,i)=>`<button type="button" draggable="${!locked}" class="ex-chip" data-course="${subjects.indexOf(c)}" aria-pressed="${selected===c.key}" title="${esc(title(c))}" ${locked?'disabled':''}>${esc(i===undefined?title(c):c.name)} · ${c.members.length}명</button>`;
-    $('ex-bank').innerHTML=subjects.filter(c=>!assigned.has(c.key)).map(c=>chip(c)).join('')||
-      (subjects.length?'모든 과목을 배치했어요.':'배치할 과목이 없어요.');
+    const chip=c=>`<button type="button" draggable="${!locked}" class="ex-chip" data-course="${subjects.indexOf(c)}" aria-pressed="${selected===c.key}" title="${esc(c.key)}" ${locked?'disabled':''}>${esc(c.name)}</button>`;
+    const left=subjects.filter(c=>!assigned.has(c.key));
+    $('ex-bank').innerHTML=left.map(c=>chip(c).replace('</button>',` ${c.members.length}명</button>`)).join('')||
+      `<span class="ex-gray">${subjects.length?'모든 과목을 넣었어요':'넣을 과목이 없어요'}</span>`;
     const rowMap=new Map();
     dates.forEach((d,i)=>{
       if(!d.date)return;
@@ -81,48 +94,50 @@ function initPlanner({data,$,on,esc,readDates,readRooms,addDate,refresh,title}){
       if(!rowMap.has(key))rowMap.set(key,[]);
       rowMap.get(key).push(i);
     });
-    let conflict=false;
+    let clashes=0;
     function cell(day,p){
       const indices=rowMap.get(day+'/'+p)||[];
+      if(p>per.get(day)&&!indices.length)return '<td class="ex-none"><span>교시 없음</span></td>';
       const courses=indices.map(i=>byKey.get(dates[i].key)).filter(Boolean);
       const ids=new Set(),overlap=new Set();
       for(const c of courses) for(const s of c.members){
         if(ids.has(s.id))overlap.add(s.no);
         ids.add(s.id);
       }
-      const study=students.length-ids.size;
-      let hint='';
-      if(overlap.size){
-        conflict=true;
-        hint=`<strong>동시 응시 ${overlap.size}명 · ${esc([...overlap].slice(0,3).join(', '))}</strong>`;
-      }else if(courses.length){
-        const summary=(kind,items)=>{
+      if(overlap.size)clashes++;
+      const groups=new Set(courses.map(c=>c.key.split(' · ')[0]));
+      const label=courses.length>1&&groups.size===1?[...groups][0]:'';
+      let short='';
+      if(courses.length&&!overlap.size){
+        const study=students.length-ids.size;
+        const lack=(kind,items)=>{
           const available=rooms.filter(r=>r.kind===kind&&Number.isInteger(r.capacity)&&r.capacity>0);
-          const result=planRooms(items,available);
-          if(!result.error)return kind+' '+result.groups.flat().length+'실';
+          if(!planRooms(items,available).error)return '';
           const cap=Math.max(0,...available.map(r=>r.capacity));
-          return '<b>'+kind+(cap?' 최소 '+items.reduce((n,c)=>n+Math.ceil(c.members.length/cap),0)+'실 · 부족':' 미등록')+'</b>';
+          return kind+(cap?' 최소 '+items.reduce((n,c)=>n+Math.ceil(c.members.length/cap),0)+'실 · 부족':' 없음');
         };
-        hint=`응시 ${ids.size} · 자습 ${study}<br>${summary('고사실',courses)}${study?' / '+summary('자습실',[{members:{length:study}}]):''}`;
+        short=[lack('고사실',courses),study?lack('자습실',[{members:{length:study}}]):''].filter(Boolean).join(' / ');
       }
-      return `<td data-day="${day}" data-p="${p}" class="${overlap.size?'ex-clash':''}">
-        ${indices.map(i=>`<div>${byKey.has(dates[i].key)?chip(byKey.get(dates[i].key),i):'과목 재확인'}<button type="button" data-remove="${i}" aria-label="${esc(dates[i].key)} 배치 해제" ${locked?'disabled':''}>×</button></div>`).join('')}
-        <small>${hint}</small><button class="ex-drop" type="button" aria-label="${day} ${p}교시 배치" ${locked?'disabled':''}>＋</button></td>`;
+      const head=label||overlap.size?`<div class="ex-cellhead"><span>${esc(label)}</span>${overlap.size?`<strong>겹침 ${overlap.size}명</strong>`:''}</div>`:'';
+      return `<td data-day="${day}" data-p="${p}" class="${overlap.size?'ex-clash':''}" ${overlap.size?`title="겹치는 학생 ${esc([...overlap].join(', '))}"`:''}>${head}
+        ${indices.map(i=>{const c=byKey.get(dates[i].key);return `<div class="ex-course">${c?chip(c):'<span>과목 재확인</span>'}<span>${c?c.members.length+'명':''}</span><button type="button" class="ex-x" data-remove="${i}" aria-label="${esc(dates[i].key)} 빼기" ${locked?'disabled':''}>×</button></div>`;}).join('')}
+        ${indices.length?'':'<span class="ex-gray">비어 있음</span>'}${short?`<small>${esc(short)}</small>`:''}${selected&&!locked?`<button class="ex-drop" type="button" aria-label="${day} ${p}교시에 놓기">여기에 놓기</button>`:''}</td>`;
     }
-    $('ex-matrix').innerHTML=sorted.length?`<table><thead><tr><th>교시</th>${sorted.map(d=>`<th>${d} ${'일월화수목금토'[new Date(d+'T00:00:00').getDay()]}${dates.some(x=>x.date===d)?'':`<button type="button" data-clear="${d}" aria-label="빈 날짜 삭제"> ×</button>`}</th>`).join('')}</tr></thead><tbody>${Array.from({length:count},(_,i)=>`<tr><th>${i+1}교시</th>${sorted.map(d=>cell(d,i+1)).join('')}</tr>`).join('')}</tbody></table>`:'';
-    $('ex-choice').textContent=selected?'선택한 과목 · '+selected+' — 배치할 칸을 누르세요.':sorted.length?'과목을 끌어 놓거나 과목과 칸을 차례로 누르세요.':'시험일을 추가한 뒤 과목을 배치하세요.';
-    if(locked)return false;
+    $('ex-matrix').innerHTML=sorted.length?`<table><thead><tr><th></th>${sorted.map(d=>`<th>${md(d)}</th>`).join('')}</tr></thead><tbody>${Array.from({length:count},(_,i)=>`<tr><th><b>${i+1}교시</b><span>${timeOf(times,i+1)[0]}</span></th>${sorted.map(d=>cell(d,i+1)).join('')}</tr>`).join('')}</tbody></table>`:'';
+    $('ex-empty').hidden=!!sorted.length;
+    $('ex-choice').textContent=selected?byKey.get(selected)?.name+' — 놓을 칸을 눌러요':'과목을 칸으로 끌어 놓아요';
+    if($('ex-clashes'))$('ex-clashes').textContent=clashes?'겹침 '+clashes:'';
+    if(locked)return clashes>0;
     for(const el of $('schedule').querySelectorAll('[data-course]')){
       const c=subjects[+el.dataset.course];
       el.onclick=()=>{selected=selected===c.key?null:c.key;refresh();};
       el.ondragend=()=>{selected=null;document.querySelectorAll('#ex-matrix .ex-over').forEach(td=>td.classList.remove('ex-over'));};
       el.ondragstart=e=>{selected=c.key;e.dataTransfer.setData('text/plain',c.key);e.dataTransfer.effectAllowed='move';};
     }
-    for(const el of $('ex-matrix').querySelectorAll('[data-clear]'))el.onclick=()=>{days.delete(el.dataset.clear);refresh();};
     for(const el of $('ex-matrix').querySelectorAll('[data-remove]'))el.onclick=()=>{$('dates').children[+el.dataset.remove].remove();selected=null;refresh();};
-    for(const td of $('ex-matrix').querySelectorAll('td')){
+    for(const td of $('ex-matrix').querySelectorAll('td[data-day]')){
       function place(){
-        if(!selected){$('ex-choice').textContent='먼저 과목을 선택하세요.';return;}
+        if(!selected){$('ex-choice').textContent='먼저 과목을 고르세요.';return;}
         const index=dates.findIndex(d=>d.key===selected);
         if(index>=0)$('dates').children[index].remove();
         addDate({date:td.dataset.day,period:+td.dataset.p,key:selected});
@@ -134,43 +149,79 @@ function initPlanner({data,$,on,esc,readDates,readRooms,addDate,refresh,title}){
       td.ondragleave=()=>td.classList.remove('ex-over');
       td.ondrop=e=>{e.preventDefault();if(e.dataTransfer.getData('text/plain')===selected)place();};
     }
-    return conflict;
+    return clashes>0;
   }
   return draw;
 }
 
-export function renderExam(data,{action,moved,app,workHeader,esc,button,metrics,table,input,$,on,run,printPages}) {
-  const {subjects,students,issues,term,rooms,entries,slots}=data;
+export function renderExam(data,{action,moved,app,workHeader,esc,button,table,$,on,run,printPages}) {
+  if(!$('exam-styles')){
+    const css=document.createElement('link');
+    Object.assign(css,{id:'exam-styles',rel:'stylesheet',href:'exam.css'});
+    document.head.append(css);
+  }
+  leave=null;
+  const tab=TABS[location.hash]??'period';
+  const {subjects,students,issues,term,round,rooms,entries,slots,year,grade}=data;
   const kinds=['고사실','자습실'];
   const lists=kinds.map(kind=>rooms.filter(r=>r.kind===kind));
-  const title=c=>c.key+(c.unspecified?' (학기 미지정)':'');
+  const seats=lists.map(list=>list.reduce((n,r)=>n+r.capacity,0));
   const warnings=[...issues];
   if(data.stale) warnings.push('명단이나 일정이 달라졌어요. 확인 후 실을 다시 배정해 주세요.');
+  const nameOf=new Map(subjects.map(c=>[c.key,c.name]));
+  const courseName=g=>g.kind==='자습실'?'시험 없는 학생':nameOf.get(g.course)??g.course;
+  // 날짜: 저장한 날 + 시험을 넣은 날 (교시 수는 넣은 교시보다 작지 않게)
+  const dayMap=new Map((data.days??[]).map(d=>[d.date,d.periods]));
+  for(const e of entries) if(e.date) dayMap.set(e.date,Math.max(dayMap.get(e.date)??3,e.period));
+  const dayList=[...dayMap].sort(([a],[b])=>a.localeCompare(b)).map(([date,periods])=>({date,periods}));
+  const times=data.times;
+  const periodCount=Math.max(3,...dayList.map(d=>d.periods));
+  // 한 시간에 가장 많이 보는 학생
+  const bySlot=new Map();
+  for(const e of entries){const c=subjects.find(x=>x.key===e.key);if(!c)continue;const k=e.date+'/'+e.period;if(!bySlot.has(k))bySlot.set(k,new Set());c.members.forEach(s=>bySlot.get(k).add(s.id));}
+  const peak=Math.max(0,...[...bySlot.values()].map(s=>s.size));
+  const exams=[[1,1],[1,2],[2,1],[2,2]];
+  const seg=(attrs,items)=>`<div class="ex-seg">${items.map(([label,attr,on])=>`<button type="button" ${attr} aria-pressed="${on}">${label}</button>`).join('')}</div>`;
+  const header={
+    period:['',button('ex-next','다음: 고사실',true)],
+    rooms:[`자리 ${seats[0]}석`,button('ex-room-add','+ 고사실 더하기')+button('ex-next','다음: 시험 시간표',true)],
+    schedule:['<span id="ex-clashes" class="ex-warn"></span>',button('allocate','다음: 고사실 배정',true)],
+    assign:['<span id="ex-slot-status"></span>',(slots.length?button('ex-redo','다시 나누기'):'')+button('ex-next','다음: 출석부',true)],
+    roster:['',slots.length?button('ex-pdf','PDF로 저장')+button('ex-print','인쇄',true):''],
+  }[tab];
+  const next={period:'#/exam/rooms',rooms:'#/exam/schedule',assign:'#/exam/roster'}[tab];
   const roster=subjects.length?table('선택 묶음 · 과목|응시 인원|배정 확인 필요|응시 명단',subjects.map(c=>[
-    esc(title(c)),c.members.length+'명',c.missing.length?`<details><summary>${c.missing.length}명 확인</summary>${esc(c.missing.join(', '))}</details>`:'없음',
+    esc(c.key+(c.unspecified?' (학기 미지정)':'')),c.members.length+'명',c.missing.length?`<details><summary>${c.missing.length}명 확인</summary>${esc(c.missing.join(', '))}</details>`:'없음',
     `<details><summary>명단 보기</summary>${esc(c.members.map(s=>s.no+' '+s.name).join(', '))}</details>`
   ])):`<p class="ex-note">${term}학기에 표시할 과목이 없어요. 다른 학기를 선택하거나 <a href="#/work/upload/enroll">수강신청 결과</a>와 <a href="#/curriculum/plans">이동반 구성</a>을 확인해 주세요.</p>`;
-  app.innerHTML=`<section>${workHeader('고사 기간 업무')}<div class="gyo-panel ex-work text-sm">
-    <fieldset id="annual"></fieldset>
-    <header><label><select id="term" aria-label="학기"><option value="1">1학기</option><option value="2">2학기</option></select> <select id="ex-round" aria-label="고사 회차"><option value="1">1회고사</option><option value="2">2회고사</option></select> 고사 준비</label>
-    <span id="ex-state">${slots.length?'배정 완료 · '+slots.length+'개 교시':entries.length?'일정 저장됨':'시험 일정을 입력해 주세요'}</span></header>
+  const roomLine=r=>r.name+', '+(r.rows?r.columns+' × '+r.rows:r.capacity)+(r.location?', '+r.location:'');
+  const noSlots=`<p class="ex-note">${data.stale?'명단이나 일정이 달라졌어요. ':''}아직 고사실을 나누지 않았어요. <a href="#/exam/schedule">시험 시간표</a>를 짠 뒤 ‘다음: 고사실 배정’을 눌러요.</p>`;
+  app.innerHTML=`<section class="ex-work ex-tab-${tab} ${tab==='rooms'?'gyo-full':''}">${workHeader('고사',{status:header[0],action:header[1]})}
     <p role="alert" id="task-error">${esc(warnings.join(' '))}</p>
-    ${metrics([['전체 학생',students.length+'명'],['시험 과목 후보',subjects.length+'개'],...lists.map((list,i)=>[kinds[i]+' '+list.length+'실',list.reduce((n,r)=>n+r.capacity,0)+'석'])])}
-    <div class="ex-grid">
-      <section class="ex-box" id="schedule">
-        <header><h2>시험 시간표</h2>${button('add-date','＋ 시험 추가')}</header>
-        <fieldset id="ex-tools" class="ex-tools">
-          <label>시험일 <input type="date" id="ex-day" required></label>${button('ex-new-day','날짜 추가')}
-          <label>마지막 교시 <select id="ex-periods">${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${i===3?'selected':''}>${i+1}교시</option>`).join('')}</select></label>
-        </fieldset>
-        <p id="ex-choice" aria-live="polite"></p>
-        <div id="ex-bank"></div><div id="ex-matrix"></div>
-        <details id="ex-lines"><summary>목록으로 편집</summary><div id="dates"></div></details>
-        <div id="ex-empty">${subjects.length?'시험일을 추가하거나 시험 추가로 한 줄씩 입력하세요.':'응시 과목을 먼저 확인해 주세요.'}</div>
-        <footer><span id="ex-undo-dates">${button('undo-dates','변경 취소')}</span>${button('save-dates','일정 저장')} ${button('allocate','실 배정',true)}</footer>
-      </section>
-      <section class="ex-box"><h2>고사실과 자습실</h2>
-        <p>두 학기에 함께 쓸 실 이름과 정원을 한 줄에 하나씩 적으세요.</p>
+    <div class="ex-body">
+    <div data-tab="period" class="ex-form">
+      <div class="ex-line"><div><h2>시험</h2><p>${year}학년도</p></div><div>${seg('',exams.map(([t,r])=>[`${t}학기 ${r}회고사`,`data-term="${t}" data-round="${r}"`,t===term&&r===round]))}</div></div>
+      <div class="ex-line"><div><h2>보는 학생</h2></div><div><p><b>${grade}학년 ${students.length}명</b> <span class="ex-gray">수강신청 결과로 학생마다 볼 과목을 알아요</span></p>
+        <details id="ex-roster" ${!subjects.length||subjects.some(c=>c.missing.length)?'open':''}><summary>${term}학기 시험 과목 ${subjects.length}개${subjects.some(c=>c.missing.length)?' · 배정 확인 필요':''}</summary>
+        ${subjects.some(c=>c.unspecified)?'<p>학기 미지정 과목은 두 학기에 표시됩니다. 이번 학기에 시험을 보는 과목만 시간표에 넣으세요.</p>':''}
+        ${roster}${subjects.some(c=>c.missing.length)?'<a href="#/work/assign">학생 배정 확인하기</a>':''}</details></div></div>
+      <div class="ex-line"><div><h2>시험 날짜</h2><p>날마다 교시 수를 정해요</p></div><div id="ex-days">
+        ${dayList.map((d,i)=>{const used=Math.max(0,...entries.filter(e=>e.date===d.date).map(e=>e.period));return `<div class="ex-day"><b>${i+1}일차</b>
+          <label class="ex-date"><span>${dotted(d.date)}</span><input type="date" data-day-date="${i}" value="${d.date}" aria-label="${i+1}일차 날짜"></label><span class="ex-gray">교시</span>
+          ${seg('',[2,3,4].map(n=>[n,`data-day-periods="${i}" data-n="${n}" ${n<used?'disabled':''}`,n===d.periods]))}
+          ${used?'':`<button type="button" class="ex-x" data-day-remove="${i}" aria-label="${i+1}일차 빼기">×</button>`}</div>`;}).join('')}
+        ${button('ex-new-day','+ 날짜 더하기')}</div></div>
+      <div class="ex-line"><div><h2>교시 시간</h2><p>모든 날에 같게 써요</p></div><div id="ex-times">
+        ${Array.from({length:periodCount},(_,i)=>{const [a,b]=timeOf(times,i+1);return `<div class="ex-time"><b>${i+1}교시</b><input data-time="${i}" value="${a}" aria-label="${i+1}교시 시작" pattern="[0-2][0-9]:[0-5][0-9]" required><span class="ex-gray">–</span><input data-time="${i}" value="${b}" aria-label="${i+1}교시 끝" pattern="[0-2][0-9]:[0-5][0-9]" required><span class="ex-gray">${minutes(b)-minutes(a)}분</span></div>`;}).join('')}</div></div>
+      <div class="ex-line"><div><h2>감독</h2><p>1년 동안 같게 써요</p></div><div><fieldset id="annual"></fieldset></div></div>
+    </div>
+    <div data-tab="rooms" class="ex-roomtab">
+      <div class="ex-bar"><div class="ex-chips">${[['전체',rooms.length],...kinds.map((k,i)=>[k,lists[i].length])].map(([k,n],i)=>`<button type="button" data-room-filter="${k}" aria-pressed="${!i}">${k} <span>${n}</span></button>`).join('')}</div>
+        ${peak?`<span class="ex-gray">한 시간에 가장 많이 보는 학생 ${peak}명</span>`:''}</div>
+      <div class="ex-scroll"><table class="ex-table"><thead><tr><th>이름</th><th>위치</th><th>쓰는 곳</th><th>책상 배치</th><th>자리</th></tr></thead><tbody id="ex-room-rows">
+        ${rooms.map(r=>`<tr data-room-kind="${r.kind}"><td><b>${esc(r.name)}</b></td><td class="ex-gray">${esc(r.location||'')}</td><td><span class="ex-pill">${r.kind}</span></td><td class="ex-gray">${r.rows?`${r.columns}줄 × ${r.rows}`:'—'}</td><td>${r.capacity}</td></tr>`).join('')||'<tr><td colspan="5" class="ex-gray">아직 고사실이 없어요. ‘+ 고사실 더하기’로 넣어요.</td></tr>'}</tbody></table>
+      <section id="ex-room-edit" class="ex-edit" ${rooms.length&&action!=='rooms'?'hidden':''}><h2>고사실과 자습실 고치기</h2>
+        <p>두 학기에 함께 쓸 실을 한 줄에 하나씩 ‘2-1 교실, 4 × 7, 본관 3층’처럼 이름, 책상 배치(가로 줄 × 세로 행, 또는 자리 수), 위치 차례로 적어요. 위치는 비워도 돼요.</p>
         <fieldset id="ex-room-tools">
           <div class="ex-tools"><select id="ex-source" aria-label="불러올 교실"></select>${button('ex-toggle','전체 선택 / 해제')}</div>
           <div id="ex-pick"></div>
@@ -183,26 +234,80 @@ export function renderExam(data,{action,moved,app,workHeader,esc,button,metrics,
           ${button('ex-import','선택한 실 추가')}${button('ex-bulk','선택한 용도에 일괄 적용')}</div>
           <p id="ex-feedback" role="status">${esc(data.roomWarnings.join(' '))}</p>
         </fieldset>
-        <p>실마다 다르면 한 줄씩 ‘고사실1, 4 × 7’처럼 가로 열 × 세로 행을 적으세요. 정원만 적어도 됩니다.</p>
-        <div class="ex-rooms">${lists.map((list,i)=>`<label>${kinds[i]}<textarea id="room${i}" rows="4" placeholder="${kinds[i]}1, 25&#10;${kinds[i]}2, 25">${esc(list.map(r=>r.name+', '+(r.rows?r.columns+' × '+r.rows:r.capacity)).join('\n'))}</textarea></label>`).join('')}</div>
-        <footer><span id="ex-undo-rooms">${button('undo-rooms','변경 취소')}</span>${button('save-rooms','실 목록 저장')}</footer>
-      </section>
+        <div class="ex-rooms">${lists.map((list,i)=>`<label>${kinds[i]}<textarea id="room${i}" rows="4" placeholder="${kinds[i]}1, 25&#10;${kinds[i]}2, 25">${esc(list.map(roomLine).join('\n'))}</textarea></label>`).join('')}</div>
+        <footer><span id="ex-undo-rooms">${button('undo-rooms','변경 취소')}</span>${button('save-rooms','실 목록 저장',true)}</footer>
+      </section></div>
+      <footer class="ex-sum"><b>고사실 ${lists[0].length}개 ${seats[0]}석 · 자습실 ${lists[1].length}개 ${seats[1]}석</b><span class="ex-gray">학생 ${students.length}명</span></footer>
     </div>
-    <details class="ex-box" ${!subjects.length||subjects.some(c=>c.missing.length)?'open':''}><summary>${term}학기 이동반 응시 명단 · ${subjects.length}과목${subjects.some(c=>c.missing.length)?' · 배정 확인 필요':''}</summary>
-    ${subjects.some(c=>c.unspecified)?'<p>학기 미지정 과목은 두 학기에 표시됩니다. 이번 학기에 시험을 보는 과목만 시간표에 넣으세요.</p>':''}
-    ${roster}${subjects.some(c=>c.missing.length)?'<a href="#/work/assign">학생 배정 확인하기</a>':''}</details>
-    <div id="preview"></div></div></section>`;
-  $('term').value=term;
-  $('ex-round').value=data.round;
-  on('ex-round',()=>{const round=+$('ex-round').value;$('ex-round').value=data.round;run('round',round);},'change');
+    <div data-tab="schedule" id="schedule">
+      <div id="ex-matrix"></div>
+      <p id="ex-empty" class="ex-note">${subjects.length?'<a href="#/exam">기간</a>에서 시험 날짜를 더한 뒤 과목을 칸에 놓아요.':'응시 과목을 먼저 확인해 주세요.'}</p>
+      <div class="ex-bankrow"><span class="ex-gray">아직 안 넣은 과목</span><div id="ex-bank"></div><span id="ex-choice" class="ex-gray" aria-live="polite"></span></div>
+      <footer class="ex-foot"><details id="ex-lines"><summary>목록으로 고치기</summary><div id="dates"></div>${button('add-date','＋ 시험 추가')}</details>
+        <span id="ex-state" class="ex-gray">${slots.length?'고사실 배정 완료 · '+slots.length+'개 교시':entries.length?'일정 저장됨':''}</span><span id="ex-undo-dates">${button('undo-dates','변경 취소')}</span>${button('save-dates','일정 저장')}</footer>
+    </div>
+    <div data-tab="assign" id="preview">${slots.length?`
+      <div class="ex-bar"><div id="ex-day-seg"></div><div id="ex-period-seg"></div><span id="ex-slot-note" class="ex-gray"></span></div>
+      <h3>고사실</h3><div class="ex-cards" id="ex-board"></div>
+      <h3>자습실</h3><div class="ex-cards" id="ex-study"></div>
+      <div id="ex-detail"></div>`:noSlots}
+      <div id="ex-staff-box"></div>
+    </div>
+    <div data-tab="roster" class="ex-roster">${slots.length?`
+      <aside><select id="ex-slot" aria-label="시험 시간"></select><div id="ex-room-list"></div>${button('print-slot','이 시간 출석부 모두 인쇄')}</aside>
+      <div class="ex-paperbox"><div id="ex-sheet"></div></div>`:noSlots}
+    </div>
+    <section data-tab="roster" class="ex-more"><h2>다른 출력물</h2>
+      <div class="ex-tools">${button('exam-book','시험 시간표와 고사실 출석부 저장')} ${button('study-book','자습실 출석부 저장')} ${button('print-all','전체 출석부 인쇄')}</div>
+      <div id="ex-reports-box"></div></section>
+    </div></section>`;
+  for(const el of app.querySelectorAll('[data-tab]'))el.hidden=el.dataset.tab!==tab;
+  if(next)$('ex-next').onclick=()=>{location.hash=next;};
+  const segments=[...app.querySelectorAll('[data-term]')];
+  for(const el of segments)el.onclick=()=>{
+    const t=+el.dataset.term,r=+el.dataset.round;
+    if(t!==term)run('rooms',{term:t,rooms,round:r});
+    else if(r!==round)run('round',r);
+  };
+  // 시험 날짜·교시 시간: 바꾸면 바로 저장한다
+  const readTimes=()=>{
+    const inputs=[...$('ex-times').querySelectorAll('input')];
+    if(!inputs.every(el=>el.reportValidity()))return null;
+    return Array.from({length:inputs.length/2},(_,i)=>[inputs[2*i].value,inputs[2*i+1].value]);
+  };
+  const saveDays=list=>{const t=readTimes();if(t)run('days',{days:list,times:t});};
+  for(const el of app.querySelectorAll('[data-day-date]')){
+    el.onclick=()=>el.showPicker?.();
+    el.onchange=()=>{if(el.value)saveDays(dayList.map((d,i)=>i===+el.dataset.dayDate?{...d,date:el.value}:d));};
+  }
+  for(const el of app.querySelectorAll('[data-day-periods]'))el.onclick=()=>saveDays(dayList.map((d,i)=>i===+el.dataset.dayPeriods?{...d,periods:+el.dataset.n}:d));
+  for(const el of app.querySelectorAll('[data-day-remove]'))el.onclick=()=>saveDays(dayList.filter((_,i)=>i!==+el.dataset.dayRemove));
+  $('ex-new-day').onclick=()=>{
+    // 마지막 날 다음 평일 (없으면 오늘)
+    const last=dayList.at(-1)?.date;
+    const d=last?new Date(last+'T00:00:00'):new Date();
+    if(last)do d.setDate(d.getDate()+1);while([0,6].includes(d.getDay()));
+    const date=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    saveDays([...dayList,{date,periods:3}]);
+  };
+  for(const el of $('ex-times').querySelectorAll('input'))el.onchange=()=>saveDays(dayList);
+  for(const el of app.querySelectorAll('[data-room-filter]'))el.onclick=()=>{
+    for(const b of app.querySelectorAll('[data-room-filter]'))b.setAttribute('aria-pressed',String(b===el));
+    for(const row of $('ex-room-rows').querySelectorAll('[data-room-kind]'))row.hidden=el.dataset.roomFilter!=='전체'&&row.dataset.roomKind!==el.dataset.roomFilter;
+  };
+  const openEditor=()=>{$('ex-room-edit').hidden=false;$('ex-room-edit').scrollIntoView({block:'start'});};
+  if($('ex-room-add'))$('ex-room-add').onclick=openEditor;
+  for(const row of $('ex-room-rows').querySelectorAll('tr'))row.onclick=openEditor;
   const readRooms=()=>lists.flatMap((_,i)=>$('room'+i).value.split('\n').filter(l=>l.trim()).map(l=>{
     const [name,n,...rest]=l.split(',');
+    const location=rest.join(',').trim();
+    const where=location?{location}:{};
     const shape=n?.trim().match(/^(\d+)\s*[×xX*]\s*(\d+)$/);
-    if(shape&&!rest.length){
+    if(shape){
       const columns=+shape[1],rows=+shape[2];
-      return {name:name.trim(),capacity:columns*rows,kind:kinds[i],columns,rows};
+      return {name:name.trim(),capacity:columns*rows,kind:kinds[i],columns,rows,...where};
     }
-    return {name:name.trim(),capacity:rest.length?null:Number(n),kind:kinds[i]};
+    return {name:name.trim(),capacity:Number(n),kind:kinds[i],...where};
   }));
   const readDates=()=>[...$('dates').children].map(row=>{
     const [date,period,course]=row.children;
@@ -217,37 +322,42 @@ export function renderExam(data,{action,moved,app,workHeader,esc,button,metrics,
     for(let i=1;i<=12;i++) period.add(new Option(i+'교시',i));
     period.value=entry.period??1;
     if(entry.key&&!subjects.some(c=>c.key===entry.key)) course.add(new Option('다시 확인 · '+entry.key,entry.key));
-    for(const c of subjects) course.add(new Option(title(c)+' · '+c.members.length+'명',c.key));
+    for(const c of subjects) course.add(new Option(c.key+' · '+c.members.length+'명',c.key));
     if(entry.key) course.value=entry.key;
     remove.onclick=()=>{row.remove(); refresh();};
     $('dates').append(row);
   }
   const initialState=$('ex-state').textContent;
+  const dis=(id,v)=>{const el=$(id);if(el)el.disabled=v;};
+  let conflict=false;
   function refresh(){
     const dates=readDates();
     const dirty=JSON.stringify(dates)!==JSON.stringify(entries);
     const roomDirty=lists.some((_,i)=>$('room'+i).value!==$('room'+i).defaultValue);
-    $('preview').hidden=dirty||roomDirty;
+    $('preview').hidden=tab!=='assign'||dirty||roomDirty;
     $('ex-state').textContent=roomDirty?'실 목록 편집 중':dirty?'일정 편집 중':initialState;
-    $('annual').disabled=$('ex-round').disabled=$('term').disabled=dirty||roomDirty;
+    $('annual').disabled=dirty||roomDirty;
+    for(const el of segments)el.disabled=dirty||roomDirty;
     $('save-rooms').disabled=!roomDirty;
     $('ex-undo-dates').hidden=!dirty;
     $('ex-undo-rooms').hidden=!roomDirty;
     $('save-dates').disabled=roomDirty||!dirty;
-    $('allocate').disabled=roomDirty||!dates.length;
+    $('save-dates').hidden=$('ex-state').hidden=!dirty&&tab==='schedule'; // 시안에는 저장 버튼이 없다 ('다음'이 저장한다)
+    dis('allocate',roomDirty||!dates.length);
     $('add-date').disabled=roomDirty||!subjects.length;
     for(const el of $('dates').querySelectorAll('input,select,button')) el.disabled=roomDirty;
     for(const i of [0,1]) $('room'+i).disabled=dirty;
-    $('ex-empty').hidden=!!dates.length;
     $('ex-room-tools').disabled=dirty;
-    const conflict=draw(dates,roomDirty);
+    conflict=draw(dates,roomDirty);
     if(conflict){
       $('save-dates').disabled=true;
-      $('allocate').disabled=true;
+      dis('allocate',true);
     }
-    $('task-error').textContent=[...warnings,conflict?'동시 응시가 겹친 과목을 다른 교시로 옮겨 주세요.':roomDirty?'실 목록을 저장해야 시간표를 편집할 수 있어요.':dirty?'학기나 실을 변경하려면 일정을 먼저 저장하세요.':''].filter(Boolean).join(' ');
+    leave=roomDirty?()=>run('rooms',{term,rooms:readRooms()}):!dirty?null:
+      conflict?()=>confirm('겹치는 시험이 있어 시간표를 저장할 수 없어요. 고친 것을 버리고 옮길까요?'):()=>run('schedule',dates);
+    $('task-error').textContent=[...warnings,conflict&&tab!=='schedule'?'겹치는 과목을 다른 교시로 옮겨 주세요.':roomDirty?'실 목록을 저장해야 시간표를 고칠 수 있어요.':dirty&&tab!=='schedule'?'학기나 실을 바꾸려면 일정을 먼저 저장하세요.':''].filter(Boolean).join(' ');
   }
-  const draw=initPlanner({data,$,on,esc,readDates,readRooms,addDate,refresh,title});
+  const draw=initPlanner({data,$,esc,readRooms,addDate,refresh,dayList,times});
   entries.forEach(addDate);
   on('undo-dates',()=>{
     $('dates').replaceChildren();
@@ -268,56 +378,119 @@ export function renderExam(data,{action,moved,app,workHeader,esc,button,metrics,
     $('dates').lastElementChild.firstElementChild.focus();
   });
   for(const id of ['dates','room0','room1']) on(id,refresh,'input');
-  on('term',()=>{const next=+$('term').value;$('term').value=term;run('rooms',{term:next,rooms});},'change');
   on('save-rooms',()=>run('rooms',{term,rooms:readRooms()}));
   on('save-dates',()=>run('schedule',readDates()));
-  on('allocate',()=>run('allocate',readDates()));
+  // 다음: 고사실 배정 — 고친 일정이 있거나 아직 안 나눴을 때만 새로 나눈다 (손으로 옮긴 자리를 지키려고)
+  if($('allocate'))$('allocate').onclick=async()=>{
+    const dates=readDates();
+    if(!slots.length||JSON.stringify(dates)!==JSON.stringify(entries)){if(!await run('allocate',dates))return;}
+    location.hash='#/exam/assign';
+  };
+  if($('ex-redo'))$('ex-redo').onclick=()=>{if(confirm('손으로 옮긴 자리가 처음 나눈 대로 돌아가요. 다시 나눌까요?'))run('allocate',entries);};
   refresh();
   const staffContext={esc,$,on,button,table,run,printPages,action};
   if(!slots.length){setupStaff(data,staffContext);return;}
-  const sheet=(slot,g)=>`<article><h2>${esc(slot.id)} · ${esc(g.kind)} ${esc(g.name)} · ${g.people.length}명</h2><p>감독 확인 __________________　결시 인원 ______명</p>`+
-    table('좌석|학번|이름|과목|출결|비고',g.people.map((s,i)=>[i+1,esc(s.no),esc(s.name),esc(g.course),'','']))+'</article>';
-  $('preview').innerHTML=`<section class="ex-box"><header><h2>실 배정 현황</h2><select id="ex-slot" aria-label="배정 교시"></select></header>
-    <div id="ex-total"></div><div id="ex-board"></div>
-    <div id="ex-sheet"></div>
-    <div id="output">${button('exam-book','시험 시간표와 고사실 출석부 저장')} ${button('study-book','자습실 출석부 저장')} ${button('print-all','전체 출석부 인쇄')}</div></section>`;
-  const selector=$('ex-slot');
-  slots.forEach((s,i)=>selector.add(new Option(s.id,i)));
-  if(moved) selector.selectedIndex=Math.max(0,slots.findIndex(s=>s.id===moved.slot));
+
+  // 고사실 배정 · 출석부: 같은 시험 시간을 본다
+  if(pick.key!==data.planKey)pick.slot=0;
+  pick.key=data.planKey;
+  if(moved)pick.slot=Math.max(0,slots.findIndex(s=>s.id===moved.slot));
+  pick.slot=Math.min(pick.slot,slots.length-1);
+  const supervisor=(slot,g)=>{
+    const rows=data.staff?.config?.rows??[];
+    const j=rows.filter(r=>r.slot===slot.id&&r.room===g.name).sort((a,b)=>a.role-b.role)[0];
+    return j?data.staff.teachers.find(t=>t.id===j.teacher)?.name??'':'';
+  };
+  // 미리보기는 시안처럼 14줄씩 쪽을 나눠 보여 준다 (인쇄는 page 없이 전체)
+  const PER=14;
+  const sheet=(slot,g,page)=>`<article class="ex-sheetpaper"><h2>${g.kind} 출석부</h2><p class="ex-sub">${esc(data.schoolName?data.schoolName+' · ':'')}${year}학년도 ${term}학기 ${round}회고사</p>
+    <div class="ex-info"><span>${md(slot.date)} ${slot.period}교시 · ${esc(g.name)}${g.kind==='고사실'?' · '+esc(courseName(g)):''}</span><span>${g.people.length}명</span></div>
+    ${table('좌석|학번|이름|과목|출결|비고',g.people.map((s,i)=>[i,s]).slice(page==null?0:page*PER,page==null?undefined:page*PER+PER).map(([i,s])=>[i+1,esc(s.no),esc(s.name),esc(g.kind==='자습실'?'자습':courseName(g)),'','']))}
+    <p class="ex-sign">${g.kind==='자습실'?'담당':'감독'} 교사 ${esc(supervisor(slot,g))||'<span class="ex-blank"></span>'} (서명)</p></article>`;
+  const slotDays=[...new Set(slots.map(s=>s.date))];
   function showSlot(){
-    const slot=slots[+selector.value];
-    const total=slot.groups.filter(g=>g.kind==='고사실').reduce((n,g)=>n+g.people.length,0);
-    $('ex-total').textContent=`응시 ${total}명 · 자습 ${students.length-total}명 · 사용 중인 실 ${slot.groups.length}개`;
-    $('ex-board').innerHTML=slot.groups.map(g=>`<button type="button"><strong>${esc(g.name)}</strong> · ${esc(g.kind)}<br>${esc(g.course)}<br>${g.people.length} / ${g.capacity}명<meter min="0" max="${g.capacity}" value="${g.people.length}"></meter></button>`).join('');
-    const cards=[...$('ex-board').children];
-    function selectRoom(g,i){
-      cards.forEach((card,j)=>card.setAttribute('aria-pressed',String(i===j)));
-      const targets=rooms.filter(r=>{
-        const used=slot.groups.find(u=>u.name===r.name);
-        return r.kind===g.kind&&r.name!==g.name&&(!used||(used.course===g.course&&used.people.length<r.capacity));
-      });
-      $('ex-sheet').innerHTML=`<header><h2>출석부 미리보기</h2>${button('ex-print','이 실 인쇄')}</header>${sheet(slot,g)}
-        <footer>${targets.length?'<select id="ex-person" aria-label="이동할 학생"></select><select id="ex-target" aria-label="이동할 실"></select>'+button('ex-move','실 이동'):'같은 과목으로 이동할 빈자리가 없어요.'}</footer>`;
-      $('ex-seats')?.remove();
-      setupSeats(slot,g,staffContext);
-      on('ex-print',()=>printPages(sheet(slot,g)));
-      if(!targets.length) return;
-      g.people.forEach(s=>$('ex-person').add(new Option(s.no+' '+s.name,s.id)));
-      targets.forEach(r=>$('ex-target').add(new Option(r.name,r.name)));
-      on('ex-move',()=>run('seat',{slot:slot.id,from:g.name,to:$('ex-target').value,id:g.people[$('ex-person').selectedIndex].id}));
-    }
-    cards.forEach((card,i)=>card.onclick=()=>selectRoom(slot.groups[i],i));
-    const index=Math.max(0,slot.groups.findIndex(g=>g.name===moved?.to&&slot.id===moved.slot));
-    selectRoom(slot.groups[index],index);
+    const slot=slots[pick.slot];
+    const exam=slot.groups.filter(g=>g.kind==='고사실');
+    const total=exam.reduce((n,g)=>n+g.people.length,0);
+    if($('ex-slot-status'))$('ex-slot-status').textContent=`응시 ${total}명 · 자습 ${students.length-total}명`;
+    const courses=[...new Set(exam.map(g=>g.course))];
+    const groups=new Set(courses.map(k=>k.split(' · ')[0]));
+    $('ex-slot-note').textContent=courses.length===1?courseName(exam[0]):(groups.size===1?[...groups][0]+' ':'')+courses.length+'과목';
+    const segOf=(items)=>`<div class="ex-seg">${items.map(([label,i,on])=>`<button type="button" data-slot="${i}" aria-pressed="${on}">${label}</button>`).join('')}</div>`;
+    $('ex-day-seg').innerHTML=segOf(slotDays.map(d=>{const [,m,dd]=d.split('-');return [`${+m}/${+dd} ${wd(d)}`,slots.findIndex(s=>s.date===d),d===slot.date];}));
+    $('ex-period-seg').innerHTML=segOf(slots.map((s,i)=>[s,i]).filter(([s])=>s.date===slot.date).map(([s,i])=>[s.period+'교시',i,i===pick.slot]));
+    for(const el of app.querySelectorAll('[data-slot]'))el.onclick=()=>{pick.slot=+el.dataset.slot;$('ex-slot').value=pick.slot;showSlot();};
+    // 카드: 이 시간에 쓰는 실은 누를 수 있고, 안 쓰는 실은 흐리게
+    const used=new Map(slot.groups.map((g,i)=>[g.name,i]));
+    const cards=kind=>[...rooms.filter(r=>r.kind===kind),...slot.groups.filter(g=>g.kind===kind&&!rooms.some(r=>r.name===g.name))].map(r=>{
+      if(!used.has(r.name))return `<div class="ex-card ex-idle"><header><b>${esc(r.name)}</b><span>0 / ${r.capacity}</span></header><p class="ex-gray">${kind==='고사실'?'비어 있음':'이 시간엔 안 써요'}</p><i></i></div>`;
+      const i=used.get(r.name),g=slot.groups[i],n=g.people.length;
+      return `<button type="button" class="ex-card ${n>g.capacity?'ex-over':n===g.capacity?'ex-full':''}" data-group="${i}" aria-pressed="false"><header><b>${esc(g.name)}</b><span>${n} / ${g.capacity}</span></header>
+        <p><span>${esc(courseName(g))}</span><span>${n}명</span></p><i data-fill="${Math.min(100,n/g.capacity*100)}"></i></button>`;
+    }).join('');
+    $('ex-board').innerHTML=cards('고사실');
+    $('ex-study').innerHTML=cards('자습실');
+    for(const card of app.querySelectorAll('.ex-card[data-group]'))card.onclick=()=>selectRoom(+card.dataset.group);
+    for(const bar of app.querySelectorAll('[data-fill]'))bar.style.setProperty('--fill',bar.dataset.fill+'%'); // 화면 보안 규칙이 style 속성을 막아서
+    $('ex-detail').innerHTML='';
+    const keep=moved&&slot.id===moved.slot?slot.groups.findIndex(g=>g.name===moved.to):-1;
+    if(keep>=0)selectRoom(keep);
+    // 출석부 목록
+    const row=(g,i)=>`<button type="button" class="ex-row" data-sheet="${i}" aria-pressed="false"><span>${esc(g.name)}</span><span class="ex-gray">${g.kind==='자습실'?g.people.length+'명':esc(courseName(g))+' '+g.people.length}</span></button>`;
+    const examRooms=[...rooms.filter(r=>r.kind==='고사실'),...exam.filter(g=>!rooms.some(r=>r.name===g.name))];
+    const study=slot.groups.map((g,i)=>[g,i]).filter(([g])=>g.kind==='자습실');
+    $('ex-room-list').innerHTML=`<h3>고사실 ${examRooms.length}</h3>${examRooms.map(r=>used.has(r.name)?row(slot.groups[used.get(r.name)],used.get(r.name)):`<div class="ex-row ex-idle"><span>${esc(r.name)}</span><span>비어 있음</span></div>`).join('')}
+      ${study.length?`<h3>자습실 ${study.length}</h3>${study.map(([g,i])=>row(g,i)).join('')}`:''}`;
+    for(const el of $('ex-room-list').querySelectorAll('[data-sheet]'))el.onclick=()=>selectSheet(+el.dataset.sheet);
+    $('print-slot').textContent=`이 시간 출석부 모두 인쇄 · ${slot.groups.length}장`;
+    $('print-slot').onclick=()=>printPages(slot.groups.map(g=>sheet(slot,g)).join(''));
+    selectSheet(keep>=0?keep:+($('ex-room-list').querySelector('[data-sheet]')?.dataset.sheet??0));
   }
-  on('ex-slot',showSlot,'change');
+  function selectSheet(i){
+    const slot=slots[pick.slot],g=slot.groups[i];
+    for(const el of $('ex-room-list').querySelectorAll('[data-sheet]'))el.setAttribute('aria-pressed',String(+el.dataset.sheet===i));
+    const pages=Math.max(1,Math.ceil(g.people.length/PER));
+    const show=p=>{
+      $('ex-sheet').innerHTML=sheet(slot,g,p)+`<p class="ex-pages"><button type="button" data-page="${p-1}" ${p?'':'disabled'} aria-label="앞쪽">‹</button>${p+1} / ${pages}쪽<button type="button" data-page="${p+1}" ${p<pages-1?'':'disabled'} aria-label="다음 쪽">›</button></p>`;
+      for(const el of $('ex-sheet').querySelectorAll('[data-page]'))el.onclick=()=>show(+el.dataset.page);
+    };
+    show(0);
+    if($('ex-print'))$('ex-print').onclick=()=>printPages(sheet(slot,g));
+    if($('ex-pdf'))$('ex-pdf').onclick=async()=>{
+      const pages=document.createElement('div');
+      pages.id='school-print';
+      pages.innerHTML=sheet(slot,g);
+      document.body.append(pages);
+      try{
+        const res=await window.gyojeom.saveTimetablePdf({name:`${slot.date} ${slot.period}교시 ${g.name} 출석부`,pageSize:'A4',landscape:false});
+        if(res?.error||res?.saved)$('task-error').textContent=res.error??'PDF로 저장했어요 · '+res.saved;
+      }finally{pages.remove();}
+    };
+  }
+  function selectRoom(i){
+    const slot=slots[pick.slot],g=slot.groups[i];
+    for(const card of app.querySelectorAll('.ex-card[data-group]'))card.setAttribute('aria-pressed',String(+card.dataset.group===i));
+    const targets=rooms.filter(r=>{
+      const other=slot.groups.find(u=>u.name===r.name);
+      return r.kind===g.kind&&r.name!==g.name&&(!other||(other.course===g.course&&other.people.length<r.capacity));
+    });
+    $('ex-detail').innerHTML=`<section class="ex-edit"><h2>${esc(g.name)} · ${esc(courseName(g))} ${g.people.length}명</h2>
+      <div class="ex-tools">${targets.length?'<select id="ex-person" aria-label="옮길 학생"></select><select id="ex-target" aria-label="옮길 실"></select>'+button('ex-move','다른 실로 옮기기'):'같은 과목으로 옮길 빈자리가 없어요.'}</div></section>`;
+    setupSeats(slot,g,staffContext);
+    if(!targets.length) return;
+    g.people.forEach(s=>$('ex-person').add(new Option(s.no+' '+s.name,s.id)));
+    targets.forEach(r=>$('ex-target').add(new Option(r.name,r.name)));
+    on('ex-move',()=>run('seat',{slot:slot.id,from:g.name,to:$('ex-target').value,id:g.people[$('ex-person').selectedIndex].id}));
+  }
+  slots.forEach((s,i)=>$('ex-slot').add(new Option(`${md(s.date)} ${s.period}교시`,i)));
+  $('ex-slot').value=pick.slot;
+  on('ex-slot',()=>{pick.slot=+$('ex-slot').value;showSlot();},'change');
   showSlot();
-  if(moved) $(action==='seat'?'ex-sheet':'ex-seats').scrollIntoView({block:'nearest'});
+  if(moved&&tab==='assign') $('ex-detail').scrollIntoView({block:'nearest'});
   on('study-book',()=>run('attendance','자습실'));
   $('study-book').disabled=!slots.some(s=>s.groups.some(g=>g.kind==='자습실'));
   on('exam-book',()=>run('attendance','고사실'));
   on('print-all',()=>printPages(slots.flatMap(s=>s.groups.map(g=>sheet(s,g))).join('')));
   setupReports(data,staffContext);
   setupStaff(data,staffContext);
-
 }

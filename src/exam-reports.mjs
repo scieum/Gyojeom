@@ -10,7 +10,7 @@ export function setupReports(data,ctx){
   const kinds=['duty','teachers','student','notice'];
   const byKind={duty:daily,teachers:teacher?[teacher]:[],student:personal,notice};
   const article=(kind,page)=>`<article class="ex-paper"><header><h2>${esc(examTitle(data,kind))} · ${reportNames[kind]}</h2><strong>${esc(page.label)}</strong></header>${table(page.columns.join('|'),page.rows.map(row=>row.map(v=>esc(v))))}</article>`;
-  $('preview').insertAdjacentHTML('afterbegin',`<section class="ex-box" id="ex-reports">
+  $('ex-reports-box').insertAdjacentHTML('afterbegin',`<section class="ex-box" id="ex-reports">
     <header><h2>고사 출력물</h2><span id="ex-saved" role="status"></span></header>
     <div class="ex-tools">${kinds.map(k=>`<button type="button" data-report="${k}">${reportNames[k]}</button>`).join('')}</div>
     <p id="ex-report-hint"></p>

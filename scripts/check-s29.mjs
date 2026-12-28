@@ -48,7 +48,9 @@ try {
   await page.click('#joint-add');
   await page.locator('#joint-table').waitFor();
   assert.equal(await page.locator('#joint-add-dialog').count(), 0);
-  assert.match(await page.locator('.joint-row').first().innerText(), new RegExp(`20101[\\s\\S]*${subject}[\\s\\S]*과학 · 수강신청에서 뺌[\\s\\S]*온라인[\\s\\S]*○○고등학교[\\s\\S]*화 7~8교시[\\s\\S]*4[\\s\\S]*기다림`));
+  // 피그마 D4: 과목 칸은 한 줄, '수강신청에서 뺌'은 요일·시간 아래 (교과(군)는 자세히 칸에서 고침)
+  assert.match(await page.locator('.joint-row').first().innerText(), new RegExp(`20101[\\s\\S]*${subject}[\\s\\S]*온라인[\\s\\S]*○○고등학교[\\s\\S]*화 7~8교시[\\s\\S]*수강신청에서 뺌[\\s\\S]*4[\\s\\S]*기다림`));
+  assert.equal(read(workFile).joint[0].category, '과학');
   doc = read(workFile);
   assert.ok(!doc.assignment.some((a) => a.student_no === '20101' && a.subject_id === subjectId));
   ok(`2: 더하기 창 — 없는 학번은 막고, 학생 찾기로 20101 학생 "${subject}"(온라인)를 더하면 그 과목 이동반 배정이 빠짐`);

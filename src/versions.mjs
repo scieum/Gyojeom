@@ -2,13 +2,10 @@
   app.innerHTML=`<section>${workHeader('버전')}<div class="flex flex-wrap items-center gap-3">
     <h2>배정안 버전</h2><select id="version-mode" aria-label="저장 대상">
     <option value="promotion">진급반</option><option value="mobile">이동반</option>
-    <option value="term1">1학기 시간표</option><option value="term2">2학기 시간표</option></select>
-    <button id="check-update" class="${btnGhost} ml-auto">업데이트 확인</button></div>
+    <option value="term1">1학기 시간표</option><option value="term2">2학기 시간표</option></select></div>
     <p id="v-note" class="my-3 text-[#606060]"></p>
-    <div id="v-body"></div><p id="v-status" class="mt-3" role="status"></p>
-    <details class="mt-5"><summary>교점 업데이트 안내</summary>새 버전을 5회 미루거나 첫 안내 후 14일이 지나면 자동으로 받습니다. 작업을 마치고 바로가기로 다시 열면 적용됩니다.</details></section>`;
+    <div id="v-body"></div><p id="v-status" class="mt-3" role="status"></p></section>`; // 교점 업데이트는 도움말 > 교점 업데이트에 (decisions 28)
   const get=id=>app.querySelector('#'+id),mode=get('version-mode'),body=get('v-body'),status=get('v-status');
-  get('check-update').onclick=checkUpdate;
   let data;
   async function run(action='list',id,name){
     const target=mode.value;

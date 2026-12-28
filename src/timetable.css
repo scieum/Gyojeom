@@ -165,3 +165,58 @@
 .tt-count { width: 48px; text-align: center; }
 .tt-tag { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 8px; background: #f3f3f3; color: #707070; font-size: 12px; line-height: 18px; }
 .tt-note { margin: 0; font-size: 13px; line-height: 20px; color: #707070; }
+
+/* 피그마 시안 맞추기 (시간표 19장 감사). #app 전역 규칙(입력칸 회색·표 칸 위아래 8px)을 시간표 칸에서만 되돌린다 */
+.tt-soft { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 8px; background: #f0f0f0; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.tt-soft:hover { background: #e6e6e6; }
+.tt-step { width: 32px; justify-content: center; padding: 0; background: #f3f3f3; font-size: 16px; }
+#app select.tt-select { padding-right: 12px; }
+#app select.tt-select::picker-icon { background: none; width: 6px; height: 6px; margin: -3px 2px 0 8px; border: solid #707070; border-width: 0 1.5px 1.5px 0; rotate: 45deg; }
+#app select.tt-select:open::picker-icon { rotate: 225deg; margin-top: 3px; }
+#app select.tt-plain { background: transparent; padding-left: 0; }
+#app input.tt-num:not([type=radio]):not([type=checkbox]) { background: transparent; min-height: 28px; padding: 0; }
+#app input.tt-num:not([type=radio]):not([type=checkbox]):is(:hover, :focus) { background: #f0f0f0; }
+.tt-dot { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #141414; }
+.tt-dot::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #e03131; }
+.tt-legend { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #707070; white-space: nowrap; }
+.tt-legend::before { content: ""; width: 10px; height: 10px; border: 1px solid #d0daf8; background: #edf2ff; }
+.tt-banner { display: flex; align-items: center; gap: 12px; margin: 0 -16px; padding: 8px 16px; background: #fff0f0; font-size: 13px; }
+.tt-banner span { flex: 1; }
+.tt-banner span::before { content: "●"; color: #e03131; font-size: 8px; margin-right: 12px; vertical-align: middle; }
+.tt-list { gap: 12px; }
+.tt-list .tt-filters #tt-find { width: 132px; }
+.tt-filter { white-space: nowrap; }
+.tt-plan-tools { align-items: center; }
+.tt-top > div { white-space: nowrap; }
+.tt-list > .tt-table { margin: 0 -16px; width: calc(100% + 32px); }
+.tt-list > .tt-table :is(th, td):first-child { padding-left: 16px; }
+.tt-students .tt-item .n { font-weight: 400; color: #707070; }
+.tt-students .tt-item.on .n { color: #141414; }
+/* 학급·교사·학생·교실 시간표: 둥근 테두리, 교시 칸은 흰 바탕, 줄 높이 72 */
+.tt-grid { border-collapse: separate; border-spacing: 0; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden; }
+.tt-grid th, .tt-grid td { border: 0; border-right: 1px solid #e0e0e0; border-bottom: 1px solid #e0e0e0; }
+.tt-grid tr > :last-child { border-right: 0; }
+.tt-grid tbody tr:last-child > * { border-bottom: 0; }
+#app .tt-grid th { padding: 0; height: 28px; font-weight: 400; }
+#app .tt-grid tbody th { background: #fff; vertical-align: top; padding-top: 14px; }
+#app .tt-grid td { height: 72px; padding: 8px; }
+.tt-grid td b { font-size: 13px; }
+.tt-grid td span { display: block; margin-top: 2px; }
+.tt-grid td.tt-clash { outline: 0; box-shadow: inset 0 0 0 1px #e03131; background: #fff0f0; }
+.tt-grid td.tt-clash span { color: #e03131; }
+.tt-grid td.tt-avoid { background: #f3f3f3; color: #adadad; font-size: 12px; }
+.tt-students ~ .tt-main .tt-top h2 { font-size: 16px; }
+/* 내보내기: 준비됨은 가운데, 버튼은 오른쪽 열 */
+.tt-export { gap: 8px; }
+.tt-card-row { padding: 10px 16px; }
+.tt-card-row .tt-grow b { font-weight: 600; }
+.tt-x-act { width: 196px; display: flex; justify-content: flex-end; }
+/* 인쇄: 교시 칸은 흰 바탕, 머리 줄 24 */
+#app .tt-print-grid th { padding: 0; height: 24px; font-size: 12px; font-weight: 400; color: #707070; }
+#app .tt-print-grid tbody th { background: #fff; }
+#app .tt-print-grid td { padding: 6px 8px; }
+#app .tt-print-all th, #app .tt-print-all td { padding: 0; height: 20px; font-size: 8px; }
+#app .tt-print-all tbody th { font-size: 9px; font-weight: 600; color: #141414; }
+.tt-print-bar .tt-row { font-size: 13px; }
+.gyo-title .tt-soft + h1 { margin-left: 4px; }
+#app .tt-table th, #app .tt-table td { padding-top: 0; padding-bottom: 0; }

@@ -13,15 +13,15 @@
 .xh-warn { color: #f59f00; }
 .xh-off { color: #adadad; }
 .xh-row button:disabled { color: #adadad; cursor: default; }
-.xh-banner { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; }
+.xh-banner { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-radius: 8px; margin: 24px 0 11px; } /* 피그마 띠: 위 24(제목 줄 아래 여백 16과 겹침) · 높이 52 */
 .xh-banner > div { flex: 1; }
-.xh-banner b { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.xh-banner b { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; font-weight: 600; }
 .xh-banner b::before { content: ''; width: 8px; height: 8px; border-radius: 50%; flex: none; }
-.xh-banner p { margin: 2px 0 0 16px; font-size: 12px; color: #707070; }
+.xh-banner p { margin: 2px 0 0 16px; font-size: 12px; line-height: 17px; color: #707070; }
 .xh-good { background: #ebfbee; } .xh-good b::before { background: #2f9e44; }
 .xh-hold { background: #fff9db; } .xh-hold b::before { background: #f59f00; }
 .xh-bad { background: #fff0f0; } .xh-bad b::before { background: #e03131; }
-.xh-bad b { color: #e03131; }
 .xh-dialog { width: 520px; max-width: 90vw; border: 0; border-radius: 12px; padding: 20px 24px; box-shadow: 0 8px 32px rgb(0 0 0 / 18%); }
 .xh-dialog::backdrop { background: rgb(0 0 0 / 30%); }
 .xh-dialog .save-line { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+#app .xh-banner[role="alert"] { margin: 24px 0 11px; padding: 8px 16px; border: 0; border-radius: 8px; color: #141414; font-size: 13px; line-height: 18px; } /* 공통 경고 상자 모양 대신 시안 띠 */

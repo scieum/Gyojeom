@@ -128,12 +128,26 @@ handle('work:backup', (event, file, action, index) => require('./lib/backup').ba
 }, file, action, index));
 
 // S9 편성안 확정 / 확정 풀기
-handle('work:confirm', (event, filePath, on) => {
-  const doc = w.readDoc(filePath);
+handle('work:confirm', async (event, filePath, on) => {
+  let doc = w.readDoc(filePath);
+  const win = BrowserWindow.fromWebContents(event.sender);
   if (on) {
     if (doc.work.confirmed_at) return { ok: true };
-    const blockers = w.confirmBlockers({ assign: schedule.assignSummary(doc), promote: promote.promoteSummary(doc) });
+    const a = schedule.assignSummary(doc);
+    const blockers = w.confirmBlockers({ assign: a, promote: promote.promoteSummary(doc) });
     if (blockers.length) return { error: `확정할 수 없어요: ${blockers.join(', ')}` };
+    // 피그마 '확정 확인': 묻고 나서 확정하고, 확정한 순간의 편성을 버전으로 남긴다
+    const answer = await dialog.showMessageBox(win, { type: 'question', buttons: ['확정하기', '취소'], defaultId: 0, cancelId: 1, message: '편성안을 확정할까요?',
+      detail: `학생 ${doc.student.length}명 · 분반 ${doc.section.length}개 · 미배정 ${a.unassigned}명\n\n확정하면 학생 옮기기와 앞 단계 바꾸기가 잠겨요.\n\n확정한 순간은 버전으로 남아요.` });
+    if (answer.response !== 0) return { canceled: true };
+    const versions = require('./lib/plan-versions'), counts = schoolInfo.readSchool(schoolPath())?.classes ?? [];
+    const state = versions(filePath, { mode: 'mobile' }, counts), name = `확정 ${new Date().toLocaleString('ko-KR')}`;
+    if (state.filled && !state.rows.some((r) => r.name === name)) versions(filePath, { mode: 'mobile', action: 'save', token: state.token, name }, counts);
+    doc = w.readDoc(filePath);
+  } else {
+    const answer = await dialog.showMessageBox(win, { type: 'question', buttons: ['확정 풀기', '취소'], defaultId: 0, cancelId: 1, message: '확정을 풀까요?',
+      detail: '학생 옮기기와 앞 단계를 다시 바꿀 수 있어요.\n\n이미 저장한 나이스 자료 파일은 그대로 남아요.\n\n확정한 상태는 버전으로 남아요.' });
+    if (answer.response !== 0) return { canceled: true };
   }
   w.writeDoc(filePath, w.setConfirmed(doc, on));
   return { ok: true };
@@ -319,7 +333,7 @@ handle('groups:save', async (event, filePath, input) => {
   try { w.assertEditable(doc); } catch (e) { return { errors: [e.message] }; }
   const errors = sections.validateGroups(doc, input);
   if (errors.length) return { errors };
-  if (sections.sectionsSummary(doc).hasResult) {
+  if (sections.sectionsSummary(doc).hasResult && !input.confirmed) { // 분반 화면은 앱 안 확인 창으로 먼저 묻는다
     const answer = await dialog.showMessageBox(win, {
       type: 'warning',
       buttons: ['저장하고 편성 결과 지우기', '취소'],
@@ -416,7 +430,7 @@ handle('export:neis', async (event, filePath, opts) => {
   if (fs.existsSync(folder) && fs.readdirSync(folder).length > 0) {
     const answer = await dialog.showMessageBox(win, {
       type: 'warning', buttons: ['덮어쓰기', '취소'], defaultId: 1, cancelId: 1,
-      message: '이미 나이스 자료 폴더가 있어요. 덮어쓸까요?', detail: `같은 이름의 파일은 바뀌고 이전에 만든 다른 파일은 남아요. 따로 보관하려면 취소하고 새 폴더를 골라 주세요.\n${folder}`,
+      message: '같은 이름 파일이 있어요', detail: `${folder}에 파일 ${fs.readdirSync(folder).length}개가 있어요.\n\n덮어쓰면 같은 이름의 예전 파일은 지워져요. 이름이 다른 파일은 남아요.`,
     });
     if (answer.response !== 0) return { canceled: true };
   }

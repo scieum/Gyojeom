@@ -94,6 +94,7 @@ const ui = (() => {
 
   function home() {
     const profile = document.getElementById('profile-open');
+    document.getElementById('tour-open')?.remove(); // 처음 화면을 다시 그려도(열기 실패 등) 하나만
     const help = document.createElement('button');
     help.id = 'tour-open';
     help.setAttribute('aria-haspopup', 'dialog');

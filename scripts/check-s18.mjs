@@ -13,8 +13,7 @@ try {
   await makeEnrollXlsx(enrollFile);
   const workFile = await prepare(ctx, 'enroll', { enrollFile });
   await go(page, '#/work/sections');
-  await page.locator('#group-edit').waitFor();
-  await page.click('#group-edit summary');
+  await page.click('#group-open');
   assert.equal(await page.locator('#blocks-2').count(), 0);
   ok('1: 처음에는 묶음 2개 (1학기 [택6], 2학기 [택6])');
 
@@ -30,7 +29,7 @@ try {
   await page.locator('#sections-saved').waitFor();
 
   await page.locator('#blocks-2').waitFor();
-  const names = await page.locator('#sections-form table').first().locator('tbody tr td:first-child').allInnerTexts();
+  const names = await page.locator('.grp-name').allInnerTexts();
   assert.deepEqual([...names].sort(), ['1학기 [택1]', '1학기 [택6]', '2학기 [택6]']);
   await page.fill('#blocks-0', '6');
   await page.fill('#blocks-1', '2');

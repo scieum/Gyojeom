@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./updates.css";
+@import "./sections.css";
 @source "./index.html";
 @source "./renderer.js";
 @source "./ai.mjs";
@@ -47,6 +48,8 @@ body.ai-meter-on .gyo-full { height: calc(100vh - 46px); }
 #app .gyo-grid tr.gyo-last > td { height: 37px; }
 .gyo-stick { position: sticky; top: 40px; } /* 머리 32 + 위 8 */
 #app .gyo-grid tr { border: 0; }
+#app .gyo-grid tr.area-start > td { border-top: 2px solid #e0e0e0; } /* 학교 지정과 학생 선택 사이 (158:7728) */
+#app .special-jump.special-on { background: #f3f3f3; border-color: #f3f3f3; font-weight: 600; }
 #curriculum-scroll::-webkit-scrollbar { width: 0; } /* 시안처럼 스크롤 막대를 숨긴다 (휠·끌기로 움직임) */
 .gyo-box { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 8px; background: #f0f0f0; font-size: 13px; }
 #app input.gyo-cell-input:not([type=radio]):not([type=checkbox]) { display: block; width: 100%; min-height: 28px; padding: 0; background: transparent; border-radius: 8px; font-size: 13px; }
@@ -106,6 +109,9 @@ body.ai-meter-on .gyo-full { height: calc(100vh - 46px); }
 
 /* D4 띠 안내(피그마): 공통 알림 꾸밈(interaction.css)의 테두리·글자색을 덮는다 */
 #app .gyo-banner { border: 0 !important; margin: 0 0 16px !important; padding: 12px 16px !important; font-size: 13px !important; line-height: 1.5 !important; color: #141414 !important; border-radius: 8px !important; }
+/* 피그마 띠 높이 52: AI 연결 띠(제목+한 줄)와 처음 화면 열기 실패(버튼 32) */
+#app :is(#ai-offline, [id^="ai-limit-"]).gyo-banner { padding-top: 8px !important; padding-bottom: 8px !important; }
+#app #open-error.gyo-banner { padding-top: 10px !important; padding-bottom: 10px !important; }
 #app #promote-miss.grid { background: none; border: 0; padding: 0; margin: 0; color: inherit; }
 
 /* S25 편제표 PDF: 메뉴·제목 줄·버튼은 빼고 편제표만 */
@@ -116,6 +122,7 @@ body.ai-meter-on .gyo-full { height: calc(100vh - 46px); }
 }
 /* 선택 그룹 (피그마 /curriculum/groups): 판 안쪽 16, 카드 381×2 · 둥글기 12, 표 머리 36 · 줄 44 */
 .gyo-groups { margin: 0 -8px; }
+.gyo-groups > .gyo-title { margin-left: -16px; margin-right: -16px; } /* 판을 8 넓힌 만큼 되돌려 제목 줄을 다른 화면과 같은 자리에 */
 .gyo-gcard { border: 1px solid #e0e0e0; border-radius: 12px; background: #fff; overflow: hidden; }
 /* 넓은 창 (사용자 2026-12-29): 과목 칸만 한없이 늘지 않게. 시안 크기(1000)에서는 그대로 */
 #curriculum-scroll { container-type: inline-size; }
@@ -135,6 +142,8 @@ body.ai-meter-on .gyo-full { height: calc(100vh - 46px); }
 #app .gyo-gtable td { height: 44px; padding-top: 0; padding-bottom: 0; font-size: 15px; }
 #app .gyo-gtable tbody tr + tr > td { border-top: 1px solid #e0e0e0; }
 #app .gyo-gtable tr { border: 0; }
+#app .gyo-gtable tr.detail-row > td { font-size: 13px; } /* 펼친 그룹 표는 13 (159:10116) */
+#app .group-row input.g-pick, #app .group-row input.g-credits { font-weight: 700; color: #141414; }
 .gyo-gbox { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; padding: 0 8px; border-radius: 8px; background: #f0f0f0; font-size: 13px; font-weight: 700; color: #141414; }
 #app input.gyo-gin:not([type=checkbox]), #app select.gyo-gin { display: block; min-height: 32px; font-size: 13px; }
 #app input.gyo-gselect { background: #f0f0f0 url(brand/ui/chevron.svg) no-repeat right 12px center / 12px; padding-right: 28px; }
@@ -148,7 +157,8 @@ body.ai-meter-on .gyo-full { height: calc(100vh - 46px); }
 #app .gyo-chead { font-size: 20px; line-height: 26px; }
 #app .gyo-ctitle { font-size: 18px; line-height: 24px; }
 .gyo-ccard { border: 1px solid #e0e0e0; border-radius: 12px; background: #fff; }
-#check-done { border-color: #f3f3f3; }
+#check-done { border-color: #f3f3f3; background: #f3f3f3; }
+.gyo-ccard.check-open { border-color: #e03131; } /* 펼친 손볼 카드 (160:7840) */
 #check-done summary::-webkit-details-marker { display: none; }
 #app .gyo-ctable td { height: 32px; padding-top: 0; padding-bottom: 0; border-bottom: 1px solid #e0e0e0; font-size: 13px; }
 /* 학년도 보기 (피그마 /curriculum/year): 카드 안 표, 머리 32 · 줄 37 */

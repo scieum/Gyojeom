@@ -33,9 +33,11 @@ const appearance = (() => {
 
   // 프로필 화면의 캐릭터 색상 고르기 (2026-12-28: 처음 화면 버튼에서 프로필로 옮김)
   function picker() {
+    // 피그마 '/settings/profile (캐릭터 색상)': 위 회색 상자에 지금 캐릭터, 아래 색상 카드 6개
     return `<section id="color-picker" aria-labelledby="color-title">
-        <h2 id="color-title" class="mb-3 font-semibold">캐릭터 색상</h2>
-        <div class="gyo-preview">${art('hello', 144)}<strong id="color-name" aria-live="polite">${colors[selected][0]}</strong></div>
+        <div class="gyo-preview">${art('hello', 192)}<div><p>지금 캐릭터</p><strong id="color-name" aria-live="polite">${colors[selected][0]}</strong>
+          <p>로고 옆 캐릭터와 빈 화면 그림이 이 색으로 바뀌어요.</p></div></div>
+        <h2 id="color-title" class="font-semibold">캐릭터 색상</h2>
         <fieldset aria-label="캐릭터 색상 선택">${Object.entries(colors).map(([id, [name]]) =>
           `<label><input type="radio" name="character" value="${id}" ${selected === id ? 'checked' : ''}>${draw('icon', id)}<span>${name}</span></label>`
         ).join('')}</fieldset>

@@ -23,6 +23,18 @@
 #color-picker input { position:absolute; opacity:0; inset:0; width:100%; height:100%; cursor:pointer }
 #color-picker label svg { width:30px }
 #color-save { font-size:12px; color:#626878; text-align:center }
+/* 피그마 프로필(172:13191): 판 위 32 · 회색 상자 216 · 카드 6개 높이 108 · 사이 12, 안내는 왼쪽 */
+#color-picker { max-width:746px; margin:0 auto; padding-top:16px }
+#color-picker .gyo-preview { display:flex; align-items:center; gap:36px; height:216px; padding:0 0 0 36px; background:#f3f3f3; font-size:13px; color:#707070 }
+#color-picker .gyo-preview p:first-child { font-size:12px }
+#color-picker #color-name { display:block; margin:6px 0 8px; font-size:18px; color:#141414 }
+.gyo-art[data-size="192"] { width:192px }
+#color-picker h2 { margin:25px 0 0 }
+#color-picker fieldset { gap:12px; margin:21px 0 24px }
+#color-picker label { height:108px; align-content:center; gap:8px; padding:0; font-size:13px; border-color:#e0e0e0; background:#fff }
+#color-picker label:has(:checked) { background:#edf2ff; font-weight:600 }
+#color-picker label svg { width:48px }
+#color-picker #color-save { text-align:left }
 .gyo-welcome { padding:38px 15px; background:white; border:1px solid #e0e0e0; color:#505768 }
 .gyo-welcome strong { color:#141414; font-size:17px }
 .gyo-loading { display:inline-flex; vertical-align:middle }

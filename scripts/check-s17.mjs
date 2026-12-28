@@ -13,13 +13,13 @@ try {
   await makeEnrollXlsx(enrollFile);
   const workFile = await prepare(ctx, 'sections', { enrollFile });
   await go(page, '#/work/blocks');
-  await page.locator('#pin-box').waitFor();
-  await page.click('#pin-box summary');
+  await page.locator('#pin-open').waitFor();
+  await page.click('#pin-open');
 
   // 완료 조건: 역학과 에너지 1반(분반 1)을 A 시간에 손으로 놓고 자동 편성
-  assert.match(await page.locator('label:has(#pin-1) span').innerText(), /역학과 에너지 1반/);
+  assert.match(await page.locator('tr:has(#pin-1) td').first().innerText(), /역학과 에너지 1반/);
   await page.selectOption('#pin-1', '1');
-  await page.locator('#pin-box[open] #pin-1.font-semibold').waitFor();
+  await page.locator('#pin-1.font-semibold').waitFor();
   ok('1: 역학과 에너지 1반을 A 시간에 손으로 놓음');
 
   await page.click('#blocks-run');

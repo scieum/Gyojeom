@@ -10,26 +10,32 @@ export function renderComparison(root,data,esc,accept,cancel) {
   let threshold=board.defaultThreshold,onlyCandidates=false;
   let active=0,selected='',pending=null,query='',onlyNames=false,subject='';
   root.innerHTML=`<div class="pc-top"><h2>${data.plans.length>1?'자동 배정안 비교':'학생 이동·맞교환'}</h2>
-    <span>${esc(data.grade)}학년 · ${data.classes.length}개 반 · ${data.list.length}명</span>
+    <span>${esc(data.grade)}학년 · ${data.classes.length}개 반 · ${data.list.length}명</span><em id="pc-check"></em>
     <button id="pc-back">돌아가기</button><button id="pc-apply"></button></div>
     <div id="pc-cards"></div><div id="pc-result"></div>
     <div class="pc-top"><h2>학생 이동·맞교환</h2><input id="pc-search" aria-label="학번 또는 이름" placeholder="학번 또는 이름">
     <label><input id="pc-duplicates" type="checkbox"> 같은 반 이름 중복만</label>
     <button id="pc-undo">되돌리기</button></div>
     <div id="pc-guide"></div><div id="pc-board"></div>`;
-  const get=id=>root.querySelector('#pc-'+id);
+  const get=id=>root.querySelector('#pc-'+id)??document.getElementById('pc-'+id);
   let stats,plan,option;
   function draw(){
     option=options[active];plan=option.history.at(-1);
     const summaries=options.map(p=>board.summary(data,p.history.at(-1)));
     stats=summaries[active];
+    const best=(f,min=true)=>{const v=summaries.map(f);return min?Math.min(...v):Math.max(...v)};
+    const blue=(v,b)=>options.length>1&&v===b?' class="pc-best"':'';
+    const clean=summaries.every(s=>!s.missing.length&&!s.violations);
+    get('check').className=clean?'ok':'warn';
+    get('check').textContent=options.length===1?'':clean?`${options.length===3?'세':options.length+'개'} 안 모두 미배정 0명 · 필수 조건 위반 0건`:summaries.map((s,i)=>options[i].rank+'안 미배정 '+s.missing.length+'명 · 위반 '+s.violations+'건').join(' / ');
     get('cards').innerHTML=options.length===1?'':options.map((p,i)=>{
       const s=summaries[i];
       const same=options.findIndex((o,k)=>k<i&&data.list.every(v=>o.history.at(-1)[v.no]===p.history.at(-1)[v.no]));
-      return `<button data-rank="${i}" aria-pressed="${active===i}"><strong>${p.rank}안　${p.title}</strong>
-        <span>반 평균 등급 차이<b>${fmt(s.spread)}</b></span><span>최대 인원 차이<b>${s.sizes}명</b></span>
-        <span>같은 반 희망 반영<b>${s.met} / ${data.soft.length}쌍</b></span>
-        <small>${p.edits.length?'직접 조정 '+p.edits.length+'건':same>=0?options[same].rank+'안과 같은 배정':s.missing.length?'미배정 '+s.missing.length+'명':'전원 배정'}</small></button>`;
+      const note=p.edits.length?'직접 조정 '+p.edits.length+'건':same>=0?options[same].rank+'안과 같은 배정':s.missing.length?'미배정 '+s.missing.length+'명':'';
+      return `<button data-rank="${i}" aria-pressed="${active===i}"><strong><em>${p.rank}안</em>${p.title}</strong>
+        <span>반 평균 등급 차이<b${blue(s.spread,best(x=>x.spread??Infinity))}>${fmt(s.spread)}등급</b></span><span>최대 인원 차이<b${blue(s.sizes,best(x=>x.sizes))}>${s.sizes}명</b></span>
+        <span>같은 반 희망 반영<b${blue(s.met,best(x=>x.met,false))}>${s.met} / ${data.soft.length}쌍</b></span>
+        ${note?`<small>${note}</small>`:''}</button>`;
     }).join('');
     get('cards').querySelectorAll('button').forEach(b=>b.onclick=()=>{active=+b.dataset.rank;selected='';pending=null;draw()});
     get('apply').textContent=options.length>1?rankName(option)+' 적용':'변경 적용';
@@ -38,15 +44,24 @@ export function renderComparison(root,data,esc,accept,cancel) {
     const subjects=[...new Set(data.list.flatMap(s=>s.choices))];
     const rows=stats.rooms;
     get('result').innerHTML=`<div class="pc-top"><h2>${rankName(option)} 반별 결과</h2>
-      <span>미배정 ${stats.missing.length}명 · 조건 위반 ${stats.violations}명 · 이름 중복 ${stats.matches.length}쌍</span>
+      <span>${describe(option,stats)}</span>
       <select id="pc-subject" aria-label="선택과목 분포"><option value="">선택과목 분포</option>${subjects.map(k=>`<option ${subject===k?'selected':''}>${esc(k)}</option>`).join('')}</select></div>
       <div class="pc-scroll"><table><thead><tr><th>진급반</th><th>인원</th><th>남학생</th><th>여학생</th>${rows.some(r=>r.male+r.female<r.total)?'<th>미상</th>':''}<th>평균 등급</th><th>운동부</th><th>동일반 희망</th><th>필수 위반</th>${subject?'<th>선택 인원</th>':''}</tr></thead><tbody>
-      ${rows.map(r=>`<tr><td>${r.room}반</td><td>${r.total}명</td><td>${r.male} <meter min="0" max="${r.male+r.female||1}" value="${r.male}" aria-label="남학생 비율"></meter></td><td>${r.female}</td>
-      ${rows.some(x=>x.male+x.female<x.total)?'<td>'+(r.total-r.male-r.female)+'</td>':''}<td title="등급 산출 ${r.graded}명">${fmt(r.average)}</td><td>${r.sports}명</td><td>${r.pairs}쌍</td><td>${r.violations}명</td>${subject?'<td>'+data.list.filter(s=>plan[s.no]===r.room&&s.choices.includes(subject)).length+'명</td>':''}</tr>`).join('')}</tbody></table></div>
-      <p>분리 필수 ${data.hard}쌍 · 고정 ${data.list.filter(s=>s.pinned).length}명 · 평균은 등급이 있는 학생만 계산해요.</p>
+      ${rows.map(r=>`<tr><td>${r.room}반</td><td>${r.total}명</td><td>${r.male}</td><td><meter min="0" max="${r.male+r.female||1}" value="${r.male}" aria-label="남학생 비율"></meter>${r.female}</td>
+      ${rows.some(x=>x.male+x.female<x.total)?'<td>'+(r.total-r.male-r.female)+'</td>':''}<td title="등급 산출 ${r.graded}명">${fmt(r.average)}</td><td>${r.sports}명</td><td>${r.pairs}쌍</td><td>${r.violations}건</td>${subject?'<td>'+data.list.filter(s=>plan[s.no]===r.room&&s.choices.includes(subject)).length+'명</td>':''}</tr>`).join('')}</tbody></table></div>
+      <p>필수 조건은 과목별·성별 배정 가능 반, 분리 대상 ${data.hard}쌍, 고정 학생 ${data.list.filter(s=>s.pinned).length}명이에요.</p>
       ${stats.unmet.length?`<details><summary>같은 반 희망 미반영 ${stats.unmet.length}쌍</summary>${stats.unmet.map(pairText).join('<br>')}</details>`:''}`;
     get('subject').onchange=e=>{subject=e.target.value;draw()};
     drawBoard();
+  }
+  // 반별 결과 제목 옆 한 줄: 그 안이 무엇을 가장 잘 맞췄는지
+  function describe(p,s){
+    const sizes=s.rooms.map(r=>r.total),gap=Math.max(...s.rooms.map(r=>Math.abs(r.male-r.female)));
+    const range=Math.min(...sizes)===Math.max(...sizes)?`모든 반이 ${sizes[0]}명이에요`:`반별 인원은 ${Math.min(...sizes)}~${Math.max(...sizes)}명이에요`;
+    if(p.rank==='A')return `반 평균 등급 차이가 ${fmt(s.spread)}${options.every(o=>(board.summary(data,o.history.at(-1)).spread??Infinity)>=(s.spread??Infinity))?'로 가장 작아요':'예요'}.`;
+    if(p.rank==='B')return s.sizes?range+'.':`모든 반이 ${sizes[0]}명이고 남녀 인원 차이는 반마다 ${gap}명 이내예요.`;
+    if(p.rank==='C')return (data.soft.length&&s.met===data.soft.length?`희망한 ${s.met}쌍 모두 같은 반이에요. `:`같은 반 희망 ${s.met} / ${data.soft.length}쌍을 반영했어요. `)+range+'.';
+    return `미배정 ${s.missing.length}명 · 조건 위반 ${s.violations}명 · 이름 중복 ${s.matches.length}쌍`;
   }
   function drawBoard(){
     const {moves,swaps}=selected?board.candidates(data,plan,selected,threshold):{moves:[],swaps:[]};

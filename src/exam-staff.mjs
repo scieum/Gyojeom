@@ -26,7 +26,7 @@ export function setupStaff(data,{esc,$,on,button,table,run,printPages,action}){
   const scoresTable=table(['교사','합계',...labels,...roles.map(r=>r+' 횟수')].join('|'),stats.map((t,i)=>[esc(t.name),`<strong>${fmt(totals[i])}점</strong>`,...t.points.map(fmt),...t.counts]));
   const summary='<h2>연간 누적 감독 점수</h2><p>같은 폴더의 전 학년 기록을 합산합니다. '+(totals.length?'최고·최저 점수 차이 '+fmt(Math.max(...totals)-Math.min(...totals))+'점':'')+'</p><div class="ex-scroll" id="ex-totals">'+scoresTable+'</div>';
   if(!slots.length&&teachers.length&&separate!==null){
-    $('preview').innerHTML='<section class="ex-box" id="ex-staff"><p>실 배정 후 이 회차의 감독을 배정할 수 있어요.</p><p>'+esc(warnings.join(' '))+'</p>'+summary+'</section>';
+    $('ex-staff-box').innerHTML='<section class="ex-box" id="ex-staff"><p>실 배정 후 이 회차의 감독을 배정할 수 있어요.</p><p>'+esc(warnings.join(' '))+'</p>'+summary+'</section>';
   }
   const staffTable=editable=>table('날짜·교시|장소|과목|역할|감독교사',rows.map((j,i)=>[esc(j.slot),esc(j.room),esc(j.course||'—'),roles[j.role],
     editable?`<select data-staff="${i}" aria-label="${esc(j.slot+' '+j.room+' '+roles[j.role])}">${options}</select>`:esc(names.get(j.teacher)||'확인 필요')]));
@@ -39,7 +39,7 @@ export function setupStaff(data,{esc,$,on,button,table,run,printPages,action}){
     if($('ex-totals'))$('ex-totals').hidden=dirty;
   },'input');
   if(!slots.length)return;
-  $('preview').insertAdjacentHTML('beforeend',`<section class="ex-box" id="ex-staff"><header><h2>감독교사 배정</h2><span>${label}</span></header>
+  $('ex-staff-box').insertAdjacentHTML('beforeend',`<section class="ex-box" id="ex-staff"><header><h2>감독교사 배정</h2><span>${label}</span></header>
     ${warnings.length?`<p role="alert">${esc(warnings.join(' '))}</p>`:''}
     ${separate===null?'<p>화면 위에서 연간 고사 설정을 먼저 저장하세요.</p>':''}
     ${!teachers.length?'<p><a href="#/timetable/teachers">시간표에서 교사 명단을 등록하세요.</a></p>':''}
@@ -81,7 +81,7 @@ export function setupSeats(slot,g,ctx){
     const i=row*columns+col,s=g.people[i];
     return s?`<td><button type="button" data-desk="${i}" aria-pressed="false">${i+1}번 · ${esc(s.no)}<br><strong>${esc(s.name)}</strong></button></td>`:`<td><div class="ex-vacant">${i+1}번<br>빈자리</div></td>`;
   }).join('')}</tr>`).join('')}</tbody></table></article>`;
-  $('ex-sheet').insertAdjacentHTML('beforebegin',`<div id="ex-seats"><header><h2>좌석 배치도</h2>${button('ex-print-map','배치도 인쇄')}</header>
+  $('ex-detail').insertAdjacentHTML('beforeend',`<div id="ex-seats"><header><h2>좌석 배치도</h2>${button('ex-print-map','배치도 인쇄')}</header>
     <div class="ex-tools"><label>가로 <input type="number" id="ex-columns" min="1" max="12" value="${columns}" required>열</label> ×
       <label>세로 <input type="number" id="ex-rows" min="1" max="99" value="${rows}" required>행</label>
       <strong id="ex-space" role="status"></strong>${button('ex-layout','이 실에 적용',true)}</div>

@@ -71,7 +71,7 @@ try {
   await page.click('#sections-save');
   await see('#sections-saved');
   assert.match(await page.innerText('#nav-next'),/시간 묶음/);
-  assert(await page.locator('#notice').evaluate(n=>n.getBoundingClientRect().bottom<=document.querySelector('#group-edit').getBoundingClientRect().top));
+  assert(await page.locator('#notice').evaluate(n=>n.getBoundingClientRect().bottom<=document.querySelector('#sections-card').getBoundingClientRect().top));
   await shot('save');
   await page.locator('#notice').waitFor({state:'hidden'});
   console.log('OK: 48/180px sidebar, reverse upload, estimated class size, auto-dismissed save notice');

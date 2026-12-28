@@ -38,15 +38,16 @@ try {
   await page.click('#curriculum-import');
   await page.waitForSelector('#curriculum-table');
   await snap('curriculum');
-  await page.click('#nav-promote');
-  await page.click('#rules');
+  await go(page,'#/promote/rules'); // 진급반 조건 탭
+  await page.waitForSelector('#pm-rules');
   await page.fill('#count','8');
+  await page.locator('#count').dispatchEvent('change');
   await page.click('#assign');
   await page.waitForSelector('#pc-cards button');
   await page.click('#pc-cards button');
   await page.evaluate(()=>{window.confirm=()=>true});
   await page.click('#pc-apply');
-  await page.waitForSelector('#room-summary');
+  await page.waitForSelector('#pm-board');
   await snap('rooms');
   await page.click('#nav-exam');
   await page.waitForSelector('#save-rooms');

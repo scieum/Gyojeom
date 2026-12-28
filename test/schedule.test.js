@@ -103,7 +103,7 @@ test('S8: 같은 과목 안에서만, 시간 겹침·최대 인원이면 못 옮
   };
   assert.equal(s.moveStudent(doc, '1', 1, 5), '옮길 수 없음: 같은 과목의 분반이 아니에요');
   assert.equal(s.moveStudent(doc, '1', 1, 2), '옮길 수 없음: 시간 겹침');
-  assert.equal(s.moveStudent(doc, '1', 1, 3), '옮길 수 없음: 최대 인원 넘음');
+  assert.equal(s.moveStudent(doc, '1', 1, 3), '옮길 수 없음: 최대 인원이 넘쳐요');
   assert.equal(s.moveStudent(doc, '1', 1, 4), null);
   assert.deepEqual(doc.assignment[0], { student_no: '1', subject_id: 1, section_id: 4, manual: true });
   assert.deepEqual(s.studentPlan(doc, '1')[0].options.map((o) => o.id), [1, 2, 3]);

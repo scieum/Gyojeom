@@ -35,7 +35,7 @@ try {
 
   await newWork(ctx);
   await go(page, '#/work/export');
-  await page.locator('#neis-form').waitFor();
+  await page.locator('#neis-form').waitFor({ state: 'attached' }); // D7: 값 칸은 '저장'을 눌러야 뜨는 창 안에 있다
   assert.equal(await page.inputValue('#neis-dept'), '7차일반');
   ok('3: 나이스 내보내기 과정·계열·학과는 학교 정보 값으로 채워짐');
 

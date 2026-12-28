@@ -22,7 +22,9 @@ try{
   doc.promotion={rows,plan,rules,pins:{20301:3}};
   work.writeDoc(file,doc);
   await page.click('#nav-promote');
-  await page.click('#rules');
+  await page.waitForSelector('#pm-board');
+  await page.evaluate(()=>{location.hash='#/promote/rules';}); // 진급반 조건 탭
+  await page.waitForSelector('#pm-rules');
   await page.click('#assign');
   await page.waitForSelector('#pc-cards button');
   await page.screenshot({path:path.join(tmp,'desktop.png')});
@@ -38,7 +40,7 @@ try{
   assert.equal(await page.isEnabled('#pc-undo'),true);
   await page.click('#pc-undo');
   await page.click('#pc-back');
-  await page.click('#rooms');
+  await page.click('.pm-st[data-no="20101"]'); // 반 배정 카드에서 학생을 고르면 오른쪽 칸에 '맞바꿀 학생 찾기'
   await page.click('#trade');
   await page.check('#pc-duplicates');
   assert.equal(await page.locator('#pc-board button').count(),3);
@@ -71,13 +73,16 @@ try{
   assert.deepEqual(work.readDoc(file).promotion.plan,plan);
   await page.evaluate(()=>{window.confirm=()=>true});
   await page.click('#pc-apply');
-  await page.waitForSelector('#room-summary');
+  await page.waitForSelector('#pm-board');
   const saved=work.readDoc(file).promotion.plan;
   assert.equal(saved['20101'],2);
   assert.equal(saved['20201'],1);
   assert.equal(saved['20104'],4);
+  await page.click('[data-more]'); // 반 카드의 '+N명'을 펼쳐 모두 보기
+  await page.click('.pm-st[data-no="20104"]');
   await page.check('[data-pin="20104"]');
-  await page.waitForSelector('[data-move="20104"]:disabled');
+  await page.waitForSelector('.pm-st[data-no="20104"][draggable="false"]'); // 고정하면 끌어 옮길 수 없고
+  assert.equal(await page.locator('#move-go').count(),0); // 옮기기 버튼도 없다
   assert.equal(work.readDoc(file).promotion.pins['20104'],4);
   assert.deepEqual(errors,[]);
   console.log(tmp);

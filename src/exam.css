@@ -1,0 +1,189 @@
+/* 고사 화면 (피그마 고사 묶음: /exam 기간 · /exam/rooms · /exam/schedule · /exam/assign · /exam/roster). 회색 #707070 · 선 #e0e0e0 · 칸 #f0f0f0 */
+.ex-work { color:#141414; }
+.ex-work [hidden] { display:none !important; }
+.ex-gray { color:#707070; }
+.ex-warn { color:#f59f00; }
+.ex-body a { color:#4c6ef5; }
+.ex-work #task-error:not(:empty) { background:#fff0f0; color:#e03131; padding:12px 16px; margin:0 0 16px; border-radius:8px; font-size:13px; }
+.ex-work #task-error:empty { display:none; }
+.ex-note { padding:24px 12px; border:1px dashed #e0e0e0; text-align:center; border-radius:8px; color:#707070; }
+.ex-x { color:#adadad; padding:0 6px; font-size:15px; }
+.ex-x:hover { color:#e03131; }
+/* 고르기 띠 (회색 바탕 안 흰 칸) */
+.ex-seg { display:inline-flex; gap:2px; padding:4px; border-radius:8px; background:#f3f3f3; }
+.ex-seg button { height:28px; padding:0 12px; border-radius:6px; color:#707070; font-size:13px; }
+.ex-seg button[aria-pressed=true] { background:#fff; color:#141414; font-weight:700; }
+.ex-seg button:disabled { opacity:.4; }
+.ex-bar { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+.ex-bar > .ex-gray { margin-left:auto; font-size:12px; }
+
+/* 기간: 왼쪽 이름 · 오른쪽 값, 줄마다 아래 선 */
+.ex-line { display:grid; grid-template-columns:224px minmax(0,1fr); padding:20px 0; border-bottom:1px solid #e0e0e0; }
+.ex-line:first-child { padding-top:4px; }
+.ex-line h2 { font-size:15px; }
+.ex-line > div:first-child p { margin-top:4px; font-size:12px; color:#707070; }
+.ex-line .ex-gray { font-size:12px; margin-left:6px; }
+#ex-roster summary { margin-top:8px; font-size:12px; color:#707070; cursor:pointer; }
+#ex-roster table { margin-top:8px; }
+.ex-day, .ex-time { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+.ex-day > b, .ex-time > b { width:48px; font-size:13px; }
+.ex-day .ex-seg { margin-left:2px; }
+.ex-date { position:relative; display:flex; align-items:center; width:168px; height:32px; padding:0 12px; border-radius:8px; background:#f0f0f0; cursor:pointer; }
+#app .ex-date input { position:absolute; inset:0; opacity:0; width:100%; cursor:pointer; }
+#ex-new-day { border:0; background:#f0f0f0; height:28px; }
+#app .ex-time input { width:80px; }
+.ex-time > .ex-gray { margin:0; }
+#annual { min-width:0; }
+#annual summary { cursor:pointer; font-weight:600; }
+
+/* 고사실: 판 끝까지 표, 아래 합계 줄 */
+.ex-tab-rooms .ex-body { flex:1; min-height:0; display:flex; flex-direction:column; }
+.ex-roomtab { flex:1; min-height:0; display:flex; flex-direction:column; }
+.ex-roomtab > .ex-bar { padding:12px 16px 0; margin-bottom:12px; }
+.ex-tab-rooms #task-error:not(:empty) { margin:12px 16px 0; }
+.ex-chips { display:flex; gap:8px; }
+.ex-chips button { height:28px; padding:0 8px; border:1px solid #e0e0e0; border-radius:8px; font-size:13px; }
+.ex-chips button span { color:#707070; margin-left:2px; }
+.ex-chips button[aria-pressed=true] { background:#f3f3f3; border-color:#f3f3f3; font-weight:700; }
+.ex-scroll { flex:1; min-height:0; overflow:auto; }
+.ex-table { width:100%; border-collapse:collapse; }
+#app .ex-table th { height:36px; padding:0 16px; background:#f3f3f3; font-size:12px; font-weight:400; color:#707070; text-align:left; }
+#app .ex-table td { height:40px; padding:0 16px; border-bottom:1px solid #e0e0e0; }
+#app .ex-table :is(th,td):nth-child(1) { width:48%; }
+#app .ex-table :is(th,td):nth-child(5) { text-align:right; }
+.ex-table tbody tr { cursor:pointer; }
+.ex-table tbody tr:hover { background:#fafafa; }
+.ex-pill { display:inline-block; padding:2px 8px; border-radius:6px; background:#f0f0f0; font-size:12px; }
+.ex-sum { display:flex; justify-content:space-between; align-items:center; height:40px; padding:0 16px; border-top:1px solid #e0e0e0; font-size:13px; }
+.ex-edit { margin:16px; padding:16px; border:1px solid #e0e0e0; border-radius:12px; }
+.ex-edit > h2 { margin-bottom:8px; }
+.ex-edit p { color:#707070; font-size:12px; margin:8px 0; }
+.ex-edit footer { display:flex; justify-content:flex-end; gap:8px; margin-top:12px; }
+.ex-tools, #ex-pick { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:10px 0; }
+.ex-tools label, #ex-pick label { display:inline-flex; align-items:center; gap:6px; }
+#ex-pick label { background:#f3f3f3; padding:4px 10px; border-radius:8px; }
+#ex-width,#ex-height,#ex-columns,#ex-rows,#ex-cap { width:74px; }
+.ex-rooms { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.ex-rooms textarea { display:block; margin-top:5px; width:100%; resize:vertical; border:1px solid #e0e0e0; border-radius:8px; padding:8px; }
+.ex-work :disabled { cursor:default; }
+
+/* 시험 시간표: 둥근 테두리 표, 칸마다 과목과 인원 */
+#ex-matrix table { width:100%; table-layout:fixed; border-collapse:separate; border-spacing:0; border:1px solid #e0e0e0; border-radius:12px; overflow:hidden; }
+#app #ex-matrix th { height:36px; padding:0 12px; background:#f3f3f3; font-weight:400; color:#707070; text-align:left; border-bottom:1px solid #e0e0e0; }
+#app #ex-matrix thead th:first-child { width:72px; }
+#app #ex-matrix tbody th { vertical-align:top; padding-top:12px; background:#fff; color:#141414; font-size:13px; border-bottom:0; }
+#ex-matrix tbody th b, #ex-matrix tbody th span { display:block; }
+#ex-matrix tbody th span { font-weight:400; color:#707070; margin-top:4px; }
+#ex-matrix :is(th,td) + :is(th,td) { border-left:1px solid #e0e0e0; }
+#ex-matrix tbody tr + tr > * { border-top:1px solid #e0e0e0; }
+#app #ex-matrix td { height:164px; padding:12px; vertical-align:top; cursor:pointer; }
+#ex-matrix td:hover, #ex-matrix .ex-over { box-shadow:inset 0 0 0 2px #4c6ef5; }
+#ex-matrix .ex-clash { background:#fff8e6; }
+#ex-matrix .ex-none { background:#f3f3f3; color:#adadad; cursor:default; box-shadow:none; }
+#ex-matrix .ex-gray { color:#adadad; }
+.ex-cellhead { display:flex; justify-content:space-between; margin-bottom:8px; color:#707070; font-size:12px; }
+.ex-cellhead strong { color:#f59f00; font-size:12px; }
+.ex-course { display:flex; align-items:center; height:22px; }
+.ex-course > span { margin-left:auto; color:#707070; font-size:12px; }
+.ex-course .ex-chip { font-weight:700; text-align:left; cursor:grab; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ex-course .ex-chip[aria-pressed=true] { color:#4c6ef5; }
+.ex-course .ex-x { opacity:0; }
+.ex-course:hover .ex-x, .ex-course .ex-x:focus { opacity:1; }
+#ex-matrix small { display:block; margin-top:6px; color:#e03131; font-size:12px; }
+.ex-drop { display:block; margin-top:8px; width:100%; height:28px; border:1px dashed #4c6ef5; border-radius:8px; color:#4c6ef5; font-size:12px; }
+.ex-bankrow { display:flex; align-items:center; gap:8px; margin-top:16px; font-size:12px; }
+#ex-bank { display:flex; flex-wrap:wrap; gap:8px; }
+#ex-bank .ex-chip { height:28px; padding:0 12px; border:1px solid #e0e0e0; border-radius:8px; background:#fff; font-size:13px; font-weight:700; cursor:grab; }
+#ex-bank .ex-chip[aria-pressed=true] { border-color:#4c6ef5; color:#4c6ef5; }
+#ex-choice { margin-left:auto; }
+.ex-foot { display:flex; align-items:center; gap:8px; margin-top:12px; font-size:12px; }
+.ex-foot details { margin-right:auto; }
+.ex-foot summary { color:#707070; cursor:pointer; }
+#dates .ex-row { display:grid; grid-template-columns:148px 82px minmax(0,1fr) 48px; gap:6px; margin:8px 0; }
+
+/* 고사실 배정: 날짜·교시 고르기 + 실 카드 */
+.ex-tab-assign h3, .ex-roster h3 { font-size:12px; font-weight:400; color:#707070; margin:0 0 8px; }
+.ex-cards { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:28px; }
+.ex-card { position:relative; display:flex; flex-direction:column; justify-content:flex-start; height:120px; padding:12px 16px; border:1px solid #e0e0e0; border-radius:12px; background:#fff; text-align:left; }
+button.ex-card:hover { border-color:#adadad; }
+.ex-card[aria-pressed=true] { border:2px solid #4c6ef5; padding:11px 15px; }
+.ex-card header, .ex-card p { display:flex; justify-content:space-between; align-items:center; }
+.ex-card header b { font-size:13px; }
+.ex-card header span, .ex-card p span + span { color:#707070; font-size:12px; }
+.ex-card p { margin-top:8px; font-size:13px; }
+.ex-card i { position:absolute; left:16px; right:16px; bottom:16px; height:3px; border-radius:2px; background:#f0f0f0; }
+.ex-card i::after { content:""; display:block; height:100%; width:var(--fill,0); border-radius:2px; background:#707070; }
+.ex-card.ex-full header span { color:#f59f00; }
+.ex-card.ex-full i::after { background:#f59f00; }
+.ex-card.ex-over { border-color:#e03131; }
+.ex-card.ex-over header span { color:#e03131; }
+.ex-card.ex-over i::after { background:#e03131; }
+.ex-idle .ex-gray { color:#adadad; }
+#ex-detail .ex-edit { margin:0 0 16px; }
+
+/* 출석부: 왼쪽 실 목록 · 오른쪽 종이 미리보기 */
+.ex-roster:not([hidden]) { display:grid; grid-template-columns:240px minmax(0,1fr); margin:-16px -24px 0; height:calc(100vh - 66px); }
+.ex-roster aside { display:flex; flex-direction:column; padding:12px 8px; border-right:1px solid #e0e0e0; min-height:0; }
+#app .ex-roster #ex-slot { width:100%; height:32px; margin-bottom:12px; font-size:13px; }
+#ex-room-list { flex:1; overflow:auto; }
+.ex-roster h3 { padding:8px 8px 0; }
+.ex-roster .ex-row { display:flex; justify-content:space-between; align-items:center; width:100%; height:32px; padding:0 8px; margin:0; border-radius:8px; font-size:13px; text-align:left; }
+.ex-roster .ex-row .ex-gray { font-size:12px; }
+.ex-roster button.ex-row:hover { background:#f3f3f3; }
+.ex-roster .ex-row[aria-pressed=true] { background:#edf2ff; font-weight:700; }
+.ex-roster .ex-idle { color:#707070; }
+.ex-roster .ex-idle span + span { color:#adadad; font-size:12px; }
+#print-slot { justify-content:center; width:100%; border:0; background:#f0f0f0; }
+.ex-paperbox { overflow:auto; padding:24px; background:#f3f3f3; }
+.ex-sheetpaper { width:400px; margin:0 auto; padding:32px; background:#fff; border:1px solid #e0e0e0; }
+.ex-sheetpaper h2 { text-align:center; font-size:15px; }
+.ex-sheetpaper .ex-sub { text-align:center; color:#707070; font-size:12px; margin:4px 0 16px; }
+.ex-sheetpaper .ex-info { display:flex; justify-content:space-between; padding:8px 0; margin-bottom:16px; border-top:1px solid #e0e0e0; border-bottom:1px solid #e0e0e0; font-size:12px; }
+.ex-sheetpaper table { width:100%; border-collapse:collapse; }
+#app .ex-sheetpaper th { height:24px; padding:0 4px; background:#f3f3f3; font-size:12px; font-weight:600; text-align:left; }
+#app .ex-sheetpaper td { height:24px; padding:0 4px; border-bottom:1px solid #e0e0e0; font-size:12px; }
+.ex-sheetpaper .ex-sign { margin-top:24px; text-align:right; color:#707070; font-size:12px; }
+.ex-blank { display:inline-block; width:64px; border-bottom:1px solid #adadad; }
+.ex-more { margin-top:24px; }
+.ex-more > h2 { margin-bottom:8px; }
+
+/* 감독 배정·좌석 배치도·출력물 (시안 밖, 사용자가 더한 기능) */
+.ex-box { border:1px solid #e0e0e0; border-radius:12px; padding:16px; background:#fff; min-width:0; margin:16px 0; }
+.ex-box header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+.ex-box footer { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.ex-box p { margin:8px 0; color:#707070; font-size:12px; }
+#annual .ex-score,#ex-halls { width:76px; }
+#ex-staff [role=alert] { color:#e03131; }
+#ex-staff .ex-scroll { max-height:390px; overflow:auto; margin:12px 0; flex:none; }
+#ex-staff :is(td,th) { white-space:nowrap; text-align:center; }
+#ex-staff th { position:sticky; top:0; background:#f3f3f3; }
+#ex-staff .overflow-auto { overflow:visible; }
+#ex-seats header { display:flex; align-items:center; justify-content:space-between; margin-top:12px; }
+.ex-map { overflow:auto; text-align:center; padding:12px; background:#f3f3f3; border-radius:12px; }
+.ex-map>div { margin:12px auto; background:#e0e0e0; width:30%; padding:5px; border-radius:6px; }
+.ex-map table { width:100%; table-layout:fixed; }
+.ex-map button { width:100%; padding:8px 2px; background:white; border:1px solid #e0e0e0; border-radius:8px; font-size:12px; }
+.ex-map strong { font-size:15px; }
+.ex-map button[aria-pressed=true],.ex-map button:hover { background:#edf2ff; border-color:#4c6ef5; }
+.ex-work .ex-map td { padding:4px; width:1%; }
+.ex-map .ex-vacant { border:1px dashed #adadad; border-radius:8px; color:#707070; font-size:12px; padding:10px 2px; }
+@media screen { .ex-map button { min-width:84px; } .ex-map table { table-layout:auto; } }
+#ex-reports [data-report] { border:1px solid #e0e0e0; border-radius:8px; padding:6px 12px; font-weight:600; }
+#ex-reports [aria-pressed=true] { background:#edf2ff; border-color:#4c6ef5; color:#4c6ef5; }
+#ex-saved { overflow-wrap:anywhere; }
+#ex-reports #exam-plan { max-height:420px; overflow:auto; }
+.ex-paper header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+.ex-paper :is(th,td) { white-space:pre-line; text-align:center; border:1px solid #e0e0e0; min-width:86px; }
+@media print {
+  .ex-map { overflow:visible; } .ex-map button { border:0; color:black; overflow-wrap:anywhere; }
+  #school-print .ex-map td { padding:2px; }
+  #school-print .ex-map tr { break-inside:avoid; }
+  #school-print .ex-map .ex-vacant { border:0; color:#555; }
+  .ex-paper h2 { font-size:16pt; font-weight:bold; } .ex-paper tr { break-inside:avoid; } .ex-paper table { font-size:10pt; }
+  #school-print .ex-sheetpaper { width:auto; border:0; padding:0; }
+  #school-print .ex-sheetpaper h2 { font-size:18pt; }
+  #school-print .ex-sheetpaper td { height:28px; }
+}
+.ex-pages { display:flex; justify-content:center; align-items:center; gap:8px; margin-top:12px; color:#707070; font-size:12px; }
+.ex-pages button { width:20px; color:#707070; }
+.ex-pages button:disabled { visibility:hidden; }

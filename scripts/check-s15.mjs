@@ -29,7 +29,7 @@ try {
   assert.equal(tables, 2);
   for (let i = 0; i < tables; i++) {
     const title = await page.locator('h2').nth(i).innerText();
-    const asked = Number(title.match(/신청 (\d+)건/)[1]);
+    const asked = Number(title.match(/신청 (\d+)/)[1]);
     const total = Number(await page.locator(`#headcount-${i} [data-total]`).innerText());
     assert.equal(total, asked, title);
     ok(`2-${i + 1}: ${title.split(' 신청')[0]} 칸 합 ${total} = 신청 ${asked}건`);

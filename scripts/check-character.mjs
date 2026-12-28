@@ -39,7 +39,7 @@ try {
   await newWork(ctx);
   await page.click('#go-enroll');
   await page.locator('#enroll-empty').waitFor();
-  assert.equal(await page.locator('.gyo-guide tbody tr').count(), 2);
+  assert.equal(await page.locator('#enroll-drop .gyo-art').count(), 1); // 피그마 '올리기 전': 캐릭터만, 파일 예시는 없음
   await capture('enroll');
   const file = path.join(tmp, 'sample.xlsx');
   await fixtures.makeEnrollXlsx(file, { edit: picks => {
@@ -51,7 +51,7 @@ try {
   await page.locator('#enroll-summary').waitFor();
   await go(page, '#/work/upload/promote');
   await page.locator('#promote-empty').waitFor();
-  assert.match(await page.locator('.gyo-guide').textContent(), /이전학번/); // D4: 예시는 '예시 보기'를 펼쳐야 보임
+  assert.equal(await page.locator('#promote-drop .gyo-art').count(), 1);
   await capture('promote');
   await go(page, '#/work/sections');
   await page.fill('#blocks-0', '6');

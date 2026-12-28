@@ -83,7 +83,7 @@ try {
 
   await page.click('#tt-solve');
   await page.locator('#tt-grid').waitFor();
-  assert.match(await page.locator('.tt-main .tt-top').innerText(), /꼭 지킬 조건을 모두 지켰어요/);
+  assert.match(await page.locator('#tt-status').innerText(), /꼭 지킬 조건을 모두 지켰어요/);
   const result = year().terms[1].result;
   assert.equal(result.placed.length, 16);
   assert.ok(!result.placed.some((x) => x.day === 4 && x.period === 6), '금 7교시 비움');
@@ -94,7 +94,7 @@ try {
   ok('5: 시간표 만들기 → 학급별 시간표, 조건을 모두 지킴');
 
   await go(page, '#/timetable/teacher');
-  await page.selectOption('#tt-pick', kim);
+  await page.click(`[data-who="${kim}"]`);
   await page.locator('#tt-grid', { hasText: '문학' }).waitFor();
   const out = path.join(tmp, '교사 시간표.xlsx');
   await app.evaluate(({ dialog }, p) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: p }); }, out);
@@ -135,7 +135,7 @@ try {
 
   await go(page, '#/timetable/rooms');
   await page.locator('#tt-room').waitFor();
-  assert.match(await page.locator('#tt-grid').innerText(), /대수 2-1/);
+  assert.match(await page.locator('#tt-grid').innerText(), /대수\s+2-1 · /);
   assert.match(await page.locator('.tt-main .tt-top').innerText(), /겹침 없음/);
   await page.screenshot({ path: path.join(tmp, 'timetable-rooms.png') });
   await go(page, '#/timetable/export');

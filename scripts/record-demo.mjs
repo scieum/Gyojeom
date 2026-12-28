@@ -102,18 +102,18 @@ try{
     await page.waitForSelector('#subject-form',{state:'hidden'});
     await click('#sort-semester');
   });
-  await go(page,'#/promote');
-  await page.click('#rules');
+  await go(page,'#/promote/rules'); // 진급반 조건 탭
   await page.waitForSelector('#count');
   await clip('rooms',async()=>{
     await click('#count');
     await page.fill('#count','8');
+    await page.locator('#count').dispatchEvent('change');
     await click('#assign');
-    await page.waitForFunction(()=>document.querySelector('#task-body')?.innerText.includes('미배정')===false);
-    await page.evaluate(()=>window.scrollTo({top:0,behavior:'smooth'}));
+    await page.waitForSelector('#pc-cards button');
     await wait(950);
-    await click('#rooms');
-    await page.waitForSelector('#room-summary');
+    await page.evaluate(()=>{window.confirm=()=>true;});
+    await click('#pc-apply');
+    await page.waitForSelector('#pm-board');
   });
 } finally {await ctx.app.close();}
 

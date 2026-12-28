@@ -31,9 +31,9 @@ try {
   await go(page, '#/work/upload/enroll');
   await box().waitFor();
   const t = await box().innerText();
-  assert.match(t, /2025학년도 입학 편제표\(3-1·3-2\)와 맞춰 보기: 확인할 과목 3개/);
-  assert.match(t, /편제표에 없는 과목 1개\s+확률과 통계/);
-  assert.match(t, /기하 — 신청 3-2, 편제표 3-1/);
+  // 피그마 D4: 종류마다 한 줄 알림
+  assert.match(t, /편제표에 없는 과목이 있어요 · 확률과 통계 \(\d+명\)/);
+  assert.match(t, /기하 \(신청 3-2, 편제표 3-1\)/);
   assert.match(t, /인공지능 수학 \(3-2 B그룹\)/);
   ok('2: 편제표에 없는 과목·학기가 다른 과목·신청 파일에 없는 선택 과목을 알림');
 

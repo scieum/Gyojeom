@@ -29,7 +29,8 @@ try {
 
   const b = await style('#sections-save', ['backgroundColor', 'borderTopLeftRadius', 'height']);
   assert.deepEqual(b, { backgroundColor: 'rgb(76, 110, 245)', borderTopLeftRadius: '8px', height: '32px' });
-  const input = await style('#sec-1', ['backgroundColor', 'borderTopWidth', 'borderTopLeftRadius']);
+  // 분반 수 칸은 피그마대로 − 숫자 + (글자만)라 정원 칸으로 본다
+  const input = await style('#max-1', ['backgroundColor', 'borderTopWidth', 'borderTopLeftRadius']);
   assert.deepEqual(input, { backgroundColor: 'rgb(240, 240, 240)', borderTopWidth: '0px', borderTopLeftRadius: '8px' });
   ok('3: 주요 버튼 인디고·모서리 8·높이 32, 입력칸 회색 채움·테두리 없음');
 

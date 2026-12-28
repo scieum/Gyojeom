@@ -81,7 +81,7 @@ try {
   await page.click('#x-neis');
   await page.click('#neis-save');
   await page.waitForTimeout(300);
-  assert.match((await asked()).pop(), /덮어쓸까요/);
+  assert.match((await asked()).pop(), /같은 이름 파일이 있어요/);
   await go(page, '#/work');
   await go(page, '#/work/export');
   assert.equal(await page.locator('#neis-dept').inputValue(), '7차일반');

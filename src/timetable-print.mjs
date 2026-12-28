@@ -37,14 +37,14 @@ export async function drawPrint({ app, path, esc, btn, btnGhost, v, state, hash 
   function classPaper(cls) {
     const home = teacher(v.data.homerooms[cls]);
     const cells = cellsOf((l) => l.groups.includes(cls));
-    const hasMobile = cells.flat(2).some(mobile);
+    const blocks = [...new Set(cells.flat(2).filter(mobile).map(block))].sort();
     const body = grid(cells, (ls, d, p) => {
       if (!ls.length) { const f = v.fixed.find((x) => x.day === d && x.period === p && (!x.groups || x.groups.includes(cls))); return f ? `<td><b>${esc(f.name)}</b>${f.name === '창체' && home ? '<span>담임</span>' : ''}</td>` : '<td></td>'; }
       const l = ls[0];
       return mobile(l) ? `<td class="tt-on"><b>${esc(block(l))}</b></td>` : `<td><b>${esc(subject(l))}</b><span>${esc(l.teachers.map((id) => teacher(id)?.name ?? '').join(', '))}</span></td>`;
     });
     const [g, n] = cls.split('-');
-    return paper(`${head} · ${g}학년 ${n}반`, home ? `담임 ${home.name}` : '', body, hasMobile ? '타임 칸은 이동반이에요. 과목과 교실은 학생별 시간표에 나와요.' : '');
+    return paper(`${head} · ${g}학년 ${n}반`, home ? `담임 ${home.name}` : '', body, blocks.length ? `${blocks.join('·')}은 이동반이에요. 과목과 교실은 학생별 시간표에 나와요.` : '');
   }
   function awayLabel(id,d,p){
     const x=v.away[id]?.find(x=>x.day===d&&x.period===p);
@@ -59,11 +59,16 @@ export async function drawPrint({ app, path, esc, btn, btnGhost, v, state, hash 
       if (mobile(l)) return `<td class="tt-on"><b>${esc(sec?.name ?? block(l))}</b><span>${esc(l.groups[0].split('-')[0])}학년 이동반</span></td>`;
       return `<td><b>${esc(subject(l))}</b><span>${esc(l.groups[0])}반</span></td>`;
     });
-    return paper(`${head} · ${t.name}`, `주 ${l0.total??l0.hours}시간${l0.standard == null ? '' : ` · 기준 ${l0.standard}시간`}`, body, '');
+    const moving = [...new Set(cells.flat(2).filter(mobile).map((l) => `${l.sections?.find((x) => x.teacher === id)?.name ?? block(l)}은 ${l.groups[0].split('-')[0]}학년`))];
+    return paper(`${head} · ${t.name}`, `주 ${l0.total??l0.hours}시간${l0.standard == null ? '' : ` · 기준 ${l0.standard}시간`}`, body, moving.length ? `${moving.join(', ')} 이동반이에요.` : '');
   }
   function allPaper() {
     const cols = v.periods.flatMap((n, d) => Array.from({ length: n }, (_, p) => [d, p]));
-    const rows = v.data.teachers.map((t) => {
+    // 교과 순은 편제표 교과 차례(국어·수학·영어·사회·과학…), 같은 교과 안에서는 넣은 차례
+    const rank = (t) => { const i = ['국어', '수학', '영어', '사회', '과학', '체육', '예술', '교양', '제2외국어', '기술'].findIndex((o) => (t.category ?? '').startsWith(o)); return i < 0 ? 99 : i; };
+    const sorted = [...v.data.teachers].sort((a, b) => (state.printSort === 'name' ? a.name.localeCompare(b.name) : rank(a) - rank(b)));
+    const withHours = state.printHours ?? true;
+    const rows = sorted.map((t) => {
       const cells = cellsOf((l) => l.teachers.includes(t.id));
       return `<tr><th>${esc(t.name)}</th>${cols.map(([d, p]) => {
         const l = cells[p][d][0];
@@ -72,9 +77,9 @@ export async function drawPrint({ app, path, esc, btn, btnGhost, v, state, hash 
         const sec = l.sections?.find((x) => x.teacher === t.id);
         const text = mobile(l) ? (sec?.name ?? `${l.groups[0].split('-')[0]}${block(l).replace('타임', '')}`) : l.groups[0];
         return `<td class="${mobile(l) ? 'tt-on' : ''}">${esc(text)}</td>`;
-      }).join('')}<td>${load(t.id).total??load(t.id).hours}</td></tr>`;
+      }).join('')}${withHours ? `<td>${load(t.id).total ?? load(t.id).hours}</td>` : ''}</tr>`;
     }).join('');
-    const body = `<table class="tt-print-all"><thead><tr><th rowspan="2">교사</th>${v.periods.map((n, d) => `<th colspan="${n}">${DAYS[d]}</th>`).join('')}<th rowspan="2">시수</th></tr>
+    const body = `<table class="tt-print-all"><thead><tr><th rowspan="2">교사</th>${v.periods.map((n, d) => `<th colspan="${n}">${DAYS[d]}</th>`).join('')}${withHours ? '<th rowspan="2">시수</th>' : ''}</tr>
       <tr>${cols.map(([, p]) => `<th>${p + 1}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
     return paper(`${head} · 전체 교사 시간표`, `교사 ${v.data.teachers.length}명`, body, '파란 칸은 이동반, 회색 칸은 전교 공통 시간이에요.');
   }
@@ -85,7 +90,8 @@ export async function drawPrint({ app, path, esc, btn, btnGhost, v, state, hash 
       const c = ls[0];
       return !c ? '<td></td>' : `<td class="${c.mobile ? 'tt-on' : ''}"><b>${esc(c.title)}</b>${c.sub ? `<span>${esc(c.sub)}</span>` : ''}</td>`;
     });
-    return paper(`${head} · ${s.cls ? `${s.cls.replace('-', '학년 ')}반 ` : ''}${s.name} (${s.no})`, '', body, '');
+    // 시안: '이름 (학번) · 2학년 1반 시간표', 오른쪽에 학년도·학교
+    return paper(`${s.name} (${s.no})${s.cls ? ` · ${s.cls.replace('-', '학년 ')}반` : ''} 시간표`, `${v.year}학년도 ${v.term}학기 · ${school}`, body, cells.flat().some((c) => c?.mobile) ? '파란 칸은 이동반이에요. 그 시간에는 적힌 교실로 가요.' : '');
   }
   function paper(title, right, body, note) {
     return `<article class="tt-paper"><header><h2>${esc(title)}</h2><span>${esc(right)}</span></header>${body}${note ? `<p class="tt-note">${esc(note)}</p>` : ''}</article>`;
@@ -94,17 +100,22 @@ export async function drawPrint({ app, path, esc, btn, btnGhost, v, state, hash 
   const pages = !r ? [] : kind === 'all' ? [allPaper()] : (all ? list : [state[key]]).filter(Boolean).map(kind === 'class' ? classPaper : kind === 'student' ? studentPaper : teacherPaper);
   const title = { class: '학급 시간표 인쇄', teacher: '교사 시간표 인쇄', all: '전체 교사 시간표 인쇄', student: '학생별 시간표 인쇄' }[kind];
   const size = kind === 'all' ? 'A3' : 'A4';
-  const pick = kind === 'all' ? '' : `<select id="tt-print-pick" class="tt-select" aria-label="${kind === 'class' ? '학급' : '교사'}" ${all ? 'disabled' : ''}>${list.map((x) => `<option value="${esc(x)}" ${x === state[key] ? 'selected' : ''}>${esc(kind === 'class' ? `${x}반` : kind === 'student' ? `${kids.find((s) => s.no === x).name} ${x}` : teacher(x).name)}</option>`).join('')}</select>
-      <label class="tt-row"><input type="checkbox" id="tt-print-all" ${all ? 'checked' : ''}> 모든 ${kind === 'class' ? '반' : kind === 'student' ? '학생' : '교사'} 한 번에 (${list.length}장)</label>`;
+  const grades = [...new Set(kids.map((s) => s.grade))];
+  const allLabel = kind === 'student' && grades.length === 1 && grades[0] ? `${grades[0]}학년 모두` : `모든 ${kind === 'class' ? '반' : kind === 'student' ? '학생' : '교사'} 한 번에`;
+  const pick = kind === 'all' ? `<select id="tt-print-sort" class="tt-select" aria-label="교사 순서"><option value="cat">교과 순</option><option value="name" ${state.printSort === 'name' ? 'selected' : ''}>이름 순</option></select>
+      <label class="tt-row"><input type="checkbox" class="gyo-check" id="tt-print-hours" ${state.printHours ?? true ? 'checked' : ''}> 주 시수 함께 적기</label>` : `<select id="tt-print-pick" class="tt-select" aria-label="${kind === 'class' ? '학급' : '교사'}" ${all ? 'disabled' : ''}>${list.map((x) => `<option value="${esc(x)}" ${x === state[key] ? 'selected' : ''}>${esc(kind === 'class' ? `${x}반` : kind === 'student' ? `${kids.find((s) => s.no === x).name} · ${x}` : teacher(x).name)}</option>`).join('')}</select>
+      <label class="tt-row"><input type="checkbox" class="gyo-check" id="tt-print-all" ${all ? 'checked' : ''}> ${allLabel} (${list.length}장)</label>`;
   app.innerHTML = `<section class="gyo-full">
-    <div class="gyo-title"><a href="#/timetable/classes" class="${btnGhost}">← 시간표</a><h1>${title}</h1><span class="tt-grow"></span>
+    <div class="gyo-title"><a href="#/timetable/classes" class="tt-soft">← 시간표</a><h1>${title}</h1><span class="tt-grow"></span>
       <div class="tt-seg" role="group">${KINDS.map(([h, n]) => `<a href="${h}" class="${h === hash ? 'on' : ''}">${n}</a>`).join('')}</div>
       <button type="button" id="tt-pdf" class="${btn}" ${pages.length ? '' : 'disabled'}>PDF로 저장</button></div>
     <div class="tt-print-bar no-print">${pick}<span class="tt-grow"></span><span class="tt-sub">${size} 가로 · ${pages.length}장</span></div>
     <p id="tt-print-status" class="tt-sub no-print" role="status"></p>
     <div class="tt-pages" id="tt-pages">${pages.length ? pages.join('') : '<p class="tt-sub no-print">먼저 \'시간표 만들기\'로 시간표를 짜 주세요.</p>'}</div></section>`;
-  const redraw = () => drawPrint({ app, esc, btn, btnGhost, v, state, hash });
+  const redraw = () => drawPrint({ app, path, esc, btn, btnGhost, v, state, hash });
   document.getElementById('tt-print-pick')?.addEventListener('change', (e) => { state[key] = e.target.value; redraw(); });
+  document.getElementById('tt-print-sort')?.addEventListener('change', (e) => { state.printSort = e.target.value; redraw(); });
+  document.getElementById('tt-print-hours')?.addEventListener('change', (e) => { state.printHours = e.target.checked; redraw(); });
   document.getElementById('tt-print-all')?.addEventListener('change', (e) => { state.printAll = { ...state.printAll, [kind]: e.target.checked }; redraw(); });
   document.getElementById('tt-pdf').addEventListener('click', async () => {
     const name = `${v.year}학년도 ${v.term}학기 ${kind === 'all' ? '전체 교사 시간표' : all ? `${{ class: '학급', teacher: '교사', student: '학생별' }[kind]} 시간표` : kind === 'class' ? `${state.cls}반 시간표` : kind === 'student' ? `${state.stu} 시간표` : `${teacher(state.who).name} 시간표`}`;

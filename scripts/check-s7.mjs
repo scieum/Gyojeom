@@ -33,12 +33,12 @@ try {
   await go(page, '#/work/unassigned');
   await page.locator('#unassigned-table').waitFor();
   const text = await page.locator('#unassigned-table').innerText();
-  assert.match(text, /20101\s+김민준\s+1학기 \[택6\]/);
-  assert.match(text, /↔ .+ 시간 겹침/);
+  assert.match(text, /김민준\s+20101/);
+  assert.match(text, /시간 겹침\s+.+ 분반이 모두 .+ 수업과 시간이 겹쳐요/);
   await page.screenshot({ path: path.join(tmp, 's7.png'), fullPage: true });
   await page.click('#unassigned-table [data-student="20101"]');
-  await page.waitForSelector('#move-table');
-  assert.equal(await page.inputValue('#move-no'), '20101');
+  await page.waitForSelector('#move-go'); // 배정 화면에서 그 학생을 고른 채 옮길 분반을 보여 준다
+  assert.match(await page.locator('#move-side').innerText(), /^김민준\s+20101 · /);
   assert.ok(!page.url().includes('20101'));
   ok(`2: 미배정 학생과 막힌 조합 표시 — ${text.split('\n')[0].replace(/\t/g, ' ')}`);
   console.log(`\nS7 완료 조건 통과. 화면 캡처: ${path.join(tmp, 's7.png')}`);

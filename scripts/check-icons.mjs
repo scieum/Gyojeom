@@ -26,6 +26,7 @@ try {
     if (key === 'ai') await page.locator('#ai-card-chatgpt img').waitFor({ timeout: 60000 }); // AI 연결 화면: 카드마다 로고 (두 프로그램 로그인 상태를 묻느라 늦을 수 있음)
     else if (key === 'export') await page.locator('.xh-cols').waitFor(); // D7: 나이스 양식 값은 저장을 누를 때 뜨는 창 안
     else if (key === 'promote' || key === 'exam' || key === 'timetable') await page.locator('#app h1').waitFor(); // 진급반·고사(src/school.mjs)·시간표(src/timetable.mjs)는 그림 없음
+    else if (key === 'curriculum') await page.locator('#curriculum-empty').waitFor(); // 편제표 빈 화면은 시안(136:953)대로 그림 없이 시작 방법 카드
     else if (key === 'backup') await page.locator('#backup-export').waitFor();
     else if (key === 'versions') await page.locator('#check-update').waitFor(); // 지금 '버전'은 교점 업데이트 화면 (D9에서 작업 버전과 나눔)
     else await page.locator('#app .gyo-art').waitFor();

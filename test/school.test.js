@@ -150,6 +150,19 @@ test('S42 날짜와 교시 저장',()=>{
   assert.deepEqual(exam(doc,'get').entries,[entry]);
   assert.throws(()=>exam(doc,'schedule',[{...entry,date:'2027-02-30'}]));
 });
+test('S42 시험 날짜·교시 수·교시 시간과 실 위치 저장',()=>{
+  const doc=exams();
+  exam(doc,'rooms',{term:2,round:2,rooms:[{...rooms[0],location:'본관 3층'},rooms[1]]});
+  const days=[{date:'2027-10-02',periods:2},{date:'2027-10-01',periods:3}],times=[['09:00','09:50'],['10:20','11:10']];
+  const r=exam(doc,'days',{days,times});
+  assert.equal(r.round,2);
+  assert.deepEqual(r.days.map(d=>d.date),['2027-10-01','2027-10-02']);
+  assert.deepEqual(exam(doc,'get').times,times);
+  assert.equal(r.rooms[0].location,'본관 3층');
+  assert.throws(()=>exam(doc,'days',{days:[days[0],days[0]],times}));
+  assert.throws(()=>exam(doc,'days',{days,times:[['10:00','09:00']]}));
+  assert.throws(()=>validateRooms([{...rooms[0],location:'가'.repeat(31)}]));
+});
 test('S43 중복·동시 응시',()=>{
   const d=examRoster(exams(),2);
   d.subjects.push({...d.subjects[0],key:'과학'});

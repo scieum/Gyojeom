@@ -21,7 +21,7 @@ const today = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate()
     await prepare(ctx, 'assign', { enrollFile, promoteFile, blocks: ['6', '6'] });
     await go(ctx.page, '#/work/confirm');
     await ctx.page.locator('#confirm-blockers').waitFor();
-    assert.equal(await ctx.page.locator('#confirm-blockers').innerText(), '미배정 1명');
+    assert.match(await ctx.page.locator('#confirm-blockers').innerText(), /^미배정 1명\n/);
     assert.equal(await ctx.page.locator('#confirm-run').isDisabled(), true);
     ok('1: 미배정 1명이면 확정 버튼 꺼짐, "미배정 1명" 표시');
   } finally {
@@ -52,10 +52,10 @@ try {
   await page.locator('#confirm-ready').waitFor();
   await page.click('#confirm-run');
   await page.locator('#confirm-done').waitFor();
-  assert.equal(await page.locator('#confirm-done').innerText(), `확정됨 ${today}`);
+  assert.equal(await page.locator('#confirm-done').innerText(), '확정했어요');
   assert.equal(JSON.parse(fs.readFileSync(workFile, 'utf8')).work.confirmed_at, today);
   await page.screenshot({ path: path.join(tmp, 's9.png'), fullPage: true });
-  ok(`3: 확정하면 "확정됨 ${today}"`);
+  ok(`3: 확정하면 "확정했어요"`);
 
   // 4) 완료 조건: 확정 뒤에는 학생 옮기기가 막힌다
   const before = fs.readFileSync(workFile, 'utf8');

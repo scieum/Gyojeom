@@ -32,9 +32,10 @@ const TOPICS = [
     '인원표에서 시간 묶음 × 과목 인원을 한눈에 봐요.'],
     note: '선택 묶음을 고치면 분반 수는 남고, 시간 묶음 배치와 배정은 지워져요. 지우기 전에 먼저 물어봐요.', links: [['분반 수', '#/work/sections'], ['시간 묶음', '#/work/blocks']] },
   { id: 'assign', title: '학생 배정과 옮기기', steps: [
-    '배정 > 학생 배정에서 "다시 배정"을 누르면 학생이 시간이 겹치지 않는 분반에 들어가요.',
-    '미배정에서 학생마다 들어가지 못한 이유를 봐요.',
-    '학생을 고르면 옮길 수 있는 분반이 보여요. 시간이 겹치거나 정원이 찬 분반은 이유가 함께 보여요.'],
+    '배정 탭에서 "다시 배정"을 누르면 학생이 시간이 겹치지 않는 분반에 들어가요.',
+    '미배정 학생을 누르면 오른쪽에 옮길 수 있는 분반이 보여요.',
+    '분반을 고르고 "옮기기"를 누르면 두 분반 인원이 바로 바뀌어요.',
+    '옮길 수 없으면 이유가 빨간 한 줄로 보여요. 시간 겹침이면 다른 반을, 정원이 다 찼으면 분반별 정원을 고쳐요.'],
     note: '"다시 배정"을 누르면 손으로 옮긴 학생도 새로 배정돼요.', links: [['미배정 이유 보기', '#/work/unassigned'], ['확정하기', '#/work/confirm']] },
   { id: 'timetable', title: '시간표', steps: [
     '시간표 > 교과 담당에서 교과마다 교사를 더하고 맡을 분반 수를 넣어요. 학급 담임도 정해요.',
@@ -78,9 +79,9 @@ const TOPICS = [
 export function openHelp({ app, esc, btn, btnGhost, workHeader, checkUpdate }) {
   let pick = TOPICS[0].id;
   const flat = (s) => s.replace(/\s+/g, '').toLowerCase();
-  app.innerHTML = `<section class="gyo-full">${workHeader('도움말', { action: '<input id="help-search" type="search" aria-label="도움말 찾기" placeholder="도움말 찾기" class="h-8 w-[240px]">' })}
-    <div class="help-layout grid min-h-0 flex-1 grid-cols-[220px_minmax(0,1fr)] overflow-auto"><nav id="help-topics" aria-label="도움말 주제" class="border-r border-[#e0e0e0] p-2"></nav>
-    <article id="help-body" class="max-w-[560px] px-10 py-8"></article></div></section>`;
+  app.innerHTML = `<section class="gyo-full">${workHeader('도움말', { action: '<label class="relative ml-auto block"><svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#707070]" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M7 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10z M10.6 10.6 14 14"/></svg><input id="help-search" type="search" aria-label="도움말 찾기" placeholder="도움말 찾기" class="h-8 w-[240px] pl-8!"></label>' })}
+    <div class="help-layout grid min-h-0 flex-1 grid-cols-[220px_minmax(0,1fr)] overflow-auto"><nav id="help-topics" aria-label="도움말 주제" class="border-r border-[#e0e0e0] px-2 py-4"></nav>
+    <article id="help-body" class="max-w-[590px] px-10 py-8"></article></div></section>`;
   const nav = document.getElementById('help-topics');
   const body = document.getElementById('help-body');
   const search = document.getElementById('help-search');

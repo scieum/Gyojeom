@@ -59,7 +59,7 @@ export async function mount({ app, path, esc, btn, btnGhost, v, state, hash, ref
       <div id="tt-stu-list">${list.map((x) => `<button type="button" class="tt-item ${x.no === s.no ? 'on' : ''}" data-stu="${esc(x.no)}">${esc(x.name)}<span class="n tt-sub">${esc(x.no)}</span></button>`).join('')}</div></nav>
       <div class="tt-main"><div class="tt-top"><div class="tt-grow"><h2>${esc(s.name)} · ${esc(s.no)}${s.cls ? ` · ${s.cls}반` : ''}</h2>
         <p class="tt-sub">선택 과목 ${esc([...new Set(s.sections.map((x) => x.subject))].join(' · ') || '없음')} · 주 ${hours}시간${s.cls ? '' : ' · 진급반이 아직 없어 반 수업은 빠져 있어요'}</p></div>
-        <a href="#/timetable/print/student" class="${btnGhost}">인쇄</a></div>
+        <span class="tt-legend">이동반(선택 그룹)</span><a href="#/timetable/print/student" class="${btnGhost}">인쇄</a></div>
         ${v.result ? grid(cells, (c) => (!c ? '<td></td>' : `<td class="${c.mobile ? 'tt-mobile' : c.fixed ? 'tt-fixed' : ''}"><b>${esc(c.title)}</b>${c.sub ? `<span>${esc(c.sub)}</span>` : ''}</td>`)) : noResult}</div>`;
     app.querySelectorAll('[data-stu]').forEach((n) => n.addEventListener('click', () => { state.stu = n.dataset.stu; mount({ app, path, esc, btn, btnGhost, v, state, hash, refresh }); }));
     $('tt-stu-find').addEventListener('input', (e) => {
@@ -82,10 +82,10 @@ export async function mount({ app, path, esc, btn, btnGhost, v, state, hash, ref
     const over = cells.flat().filter((c) => c.length > cap).length;
     const teacher = (id) => v.data.teachers.find((t) => t.id === id)?.name ?? '';
     box.innerHTML = `<div class="tt-main"><div class="tt-top"><select id="tt-room" class="tt-select" aria-label="특별실">${rooms.map(([n, c]) => `<option value="${esc(n)}" ${n === state.room ? 'selected' : ''}>${esc(n)} · ${c}개</option>`).join('')}</select>
-      ${over ? `<span class="tt-bad">겹침 ${over}곳</span>` : '<span class="tt-sub">겹침 없음</span>'}<span class="tt-grow"></span><span class="tt-sub">칸마다 쓰는 반 수</span></div>
+      ${over ? `<span class="tt-dot">겹침 ${over}곳</span>` : '<span class="tt-sub">겹침 없음</span>'}<span class="tt-grow"></span><span class="tt-sub">칸마다 쓰는 반 수</span></div>
       ${v.result ? grid(cells, (ls) => (!ls.length ? '<td></td>' : ls.length > cap
         ? `<td class="tt-clash tt-over"><b>${ls.length}반 · ${cap}개뿐</b><span>${esc(ls.map((l) => `${subjectOf(l)} ${l.groups[0]}`).join(' · '))}</span></td>`
-        : `<td>${ls.map((l) => `<b>${esc(subjectOf(l))} ${esc(l.groups[0])}</b><span>${esc(l.teachers.map(teacher).join(', '))}</span>`).join('')}</td>`)) : noResult}
+        : `<td>${ls.map((l) => `<b>${esc(subjectOf(l))}</b><span>${esc([l.groups.length === 1 ? l.groups[0] : '', ...l.teachers.map(teacher)].filter(Boolean).join(' · '))}</span>`).join('')}</td>`)) : noResult}
       <p class="tt-sub">겹친 칸은 '학급별' 탭에서 수업 칸을 눌러 다른 칸으로 옮길 수 있어요.</p></div>`;
     $('tt-room').addEventListener('change', (e) => { state.room = e.target.value; mount({ app, path, esc, btn, btnGhost, v, state, hash, refresh }); });
     return;
@@ -93,9 +93,10 @@ export async function mount({ app, path, esc, btn, btnGhost, v, state, hash, ref
 
   if (hash === '#/timetable/export') {
     const ready = !!v.result?.placed?.length;
+    // 시안: 준비됨 표시는 가운데 열, 버튼은 오른쪽 열 (미리보기는 회색 버튼)
     const row = (id, title, sub, button) => `<div class="tt-card-row"><div class="tt-grow"><b>${title}</b><p class="tt-sub">${sub}</p></div>
-      <span class="${ready ? 'tt-ready' : 'tt-wait'}">${ready ? '준비됨' : '시간표 먼저'}</span>${button ? `<button type="button" id="${id}" class="${btnGhost}" ${ready ? '' : 'disabled'}>${button}</button>` : ''}</div>`;
-    box.innerHTML = `<div class="tt-main"><div class="tt-top"><a href="#/timetable/classes" class="${btnGhost}">← 시간표</a><h2>시간표 내보내기</h2></div>
+      <span class="${ready ? 'tt-ready' : 'tt-wait'}">${ready ? '준비됨' : '시간표 먼저'}</span><span class="tt-x-act">${button ? `<button type="button" id="${id}" class="${button === '미리보기' ? 'tt-soft' : btnGhost}" ${ready ? '' : 'disabled'}>${button}</button>` : ''}</span></div>`;
+    box.innerHTML = `<div class="tt-main tt-export">
       <p class="tt-sub">교점에서 짠 시간표 · ${v.year}학년도 ${v.term}학기</p>
       <div class="tt-card" id="tt-exports">
         ${row('tt-x-class', '학급 시간표', `엑셀 · ${v.grades.reduce((a, g) => a + g.classes.length, 0)}반 · 반마다 시트 1장`, '저장')}

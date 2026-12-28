@@ -26,13 +26,14 @@ try {
 
   await go(page, '#/work/sections');
   await page.fill('#blocks-0', '5');
-  await page.click('#group-edit summary');
+  await page.click('#group-open');
   await page.click('#group-add');
   await page.locator('.gname').last().fill('추가 묶음');
   await page.locator('.gpick').last().fill('0');
   await page.click('#group-save');
   assert.match(await page.innerText('#group-errors'), /추가 묶음/);
   assert.equal(await page.locator('.gname').last().inputValue(), '추가 묶음');
+  await page.click('#group-close'); // 묶음 고치기 화면을 닫아야 분반 수 저장 단추가 보임 (피그마 159:6481)
   await page.click('#sections-save');
   assert.match(await page.innerText('#sections-errors'), /6개 이상/);
   assert.equal(await page.inputValue('#blocks-0'), '5');

@@ -1,0 +1,24 @@
+/* 분반 화면 (피그마 /work/sections · /work/blocks · /work/headcount). 표 머리 32 · 회색, 과목 줄 44, 묶음 줄 40 */
+#app .gyo-sec th, #app .gyo-sec-table th, #app .gyo-hc th { height: 32px; padding-top: 0; padding-bottom: 0; background: #f3f3f3; font-size: 12px; font-weight: 400; color: #707070; }
+#app .gyo-sec th, #app .gyo-sec-table th { position: sticky; top: 0; z-index: 1; }
+#app .gyo-sec td, #app .gyo-sec-table td { height: 44px; padding-top: 0; padding-bottom: 0; }
+#app .gyo-sec tr.gyo-sec-group td { height: 40px; }
+#app .gyo-sec tr.ow-row td { height: auto; padding-bottom: 8px; }
+#app .gyo-sec #group-rows td { height: 52px; }
+#app .gyo-hc td { line-height: 20px; }
+#app .gyo-sec tr, #app .gyo-sec-table tr, #app .gyo-hc tr { border-color: #e0e0e0; }
+/* 분반 수 칸: − 숫자 + */
+.gyo-step { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; border-radius: 8px; background: #f0f0f0; font-weight: 700; }
+.gyo-step:hover { background: #e0e0e0; }
+#app input.gyo-step-num:not([type=radio]):not([type=checkbox]) { width: 32px; padding: 0; background: transparent; text-align: center; font-weight: 700; }
+#app input.gyo-sec-blocks { width: 48px; padding: 0; text-align: center; font-weight: 700; color: #141414; }
+/* 고르기 목록: 흰 바탕 · 줄 32 · 고른 것은 옅은 파랑 굵게 (피그마 '반 인원 고르는 중'·'손으로 놓기') */
+#app .gyo-sec select::picker(select), #app #pin-box select::picker(select) { border-color: #e0e0e0; min-width: 110px; }
+#app #pin-box select::picker(select) { min-width: 160px; }
+#app .gyo-sec option, #app #pin-box option { min-height: 32px; padding: 0 12px; border-radius: 8px; color: #141414; }
+#app .gyo-sec option:checked, #app #pin-box option:checked { background: #edf2ff; color: #141414; font-weight: 700; }
+#app .gyo-sec option::checkmark, #app #pin-box option::checkmark { display: none; }
+/* 시안처럼 스크롤 막대를 숨긴다 (휠·끌기로 움직임) */
+#sections-card::-webkit-scrollbar, #group-edit::-webkit-scrollbar, #blocks-result::-webkit-scrollbar, #pin-box::-webkit-scrollbar, #headcount-scroll::-webkit-scrollbar { width: 0; }
+#app #blocks-result { margin-top: 0; } /* brand/appearance.css의 옛 간격(12)을 새 시안에서는 쓰지 않음 */
+#app #group-rows tr:first-child { border-top: 0; } /* 머리 선과 겹치지 않게 */

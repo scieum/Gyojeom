@@ -27,24 +27,26 @@ export function openAi({ app, esc, btn, btnGhost, workHeader, banner, confirmBox
   const header = workHeader('AI 연결');
   let waiting = null;
 
-  function card(c, s, online) {
+  function card(c, s, online, resets) {
     const state = waiting === c.key ? 'waiting' : s.state;
     const [tone, text] = !online ? ['text-[#e03131]', '인터넷 없음'] : {
-      on: ['text-[#2f9e44]', '연결됨'], limit: ['text-[#f59f00]', '한도 다 참'], off: ['text-[#707070]', '연결 안 함'], login: ['text-[#f59f00]', '로그인 필요'],
+      on: ['text-[#2f9e44]', '연결됨'], limit: ['text-[#f59f00]', `한도 다 참${resets ? ` · ${resets}에 풀려요` : ''}`], off: ['text-[#707070]', '연결 안 함'], login: ['text-[#f59f00]', '로그인 필요'],
       waiting: ['text-[#707070]', '브라우저에서 로그인을 마쳐 주세요…'], missing: ['text-[#707070]', c.missing],
     }[state];
     const off = online ? '' : 'disabled';
+    // 인터넷이 없으면 시안처럼 모델 고르기는 숨기고, 누를 수 없는 버튼은 회색으로
+    const main = online ? btn : 'inline-flex h-8 items-center rounded-lg bg-[#f3f3f3] px-3 text-[13px] font-semibold text-[#adadad]';
     const act = {
-      on: `<select id="ai-model-${c.key}" aria-label="${c.name} 모델" class="h-8 rounded-lg px-2" ${off}>${s.models.map((m) => `<option value="${m}" ${m === s.model ? 'selected' : ''}>${MODEL[m] ?? esc(m)}</option>`).join('')}</select>
-        <button type="button" id="ai-off-${c.key}" class="${btnGhost} disabled:opacity-50" ${off}>연결 끊기</button>`,
-      off: `<button type="button" id="ai-on-${c.key}" class="${btn}" ${off}>연결</button>`,
-      login: `<button type="button" id="ai-login-${c.key}" class="${btn}" ${off}>로그인</button>`,
+      on: `${online ? `<select id="ai-model-${c.key}" aria-label="${c.name} 모델" class="h-8 rounded-lg px-2">${s.models.map((m) => `<option value="${m}" ${m === s.model ? 'selected' : ''}>${MODEL[m] ?? esc(m)}</option>`).join('')}</select>` : ''}
+        <button type="button" id="ai-off-${c.key}" class="${btnGhost} disabled:text-[#adadad]" ${off}>연결 끊기</button>`,
+      off: `<button type="button" id="ai-on-${c.key}" class="${main}" ${off}>연결</button>`,
+      login: `<button type="button" id="ai-login-${c.key}" class="${main}" ${off}>로그인</button>`,
       waiting: `<button type="button" id="ai-cancel-${c.key}" class="${btnGhost}">취소</button>`,
       missing: `<button type="button" id="ai-install-${c.key}" class="${btnGhost}">설치 방법 보기</button>`,
     }[state === 'limit' ? 'on' : state]; // 한도가 차도 모델·끊기는 그대로
     return `<div id="ai-card-${c.key}" data-state="${online ? state : 'offline'}" class="flex min-h-[248px] flex-col rounded-xl border border-[#e0e0e0] bg-white p-6">
       <img src="${c.logo}" alt="" width="40" height="40"><h2 class="mt-5 text-[17px]!">${c.name}</h2><p class="mt-1 text-[#707070]">${c.how}</p>
-      <div class="mt-auto flex items-center gap-2 pt-6"><span class="font-semibold ${tone}"><span aria-hidden="true">● </span>${text}</span>
+      <div class="mt-auto flex items-center gap-2 whitespace-nowrap pt-6"><span class="flex items-center gap-2 font-semibold ${tone}"><span class="h-2 w-2 shrink-0 rounded-full bg-current" aria-hidden="true"></span>${text}</span>
         <div class="ml-auto flex items-center gap-2">${act}</div></div></div>`;
   }
 
@@ -52,10 +54,12 @@ export function openAi({ app, esc, btn, btnGhost, workHeader, banner, confirmBox
     const s = await connection(waiting);
     if (location.hash !== '#/settings/ai') return;
     if (s.error) { app.innerHTML = `<section>${header}${banner('bad', 'ai-error', esc(s.error))}</section>`; return; }
-    app.innerHTML = `<section>${header}<div class="mx-auto max-w-[746px] pt-2">
-      ${s.online ? '' : banner('bad', 'ai-offline', '인터넷에 연결되지 않았어요', 'AI 말고 다른 기능은 인터넷 없이 그대로 쓸 수 있어요')}
-      ${s.online ? CARDS.filter((c) => s[c.key].state === 'limit').map((c) => banner('warn', `ai-limit-${c.key}`, `${c.name} 구독 사용 한도가 다 찼어요`, '풀리면 다시 쓸 수 있어요 · 돈이 나가는 방식으로 저절로 바꾸지 않아요')).join('') : ''}
-      <div class="grid grid-cols-2 gap-4">${CARDS.map((c) => card(c, s[c.key], s.online)).join('')}</div>
+    const resets = CARDS.some((c) => s[c.key]?.state === 'limit') ? await resetTimes() : {};
+    if (location.hash !== '#/settings/ai') return;
+    app.innerHTML = `<section>${header}<div class="mx-auto max-w-[746px] pt-4">
+      ${s.online ? '' : banner('bad', 'ai-offline', '<b class="font-semibold">인터넷에 연결되지 않았어요</b>', 'AI 말고 다른 기능은 인터넷 없이 그대로 쓸 수 있어요')}
+      ${s.online ? CARDS.filter((c) => s[c.key].state === 'limit').map((c) => banner('warn', `ai-limit-${c.key}`, `<b class="font-semibold">${c.name} 구독 사용 한도가 다 찼어요</b>`, '풀리면 다시 쓸 수 있어요 · 돈이 나가는 방식으로 저절로 바꾸지 않아요')).join('') : ''}
+      <div class="grid grid-cols-2 gap-4">${CARDS.map((c) => card(c, s[c.key], s.online, resets[c.key])).join('')}</div>
       <p id="ai-note" class="mt-4 text-[12px] text-[#707070]">로그인 정보는 저장하지 않고, AI에는 학생 이름·학번을 가린 뒤 보내요.</p></div></section>`;
     for (const c of CARDS) {
       const on = (id, fn) => document.getElementById(`${id}-${c.key}`)?.addEventListener('click', fn);
@@ -80,6 +84,19 @@ export function openAi({ app, esc, btn, btnGhost, workHeader, banner, confirmBox
 const LOGO = { claude: ['brand/claude.png', 'Claude'], chatgpt: ['brand/chatgpt.png', 'ChatGPT'] };
 const WIN = { '5h': '5시간', wk: '주간' };
 const clock = (sec) => { const d = new Date(sec * 1000); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}시`; };
+// 한도가 찬 AI가 언제 풀리는지 (피그마 '한도 다 참 · 밤 9시에 풀려요'). 다 찬 창(100%)이 없으면 가장 먼저 풀리는 창
+const spoken = (sec) => {
+  const d = new Date(sec * 1000); const h = d.getHours(); const now = new Date();
+  const day = d.toDateString() === now.toDateString() ? '' : `${d.getMonth() + 1}월 ${d.getDate()}일 `;
+  return `${day}${h < 6 ? '새벽' : h < 12 ? '오전' : h < 18 ? '오후' : '밤'} ${h % 12 || 12}시`;
+};
+async function resetTimes() {
+  const list = await window.gyojeom.ai('usage');
+  return Object.fromEntries((Array.isArray(list) ? list : []).map((u) => {
+    const wins = (u.windows ?? []).filter((w) => w.resetsAt * 1000 > Date.now()).sort((a, b) => (b.pct >= 100) - (a.pct >= 100) || a.resetsAt - b.resetsAt);
+    return [u.key, wins[0] ? spoken(wins[0].resetsAt) : ''];
+  }));
+}
 export async function meter() {
   const list = await window.gyojeom.ai('usage');
   let box = document.getElementById('ai-meter');
@@ -128,9 +145,9 @@ export function sendBox({ key, purpose, text, count, note = '', esc, btn, btnGho
     box.innerHTML = `<div id="ai-send-dialog" role="dialog" aria-modal="true" aria-labelledby="ai-send-title" class="fixed inset-0 z-50 flex items-center justify-center bg-black/20">
       <div class="w-[480px] rounded-xl border border-[#e0e0e0] bg-white p-6 shadow-xl"><h2 id="ai-send-title" class="mb-2 text-[18px]! font-bold">AI에 이렇게 보내요</h2>
         <p class="mb-3 text-[#505768]">아래 내용만 ${NAMES[key]}에 보내요. ${esc(purpose)}</p>
-        <pre id="ai-send-text" tabindex="0" class="max-h-[200px] overflow-y-auto whitespace-pre-wrap rounded-lg bg-[#f3f3f3] px-4 py-3 font-[inherit] text-[12px] leading-[22px] text-[#505768]">${esc(text)}</pre>
+        <pre id="ai-send-text" tabindex="0" class="max-h-[200px] overflow-y-auto whitespace-pre-wrap rounded-lg bg-[#f3f3f3] px-4 py-3 font-[inherit] text-[12px] leading-[22px] text-[#141414] [&::-webkit-scrollbar]:w-3 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-4 [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-[#f3f3f3] [&::-webkit-scrollbar-thumb]:bg-[#adadad]">${esc(text)}</pre>
         <p class="mt-2 text-[12px] text-[#707070]">${esc(count)}</p>${note ? `<p class="mt-2 rounded-lg bg-[#fff8e6] px-3 py-2 text-[13px]"><b class="text-[#f59f00]">●</b> ${esc(note)}</p>` : ''}
-        <p class="mt-3 rounded-lg bg-[#ebfbee] px-3 py-2 font-semibold text-[#2f9e44]"><span aria-hidden="true">● </span>학생 이름·학번·성적은 들어 있지 않아요</p>
+        <p class="mt-3 flex items-center gap-2 rounded-lg bg-[#ebfbee] px-3 py-2 font-semibold text-[#2f9e44]"><span class="h-1.5 w-1.5 shrink-0 rounded-full bg-current" aria-hidden="true"></span>학생 이름·학번·성적은 들어 있지 않아요</p>
         <div class="mt-5 flex justify-end gap-2"><button type="button" id="ai-send-cancel" class="${btnGhost}">취소</button><button type="button" id="ai-send-ok" class="${btn}">보내기</button></div></div></div>`;
     const dlg = box.firstElementChild;
     document.body.append(dlg);
@@ -193,13 +210,14 @@ export async function checkAi({ file, summary, check, esc, btn, btnGhost }) {
     let aside = document.getElementById('check-ai-panel');
     if (!aside) { // 시안처럼 점검 목록 오른쪽에 280 폭 칸을 붙인다
       const wrap = document.createElement('div');
-      wrap.className = 'flex min-h-[calc(100vh-90px)]';
+      wrap.className = '-mt-4 flex min-h-[calc(100vh-74px)]'; // 시안: AI 설명이 붙으면 점검 목록이 16 위로 (227:15171)
       const left = document.createElement('div');
-      left.className = 'min-w-0 flex-1 pr-6';
+      left.className = 'min-w-0 flex-1 border-r border-[#e0e0e0] pr-6';
       left.append(...[...section.children].slice(1));
       aside = document.createElement('aside');
       aside.id = 'check-ai-panel';
-      aside.className = '-mb-6 -mr-6 -mt-4 flex w-[280px] shrink-0 flex-col border-l border-[#e0e0e0] px-4 pb-4 pt-5';
+      // 점검 항목이 많아 길어져도 AI 설명은 화면 높이에 붙어 있게 (시안: 아래에 '…으로 답했어요')
+      aside.className = '-mr-6 sticky top-0 flex h-[calc(100vh-65px)] w-[280px] shrink-0 flex-col self-start px-4 pb-4 pt-5 [body.ai-meter-on_&]:h-[calc(100vh-93px)]';
       aside.setAttribute('aria-live', 'polite');
       wrap.append(left, aside);
       section.append(wrap);
@@ -300,14 +318,14 @@ export async function plansAi({ file, result, r, weekly, base, semName, esc, btn
     const a = plansAnswers.get(id);
     if (!a || !grid?.isConnected) return;
     let box = result.querySelector('#plans-ai-panel');
-    if (!box) { box = document.createElement('div'); box.id = 'plans-ai-panel'; box.setAttribute('aria-live', 'polite'); box.className = 'mt-4 rounded-xl border border-[#e0e0e0] p-5'; grid.after(box); }
+    if (!box) { box = document.createElement('div'); box.id = 'plans-ai-panel'; box.setAttribute('aria-live', 'polite'); box.className = 'mt-4 rounded-xl border border-[#e0e0e0] p-4'; grid.after(box); } // 피그마 227:16106: 안쪽 16, 글 13
     const body = a.wait ? '<p class="text-[#707070]">AI가 비교하고 있어요…</p>'
       : a.limit ? `<p class="text-[#f59f00]">${NAMES[a.key]} 구독 사용 한도가 다 찼어요. 풀리면 다시 해 주세요.</p>`
       : a.error ? `<p role="alert" class="text-[#e03131]">${esc(a.error)}</p>`
-      : String(a.answer).split(/\n+/).filter((l) => l.trim()).map((l) => `<p class="mb-2 text-[14px] leading-[22px]">${esc(l.trim())}</p>`).join('');
-    box.innerHTML = `<p class="mb-3 flex items-baseline gap-2"><b class="text-[15px]">AI 의견</b><span class="text-[12px] text-[#707070]">AI 제안이에요. 고르는 것은 선생님이 정해요</span>
+      : String(a.answer).split(/\n+/).filter((l) => l.trim()).map((l) => `<p class="mb-2 text-[13px] leading-5">${esc(l.trim())}</p>`).join('');
+    box.innerHTML = `<p class="mb-2 flex items-baseline gap-2"><b class="text-[15px]">AI 의견</b><span class="text-[12px] text-[#707070]">AI 제안이에요. 고르는 것은 선생님이 정해요</span>
         ${a.answer ? `<span class="ml-auto text-[12px] text-[#adadad]">${answeredBy(a)}</span>` : ''}</p>${body}
-      ${a.answer ? '<p class="mt-1 text-[12px] font-semibold text-[#2f9e44]"><span aria-hidden="true">● </span>학생 이름은 보내지 않고 안마다 숫자만 보냈어요</p>' : ''}`;
+      ${a.answer ? '<p class="mt-3 flex items-center gap-2 text-[12px] font-semibold text-[#2f9e44]"><span class="h-1.5 w-1.5 shrink-0 rounded-full bg-current" aria-hidden="true"></span>학생 이름은 보내지 않고 안마다 숫자만 보냈어요</p>' : ''}`;
   };
   panel();
   slot.querySelector('#plans-ai').onclick = async () => {

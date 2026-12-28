@@ -47,9 +47,9 @@ try {
 
   await go(page, '#/work/unassigned');
   await page.locator('#unassigned-table').waitFor();
-  const rows = await page.locator('#unassigned-table tr').allInnerTexts();
+  const rows = await page.locator('#unassigned-table .as-un').allInnerTexts();
   assert.equal(rows.length, 1);
-  assert.match(rows[0], /20101\s+김민준\s+1학기 \[택6\].+다시 확인 필요/);
+  assert.match(rows[0], /김민준\s+20101\s+[\s\S]+다시 확인 필요/);
   await page.screenshot({ path: path.join(tmp, 's13.png'), fullPage: true });
   ok(`3: 그 학생만 "다시 확인 필요"로 미배정 목록에 — ${rows[0].replace(/\t/g, ' ')}`);
 

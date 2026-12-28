@@ -52,7 +52,7 @@ async function pickAndOpen() {
   const res = await window.gyojeom.pickWork();
   if (!res.canceled) openWork(res.filePath);
 }
-async function showHome(error) {
+async function showHome(error, badPath) {
   if (!(await window.gyojeom.getSchool()).school) { location.hash = '#/settings/school'; return; }
   app.replaceChildren(el(`
     <section>
@@ -89,8 +89,12 @@ async function showHome(error) {
     box.querySelectorAll('.quick-work').forEach((b) => b.addEventListener('click', () => start(Number(b.dataset.grade), '#/work')));
     box.querySelectorAll('.quick-curriculum').forEach((b) => b.addEventListener('click', () => start(Number(b.dataset.grade), '#/curriculum')));
   };
-  const alert = error || list.error ? `<div id="open-error" role="alert" class="mb-6 flex items-center gap-3 rounded-lg bg-[#fff0f0] px-4 py-3">
-      <span class="text-[#e03131]" aria-hidden="true">●</span><div><p class="font-semibold">작업 파일을 열지 못했어요</p><p class="text-xs text-[#707070]">${esc(error || list.error)}</p></div></div>` : '';
+  // 피그마 '/ (작업 파일 열기 실패)': 파일 이름 · 까닭, 오른쪽 '백업에서 불러오기'(백업과 자료 공유 창을 연다)
+  const why = (e) => (/^파일 내용을 읽을 수 없어요/.test(e) ? '파일이 깨졌거나 교점 작업 파일이 아니에요' : e);
+  const badName = badPath?.split(/[\\/]/).pop();
+  const alert = error || list.error ? `<div id="open-error" role="alert" class="gyo-banner flex items-center gap-3 bg-[#fff0f0]">
+      <span class="h-2 w-2 shrink-0 rounded-full bg-[#e03131]" aria-hidden="true"></span><div class="min-w-0 flex-1"><p class="font-semibold">작업 파일을 열지 못했어요</p><p class="text-xs text-[#707070]">${esc(badName ? `${badName} · ${why(error)}` : why(error || list.error))}</p></div>
+      <button type="button" class="${btnGhost}" data-transfer>백업에서 불러오기</button></div>` : '';
   if (list.error) { box.innerHTML = alert + quick; bindQuick(); return; }
   if (list.length === 0) {
     box.innerHTML = `${alert}${quick}<div class="gyo-welcome">${appearance.art('hello', 144)}
@@ -105,13 +109,16 @@ async function showHome(error) {
   const entryOf = (x) => Number(x.work.school_year) - Number(x.work.grade) + 1;
   const when = (iso) => { if (!iso) return ''; const t = new Date(iso); return `${t.getMonth() + 1}월 ${t.getDate()}일 고침`; };
   const groups = new Map();
-  for (const x of list.filter((y) => !y.error).sort((a, b) => entryOf(b) - entryOf(a) || Number(b.work.grade) - Number(a.work.grade))) {
+  // 열 수 없는 파일도 이름(2027학년도_2학년)으로 학년을 알면 그 입학년도 묶음 안에 회색으로 둔다 (피그마)
+  const named = (y) => { const m = /(\d{4})학년도_(\d)학년/.exec(y.title); return m ? { ...y, work: { school_year: m[1], grade: m[2] } } : y; };
+  const items = list.map((y) => (y.error ? named(y) : y));
+  for (const x of items.filter((y) => y.work).sort((a, b) => entryOf(b) - entryOf(a) || Number(b.work.grade) - Number(a.work.grade))) {
     if (!groups.has(entryOf(x))) groups.set(entryOf(x), []);
     groups.get(entryOf(x)).push(x);
   }
-  const bad = list.filter((y) => y.error);
+  const bad = items.filter((y) => !y.work);
   const row = (x) => `<button type="button" class="recent-row flex w-full items-center gap-3 px-4 py-4 text-left hover:bg-[#f9f9f9]" data-path="${esc(x.filePath)}" title="${esc(x.filePath)}">
-      ${folderIcon}${x.error ? `<b class="text-[15px] text-[#adadad]">${esc(x.title)}</b><span class="ml-auto text-xs text-[#e03131]">열 수 없음</span>`
+      ${folderIcon}${x.error ? `<b class="text-[15px] text-[#adadad]">${esc(x.work ? `${x.work.grade}학년` : x.title)}</b>${x.work ? `<span class="text-[#707070]">${esc(x.work.school_year)}학년도</span>` : ''}<span class="ml-auto text-xs text-[#e03131]">열 수 없음</span>`
         : `<b class="text-[15px]">${esc(x.work.grade)}학년</b><span class="text-[#707070]">${esc(x.work.school_year)}학년도</span><span class="ml-auto text-xs text-[#707070]">${when(x.modified)}</span>`}
       <span class="text-[#707070]" aria-hidden="true">→</span></button>`;
   const card = (title, items) => `<h2 class="mb-2 mt-6 first:mt-0">${title}</h2><div class="divide-y divide-[#e0e0e0] overflow-hidden rounded-xl border border-[#e0e0e0]">${items.map(row).join('')}</div>`;
@@ -131,11 +138,12 @@ async function showNew() {
   let grade = 2;
   app.replaceChildren(el(`<section>
     <div class="gyo-title"><h1>새 작업 만들기</h1></div>
-    <form id="new-form" class="mx-auto flex min-h-[560px] max-w-[746px] flex-col pt-4"><div id="new-body"></div>
+    <form id="new-form" class="mx-auto flex min-h-[606px] max-w-[746px] flex-col pt-4"><div id="new-body"></div>
       <p id="form-error" class="mt-3 text-[#e03131]" role="alert"></p>
-      <div class="mt-auto flex justify-end pt-6"><p class="mr-auto self-center text-xs text-[#707070]">작업 파일은 문서 폴더의 Gyojeom 폴더에 저장돼요. 같은 작업이 있으면 그 작업을 열어요.</p><button type="submit" id="create" class="${btn}">만들기</button></div></form></section>`));
-  const card = (cls, data, on, title, sub = '') => `<button type="button" class="${cls} rounded-lg border px-4 py-3 text-left ${on ? 'border-[#4c6ef5] bg-[#edf2ff] font-semibold' : 'border-[#e0e0e0] bg-white hover:bg-[#f9f9f9]'}" data-v="${data}" aria-pressed="${on}">
-      <span class="block">${title}</span>${sub ? `<span class="block text-xs font-normal text-[#707070]">${sub}</span>` : ''}</button>`;
+      <div class="mt-auto flex justify-end pt-6"><p class="mr-auto self-start text-xs font-semibold text-[#707070]">작업 파일은 문서 폴더의 Gyojeom 폴더에 저장돼요. 같은 작업이 있으면 그 작업을 열어요.</p><button type="submit" id="create" class="${btn}">만들기</button></div></form></section>`));
+  // 피그마 '/work/new': 학년도 카드 높이 54, 학년 카드 74, 고른 카드 제목 15 굵게
+  const card = (cls, data, on, title, sub = '') => `<button type="button" class="${cls} flex flex-col justify-center rounded-lg border px-4 text-left ${sub ? 'h-[74px]' : 'h-[54px]'} ${on ? 'border-[#4c6ef5] bg-[#edf2ff]' : 'border-[#e0e0e0] bg-white hover:bg-[#f9f9f9]'}" data-v="${data}" aria-pressed="${on}">
+      <span class="block ${on ? 'text-[15px] font-semibold' : 'text-[14px]'}">${title}</span>${sub ? `<span class="mt-1 block text-xs font-normal text-[#707070]">${sub}</span>` : ''}</button>`;
   const paint = () => {
     const base = pickedYear();
     const years = [base - 1, base, base + 1];
@@ -145,8 +153,8 @@ async function showNew() {
       <label class="mt-2 flex items-center gap-2 text-sm text-[#707070]">다른 학년도<input id="year-other" class="block w-28" inputmode="numeric" value="${years.includes(year) ? '' : year}" placeholder="예: ${base - 2}"></label>
       <h2 class="mb-2 mt-6">학년</h2>
       <div class="grid grid-cols-3 gap-3">${[1, 2, 3].map((g) => card('grade-card', g, g === grade, `${g}학년`, `${year - g + 1}학년도 입학`)).join('')}</div>
-      <div id="new-summary" class="mt-6 rounded-xl bg-[#f3f3f3] px-4 py-3"><p class="text-xs text-[#707070]">만들어질 작업</p>
-        <p class="font-semibold">${year - grade + 1}학년도 입학 · ${grade}학년 (${year}학년도)</p></div>`;
+      <div id="new-summary" class="mt-6 rounded-xl bg-[#f3f3f3] p-4"><p class="text-xs text-[#707070]">만들어질 작업</p>
+        <p class="mt-1 text-[15px] font-bold">${year - grade + 1}학년도 입학 · ${grade}학년 (${year}학년도)</p></div>`;
     document.querySelectorAll('.year-card').forEach((b) => b.addEventListener('click', () => { year = Number(b.dataset.v); paint(); }));
     document.querySelectorAll('.grade-card').forEach((b) => b.addEventListener('click', () => { grade = Number(b.dataset.v); paint(); }));
     document.getElementById('year-other').addEventListener('change', (e) => { const v = Number(e.target.value); if (v) { year = v; paint(); } });
@@ -170,7 +178,7 @@ function renderHomeSide(side, hash) {
   side.innerHTML = `
     <div class="rail-head"><a href="#/" title="처음으로"><span class="gyo-logo">${appearance.art('icon', 32)}<img src="brand/logo.svg" alt="Gyojeom" width="150" height="32"></span></a>
       <button id="side-toggle" aria-controls="side"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4 4 8l4 4M13 4 9 8l4 4"/></svg></button></div>
-    ${it('#/work/new', 'side-new', 'plus', '새 작업')}
+    <span class="h-[7px] shrink-0" aria-hidden="true"></span>${it('#/work/new', 'side-new', 'plus', '새 작업')}
     <button type="button" id="side-open" class="flex h-8 items-center rounded-lg px-2 text-left hover:bg-white/60"><span class="gyo-nav-label">${navIcon('folder')}작업 열기</span></button>
     <hr class="my-2 border-[#e0e0e0]">
     ${it('#/settings/school', 'side-school', 'school', '학교 정보')}
@@ -187,11 +195,11 @@ function renderHomeSide(side, hash) {
 const MENU = [
   { key: 'curriculum', name: '편제표', tabs: [['#/curriculum', '과목표'], ['#/curriculum/groups', '선택 그룹'], ['#/curriculum/standards', '학점 기준'], ['#/curriculum/check', '점검'], ['#/curriculum/view', '보기'], ['#/curriculum/year', '학년도 보기'], ['#/curriculum/plans', '타임 추천']] },
   { key: 'students', name: '학생 자료', tabs: [['#/work/upload/enroll', '수강신청 결과'], ['#/work/upload/promote', '진급반 자료'], ['#/work/upload/joint', '공동교육과정'], ['#/work/credits', '학생별 이수학점']] },
-  { key: 'promote', name: '진급반', href: '#/promote' },
+  { key: 'promote', name: '진급반', href: '#/promote', tabs: [['#/promote/scores', '성적'], ['#/promote/subjects', '반영 과목'], ['#/promote/rank', '순위'], ['#/promote/rules', '조건'], ['#/promote', '반 배정'], ['#/promote/export', '진급자료']] },
   { key: 'sections', name: '분반', tabs: [['#/work/sections', '분반 수'], ['#/work/blocks', '시간 묶음'], ['#/work/headcount', '인원표']] },
   { key: 'assign', name: '배정', tabs: [['#/work/assign', '학생 배정'], ['#/work/unassigned', '미배정'], ['#/work/confirm', '확정']] },
   { key: 'timetable', name: '시간표', tabs: [['#/timetable', '교과 담당'], ['#/timetable/teachers', '교사·시수'], ['#/timetable/rules', '조건'], ['#/timetable/classes', '학급별'], ['#/timetable/teacher', '교사별'], ['#/timetable/student', '학생별'], ['#/timetable/rooms', '교실별']] },
-  { key: 'exam', name: '고사', href: '#/exam' },
+  { key: 'exam', name: '고사', tabs: [['#/exam', '기간'], ['#/exam/rooms', '고사실'], ['#/exam/schedule', '시간표'], ['#/exam/assign', '고사실 배정'], ['#/exam/roster', '출석부']] },
   { key: 'export', name: '내보내기', href: '#/work/export' },
 ];
 const MORE = [{ key: 'versions', name: '버전', href: '#/work/versions' }, { key: 'backup', name: '백업', href: '#/work/backup' }, { key: 'ai', name: 'AI 연결', href: '#/settings/ai' }, { key: 'profile', name: '프로필', href: '#/settings/profile' }];
@@ -209,6 +217,7 @@ function nextStep(d) {
   if (!d.assign.done) return ['학생 배정', '#/work/assign'];
   if (d.assign.unassigned) return [`미배정 ${d.assign.unassigned}명 배정`, '#/work/unassigned'];
   if (!d.work.confirmed_at) return ['편성안 확정', '#/work/confirm'];
+  if (d.work.neis_export?.files?.length && d.work.neis_export.done.length < d.work.neis_export.files.length) return ['나이스에 올리기', '#/work/export'];
   return ['자료 내보내기', '#/work/export'];
 }
 
@@ -217,7 +226,7 @@ async function renderSide(snapshot) {
   const hash = location.hash || '#/';
   // D2: 처음 화면·새 작업, 작업을 열기 전의 설정 화면은 처음 화면 사이드바
   if (hash === '#/' || hash === '#/work/new' || (!current && hash.startsWith('#/settings/'))) { renderHomeSide(side, hash); return; }
-  if (!current || !(hash.startsWith('#/work/') && hash !== '#/work/new' || hash === '#/work' || hash === '#/settings/profile' || hash === '#/settings/school' || hash === '#/settings/help' || hash.startsWith('#/curriculum') || hash.startsWith('#/timetable') || hash in SOON)) { side.hidden = true; return; }
+  if (!current || !(hash.startsWith('#/work/') && hash !== '#/work/new' || hash === '#/work' || hash === '#/settings/profile' || hash === '#/settings/school' || hash === '#/settings/help' || hash.startsWith('#/curriculum') || hash.startsWith('#/timetable') || hash.startsWith('#/promote') || hash.startsWith('#/exam') || hash in SOON)) { side.hidden = true; return; }
   const d = snapshot ?? await window.gyojeom.getWork(current.filePath);
   if ((location.hash || '#/') !== hash) return;
   if (d.error) { side.hidden = true; return; }
@@ -228,9 +237,10 @@ async function renderSide(snapshot) {
   const count = {
     curriculum: d.curriculumIssues ? [d.curriculumIssues, 'text-[#f59f00]'] : null,
     students: miss ? [miss, 'text-[#f59f00]'] : null,
+    sections: d.blocks.groups.reduce((a, g) => a + (g.blocked ?? 0), 0) ? [d.blocks.groups.reduce((a, g) => a + (g.blocked ?? 0), 0), 'text-[#e03131]'] : null, // 피그마: 막히는 학생 수
     assign: d.assign.done && d.assign.unassigned ? [d.assign.unassigned, 'text-[#e03131]'] : null,
   };
-  const active = menuOf(hash)?.key;
+  const active = menuOf(hash)?.key ?? (hash.startsWith('#/promote/') ? 'promote' : undefined); // 진급반 학생별 화면
   const item = (m) => `<a href="${m.href ?? m.tabs[0][0]}" id="nav-${m.key}" ${m.key === active ? 'aria-current="page"' : ''} class="relative flex h-8 items-center justify-between rounded-lg px-2 ${m.key === active ? 'bg-white font-semibold' : 'hover:bg-white/60'}">
       <span class="gyo-nav-label">${navIcon(m.key)}${m.name}</span>${count[m.key] ? `<span id="nav-count-${m.key}" class="text-xs font-semibold ${count[m.key][1]}">${count[m.key][0]}</span>` : ''}</a>`;
   const [nextText, nextHref] = nextStep(d);
@@ -238,8 +248,8 @@ async function renderSide(snapshot) {
   side.innerHTML = `
     <div class="rail-head"><a href="#/" title="처음으로"><span class="gyo-logo">${appearance.art('icon', 32)}<img src="brand/logo.svg" alt="Gyojeom" width="150" height="32"></span></a>
       <button id="side-toggle" aria-controls="side"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4 4 8l4 4M13 4 9 8l4 4"/></svg></button></div>
-    <div class="relative mb-1">
-      <button type="button" id="nav-work" aria-haspopup="menu" aria-expanded="false" aria-controls="work-menu" title="${esc(d.title)}" class="flex h-8 w-full items-center justify-between gap-1 rounded-lg px-2 text-left font-semibold hover:bg-white/60">
+    <div class="relative mb-2">
+      <button type="button" id="nav-work" aria-haspopup="menu" aria-expanded="false" aria-controls="work-menu" title="${esc(d.title)}" class="flex h-8 w-full items-center justify-between gap-1 rounded-lg px-2 text-left hover:bg-white/60">
         <span class="truncate">${entry}학년도 입학 · ${esc(d.work.grade)}학년</span><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg></button>
       <div id="work-menu" role="menu" hidden class="absolute left-0 right-0 z-30 whitespace-nowrap mt-1 rounded-lg border border-[#e0e0e0] bg-white p-1 shadow-lg"></div>
     </div>
@@ -278,11 +288,14 @@ function openSearch() {
   const d = lastWork;
   const flat = (s) => String(s).replace(/\s+/g, '').toLowerCase();
   const menus = [{ label: '학교 정보', sub: '학교 이름·교육청·나이스 값', go: () => { location.hash = '#/settings/school'; } }, { label: '도움말', sub: '쓰는 법 · 교점 업데이트', go: () => { location.hash = '#/settings/help'; } }, ...[...MENU, ...MORE].flatMap((m) => (m.tabs ? m.tabs.map(([h, n]) => ({ label: `${m.name} · ${n}`, sub: '', go: () => { location.hash = h; } })) : [{ label: m.name, sub: '', go: () => { location.hash = m.href; } }]))];
-  const subjects = (d?.enroll.subjects ?? []).map((x) => ({ label: x.name, sub: `${x.group} · 신청 ${x.count}명`, go: () => { location.hash = '#/work/sections'; } }));
-  const students = (d?.students ?? []).map((x) => ({ label: x.name, sub: x.student_no, key: x.student_no, go: () => { pendingStudent = x.student_no; if (location.hash === '#/work/assign') route(); else location.hash = '#/work/assign'; } }));
+  // 피그마 '/work/assign (Ctrl K 찾기)': 과목은 묶음 · 분반 수 · 신청, 학생은 학번 · 미배정 과목
+  const secOf = (x) => d?.sections.subjects.find((y) => y.name === x.name && y.group === x.group)?.sections;
+  const subjects = (d?.enroll.subjects ?? []).map((x) => ({ label: x.name, sub: `${x.group} · ${secOf(x) ? `분반 ${secOf(x)}개 · ` : ''}신청 ${x.count}명`, go: () => { location.hash = '#/work/sections'; } }));
+  const missOf = (no) => d?.unassigned?.find((y) => y.student_no === no)?.subject;
+  const students = (d?.students ?? []).map((x) => ({ label: x.name, sub: `${x.student_no}${missOf(x.student_no) ? ` · ${missOf(x.student_no)} 미배정` : ''}`, key: x.student_no, go: () => { pendingStudent = x.student_no; if (location.hash === '#/work/assign') route(); else location.hash = '#/work/assign'; } }));
   const dlg = el(`<div id="search-dialog" role="dialog" aria-modal="true" aria-label="찾기" class="fixed inset-0 z-50 flex items-start justify-center bg-black/20 pt-[72px]">
     <div class="w-[560px] rounded-xl border border-[#e0e0e0] bg-white p-2 shadow-xl">
-      <div class="flex items-center gap-2"><input id="search-input" class="h-10 flex-1" placeholder="메뉴, 과목, 학생 이름이나 학번" autocomplete="off" aria-controls="search-results">
+      <div class="flex items-center gap-2"><div class="relative flex-1"><svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#707070]" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M7 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10z M10.6 10.6 14 14"/></svg><input id="search-input" class="h-10 w-full pl-9!" placeholder="메뉴, 과목, 학생 이름이나 학번" autocomplete="off" aria-controls="search-results"></div>
         <kbd class="rounded border border-[#e0e0e0] px-1 text-[11px] text-[#707070]">Esc</kbd></div>
       <div id="search-results" role="listbox" class="mt-2 max-h-[420px] overflow-y-auto"></div>
       <p class="mt-1 border-t border-[#e0e0e0] px-2 pt-2 text-xs text-[#707070]">↑↓ 고르기 · Enter 열기 · Esc 닫기</p></div></div>`);
@@ -295,7 +308,10 @@ function openSearch() {
   const paint = () => {
     const q = flat(input.value);
     const match = (x) => !q || flat(x.label).includes(q) || flat(x.key ?? '').includes(q);
-    const groups = [['메뉴', menus.filter(match).slice(0, q ? 5 : 8)], ['과목', q ? subjects.filter(match).slice(0, 5) : []], ['학생', q ? students.filter(match).slice(0, 5) : []]].filter(([, l]) => l.length);
+    const subjectHits = q ? subjects.filter(match) : [];
+    // 과목이 걸리면 그 과목 분반 수 넣는 메뉴를 먼저 (피그마: '분반 · 분반 수 — 물리학 분반 수 넣기')
+    const jump = subjectHits.length ? [{ label: '분반 · 분반 수', sub: `${subjectHits[0].label} 분반 수 넣기`, go: subjectHits[0].go }] : [];
+    const groups = [['메뉴', [...jump, ...menus.filter(match)].slice(0, q ? 5 : 8)], ['과목', q ? subjects.filter(match).slice(0, 5) : []], ['학생', q ? students.filter(match).slice(0, 5) : []]].filter(([, l]) => l.length);
     hits = groups.flatMap(([, l]) => l);
     at = Math.min(at, Math.max(hits.length - 1, 0));
     let i = 0;
@@ -327,8 +343,8 @@ document.addEventListener('click', (e) => { // 작업 고르기 목록 밖을 �
 });
 
 // D1 제목 줄: 화면 제목 + 화면 안 탭 + 상태 글(예: 미배정 3명) + 오른쪽 주요 버튼 (피그마 2차 시안)
-function workHeader(sub, { status = '', action = '' } = {}) {
-  const tabs = menuOf(location.hash)?.tabs;
+function workHeader(sub, { status = '', action = '', tabs: showTabs = true } = {}) {
+  const tabs = showTabs && menuOf(location.hash)?.tabs;
   return `
     <div class="gyo-title"><h1>${esc(sub)}</h1>
     ${tabs ? `<div class="inline-flex gap-1 rounded-lg bg-[#f3f3f3] p-1">${tabs.map(([h, n]) =>
@@ -338,29 +354,41 @@ function workHeader(sub, { status = '', action = '' } = {}) {
 }
 
 // S15 시간 묶음별·과목별 인원표 — 상태: 시간 묶음 배치 전 / 예상 인원(배정 전) / 실제 인원(배정 뒤)
+// 피그마 '/work/headcount'(160:8746·8990): 칩으로 선택 묶음을 고르고, 카드 안 표 (머리·합계 줄은 회색)
+let sectionTab = 0; // 시간 묶음·인원표 위 칩에서 고른 선택 묶음 (탭을 오가도 남김)
+const groupChips = (names, right = '') => `<div class="mb-4 flex h-7 shrink-0 items-center gap-2">${names.map((n, i) =>
+  `<button type="button" data-tab="${i}" class="sec-chip h-7 rounded-lg px-2 ${i === sectionTab ? 'bg-[#f3f3f3] font-semibold' : 'border border-[#e0e0e0] bg-white'}">${esc(n)}</button>`).join('')}${right}</div>`;
 async function showHeadcount() {
   if (!current) { location.hash = '#/'; return; }
   const d = await window.gyojeom.getWork(current.filePath);
   if (readFailed(d)) return;
   const groups = d.headcount;
   const ready = groups.length > 0 && groups.every((g) => g.placed);
-  const cell = (list) => list.map((c) => `<div>${c.index}반 <b>${c.n}</b></div>`).join('') || '<span class="text-gray-300">·</span>';
+  if (sectionTab >= groups.length) sectionTab = 0;
+  const pickOf = (g) => d.sections.groups.find((x) => x.group === g.group)?.pick;
+  const cell = (list) => list.map((c) => `<div>${c.index}반 ${c.n}</div>`).join('');
   const body = !ready
     ? `<p id="headcount-empty" class="text-gray-500">분반을 시간 묶음에 놓으면 인원표가 보여요.</p> <a href="#/work/blocks" class="text-blue-700 hover:underline">시간 묶음으로 가기</a>`
-    : `<p id="headcount-kind" class="mb-4 text-sm text-gray-500">${d.assign.done ? '배정한 실제 인원이에요.' : '아직 배정 전이라 예상 인원(신청 ÷ 분반 수)이에요.'}${d.assign.unassigned ? ` 미배정 ${d.assign.unassigned}명은 빠져 있어요.` : ''}</p>
-      ${groups.map((g, gi) => `
-      <h2 class="mt-6 mb-2 font-semibold">${esc(g.group)} <span class="text-sm font-normal text-gray-500">신청 ${g.asked}건</span></h2>
-      <div class="overflow-x-auto"><table id="headcount-${gi}" class="w-full border-collapse text-sm">
-        <thead><tr class="border-b text-left text-gray-500"><th class="py-1 pr-2">과목</th>${g.blocks.map((b) => `<th class="px-2">${b}</th>`).join('')}<th class="px-2 text-right">합계</th></tr></thead>
-        <tbody>${g.rows.map((r) => `<tr class="border-b align-top"><td class="py-1 pr-2">${esc(r.subject)}</td>${r.cells.map((c) => `<td class="px-2 py-1">${cell(c)}</td>`).join('')}<td class="px-2 py-1 text-right font-semibold">${r.total}</td></tr>`).join('')}</tbody>
-        <tfoot><tr class="font-semibold"><td class="py-1 pr-2">합계</td>${g.totals.map((t) => `<td class="px-2">${t}</td>`).join('')}<td class="px-2 text-right" data-total>${g.totals.reduce((a, t) => a + t, 0)}</td></tr></tfoot>
-      </table></div>`).join('')}`;
-  app.replaceChildren(el(`<section>${workHeader('시간 묶음별·과목별 인원표')}<div class="gyo-panel">${body}</div></section>`));
+    : `${groupChips(groups.map((g) => g.group), `<span id="headcount-kind" class="ml-auto text-[12px] text-[#707070]">${d.assign.done ? '배정 뒤 실제 인원' : '배정 전 예상 인원 (신청 ÷ 분반 수)'}</span>`)}
+      ${d.assign.done && d.assign.unassigned ? banner('warn', 'headcount-missing', `<p>미배정 ${d.assign.unassigned}명은 빠져 있어요 · 그래서 합계가 신청 수보다 적어요</p>`, '', '<a href="#/work/unassigned" class="shrink-0 font-semibold">미배정 보기</a>') : ''}
+      ${groups.map((g, gi) => {
+        const sum = g.totals.reduce((a, t) => a + t, 0);
+        return `<div ${gi === sectionTab ? '' : 'hidden'}><h2 class="mb-2">${esc(groupLabel(g.group, pickOf(g)))} · 신청 ${g.asked}</h2>
+      <div class="overflow-hidden rounded-xl border border-[#e0e0e0]"><table id="headcount-${gi}" class="gyo-hc w-full table-fixed">
+        <thead><tr><th class="pl-4 text-left">과목</th>${g.blocks.map((b) => `<th class="w-20 text-center">${b}</th>`).join('')}<th class="w-20 pr-4 text-right">합계</th></tr></thead>
+        <tbody>${g.rows.map((r) => `<tr class="border-t border-[#e0e0e0]"><td class="pl-4 font-semibold">${esc(r.subject)}</td>${r.cells.map((c) => `<td class="text-center">${cell(c)}</td>`).join('')}<td class="pr-4 text-right font-semibold">${r.total}명</td></tr>`).join('')}</tbody>
+        <tfoot><tr class="border-t border-[#e0e0e0] bg-[#f3f3f3] font-semibold"><td class="pl-4">합계</td>${g.totals.map((t) => `<td class="text-center">${t ? `${t}명` : ''}</td>`).join('')}<td class="pr-4 text-right ${sum < g.asked ? 'text-[#f59f00]' : ''}"><span data-total>${sum}</span>명</td></tr></tfoot>
+      </table></div></div>`;
+      }).join('')}`;
+  app.replaceChildren(el(`<section class="gyo-full">${workHeader('분반')}<div id="headcount-scroll" class="min-h-0 flex-1 overflow-y-auto px-6 py-4">${body}</div></section>`));
+  app.querySelectorAll('.sec-chip').forEach((c) => c.addEventListener('click', () => { sectionTab = Number(c.dataset.tab); showHeadcount(); }));
 }
 
 // S20 편제표 — 상태: 아직 없음(나이스 파일로 시작) / 과목표(학교 지정 위, 학생 선택 그룹별 아래, 모든 과목 한 줄씩)
 const SEM_NAMES = ['1-1', '1-2', '2-1', '2-2', '3-1', '3-2'];
 let curriculumSort = 'category'; // S21: 교과(군)순 / 학기순
+let startTried = null; // 비었을 때 마지막으로 누른 시작 방법 (실패 안내 제목에 씀)
+let curriculumOnly = null; // 점검 '지도 필요 펼침'(160:7840)의 '○○ 과목만 보기': { label, names }
 const chevron = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#707070" stroke-width="1.5" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg>';
 async function showCurriculum(error, edit) {
   if (!current) { location.hash = '#/'; return; }
@@ -375,6 +403,11 @@ async function showCurriculum(error, edit) {
   const sortKey = curriculumSort === 'semester' ? (x) => [semOrder(x), catOrder(x), x.id] : (x) => [catOrder(x), x.id];
   const sorted = (list) => [...list].sort((a, b) => { const ka = sortKey(a); const kb = sortKey(b); for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i]; return 0; });
   if (s) { s.school = sorted(s.school); s.groups.forEach((g) => { g.subjects = sorted(g.subjects); }); }
+  if (s && curriculumOnly) {
+    const keep = (x) => curriculumOnly.names.includes(x.name);
+    s.school = s.school.filter(keep);
+    s.groups = s.groups.map((g) => ({ ...g, subjects: g.subjects.filter(keep) })).filter((g) => g.subjects.length);
+  }
   const all = s ? [...s.school, ...s.groups.flatMap((g) => g.subjects)] : [];
   // S21 고치기: edit = { id } 그 과목 줄에서 바로 고침 (피그마 '과목 고치는 중') / { id: null } 표 맨 아래에 새 줄
   const subj = edit ? all.find((x) => x.id === edit.id) ?? null : null;
@@ -395,9 +428,16 @@ async function showCurriculum(error, edit) {
   const typeTag = (t) => { const k = t.replace(/과목|선택$/, ''); return `<span class="type-tag inline-flex h-5 w-[34px] items-center justify-center rounded-lg text-[12px] ${TYPE_TAG[k] ?? 'text-[#707070]'}">${esc(k)}</span>`; };
   // 교차·무학기·고시외는 과목 이름 뒤에 '*교차'처럼 붙이고 그 표시만 색을 달리 (사용자 결정): 교차·무학기 주황, 고시외 초록
   const marks = (x) => [...String(x.note ?? '').split(/[\s,·]+/).filter(Boolean).map((t) => [t, /교차|무학기/.test(t) ? 'text-[#d97757]' : 'text-[#707070]']), ...(x.outside ? [['고시외', 'text-[#2f9e44]']] : [])]
-    .map(([t, c]) => ` <span class="subject-mark text-[12px] ${c}">*${esc(t)}</span>`).join('');
+    .map(([t, c]) => ` <span class="subject-mark text-[12px] ${c}">*${esc(t)}</span>`).join('')
+    + (x.kind ? ` <span class="subject-kind ml-1 inline-flex h-6 items-center rounded-lg bg-[#f3f3f3] px-2 text-[12px] font-semibold text-[#707070]">${esc(x.kind)}</span>` : ''); // 피그마 '공동·학교 밖·고시외'(159:8281): 과목구분은 회색 칩
+  // 피그마 '교차·무학기'(158:7728): 이어진 학기 칸을 하나로 합쳐 '2 + 2 · 4학점'
+  const crossCells = (x) => {
+    const on = x.sems.map((n, k) => (n > 0 ? k : -1)).filter((k) => k >= 0);
+    if (!/교차|무학기/.test(x.note ?? '') || on.length < 2 || on.at(-1) - on[0] !== on.length - 1) return null;
+    return SEM_NAMES.map((_, k) => (k < on[0] || k > on.at(-1) ? num(0) : k === on[0] ? `<td colspan="${on.length}" class="${line} px-1"><span class="cross-pill flex h-7 items-center justify-center rounded-lg bg-[#f3f3f3] font-semibold tabular-nums">${on.map((j) => x.sems[j]).join(' + ')} · ${x.credit}학점</span></td>` : '')).join('');
+  };
   // 한 덩어리(학교 지정 또는 그룹 하나)의 줄들. 고치는 과목 줄 바로 아래에 고치기 줄을 넣고, 교과(군)·그룹 학기 칸은 그 앞뒤로 나눠 합친다
-  const block = (list, { lead, bg = '', sem = null, semCells }) => {
+  const block = (list, { lead, bg = '', sem = null, semCells, start = false }) => {
     const at = list.findIndex((x) => edit && x.id === edit.id);
     const parts = at < 0 ? [list] : [list.slice(0, at + 1), list.slice(at + 1)];
     const merge = semCells && at < 0; // 고치는 과목이 있는 그룹은 학기 칸을 줄마다 둔다 (고치기 줄이 그 칸을 지나가야 해서)
@@ -410,12 +450,12 @@ async function showCurriculum(error, edit) {
         const editing = edit && x.id === edit.id;
         const tr = editing ? 'bg-[#edf2ff]' : ''; // 그룹 색은 줄 전체가 아니라 그 학기 칸에만 (사용자 결정)
         const last = i === part.length - 1 || part[i + 1].category !== x.category; // 교과(군) 끝 줄은 피그마처럼 1px 더 (구분선)
-        out += `<tr class="${tr} ${editing ? '' : 'subj-row'} ${last ? 'gyo-last' : ''}">${pi === 0 && i === 0 ? lead : ''}${first ? `<td rowspan="${span}" class="${line} gyo-top whitespace-normal break-keep pl-2 pr-1"><div class="gyo-stick">${esc(x.category)}</div></td>` : ''}
+        out += `<tr class="${tr} ${editing ? '' : 'subj-row'} ${last ? 'gyo-last' : ''} ${start && pi === 0 && i === 0 ? 'area-start' : ''}">${pi === 0 && i === 0 ? lead : ''}${first ? `<td rowspan="${span}" class="${line} gyo-top whitespace-normal break-keep pl-2 pr-1"><div class="gyo-stick">${esc(x.category)}</div></td>` : ''}
           <td class="${line}">${typeTag(x.type)}</td>
           <td class="${line} pl-2 ${editing ? '' : 'pr-1'}">${editing ? `${cellIn('f-name', v.name, 'text-left')}${marks(x)}` : `<div class="flex items-center gap-2"><span class="min-w-0 whitespace-normal break-keep"><button type="button" class="subject-edit text-left hover:text-[#4c6ef5]" data-id="${x.id}">${esc(x.name)}</button>${marks(x)}</span>
             <span class="row-tools ml-auto flex shrink-0 gap-1"><button type="button" class="subject-pen" data-id="${x.id}" title="수정" aria-label="${esc(x.name)} 수정"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.5l3 3L6 13H3v-3z M9 4l3 3"/></svg></button><button type="button" class="subject-del" data-id="${x.id}" title="삭제" aria-label="${esc(x.name)} 삭제"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg></button></span></div>`}</td>
           <td class="${line} text-center tabular-nums">${editing ? cellIn('f-credit', v.credit) : x.credit}</td>
-          ${editing ? v.sems.map((n, k) => `<td class="${line}">${cellIn(`f-sem-${k}`, n || '')}</td>`).join('') : merge ? (i === 0 ? semCells(part.length) : '') : x.sems.map((n, k) => (k === sem ? `<td class="${line} ${bg} text-center tabular-nums">${n || ''}</td>` : num(n))).join('')}
+          ${editing ? v.sems.map((n, k) => `<td class="${line}">${cellIn(`f-sem-${k}`, n || '')}</td>`).join('') : merge ? (i === 0 ? semCells(part.length) : '') : (sem == null && crossCells(x)) || x.sems.map((n, k) => (k === sem ?`<td class="${line} ${bg} text-center tabular-nums">${n || ''}</td>` : num(n))).join('')}
           <td class="${line}"></td></tr>`;
         if (editing) out += editRow();
       });
@@ -444,15 +484,23 @@ async function showCurriculum(error, edit) {
   const plus = (list) => list.length + (list.some((x) => edit && x.id === edit.id) ? 1 : 0);
   const studentRows = s ? s.groups.reduce((n, g) => n + plus(g.subjects), 0) : 0;
 
-  const view = !s ? '' : `
-    <div class="flex h-16 shrink-0 items-center gap-6 px-4">
-      <div class="flex items-center gap-2"><span class="w-[43px] text-[12px] text-[#707070]">입학년도</span><span class="gyo-box w-[140px]">${s.entryYear}학년도 입학</span></div>
+  // 과목표 위 칸 (피그마 116:378): 입학년도 · 과정 · 학급수. 비었을 때(136:953)·읽기 실패(161:16500)에도 같은 칸
+  const infoRow = (year, classes) => `<div class="flex items-center gap-2"><span class="w-[43px] text-[12px] text-[#707070]">입학년도</span><span class="gyo-box w-[140px]">${year}학년도 입학</span></div>
       <div class="flex items-center gap-2"><span class="w-[22px] text-[12px] text-[#707070]">과정</span><span class="gyo-box w-[156px] justify-between">2022 개정 · ${esc((sc.school?.kind ?? '일반고').replace(/고$/, ''))}${chevron}</span></div>
-      <div class="flex items-center gap-2"><span class="w-[33px] text-[12px] text-[#707070]">학급수</span><span class="gyo-box w-12">${s.classes ?? ''}</span></div>
-      <div class="ml-auto flex items-center gap-2">
-        <button type="button" data-go="area-school" class="area-jump h-7 w-[85px] rounded-lg bg-[#f3f3f3] text-[13px]"><b>학교 지정</b> <span class="text-[#707070]">${s.school.length}</span></button>
-        <button type="button" data-go="area-select" class="area-jump h-7 w-[87px] rounded-lg border border-[#e0e0e0] text-[13px]">학생 선택 <span class="text-[#707070]">${s.groups.reduce((a, g) => a + g.subjects.length, 0)}</span></button></div>
-    </div>
+      <div class="flex items-center gap-2"><span class="w-[33px] text-[12px] text-[#707070]">학급수</span><span class="gyo-box w-12">${classes ?? ''}</span></div>`;
+  const areaBtns = !s ? '' : `<button type="button" data-go="area-school" class="area-jump h-7 w-[85px] rounded-lg bg-[#f3f3f3] text-[13px]"><b>학교 지정</b> <span class="text-[#707070]">${s.school.length}</span></button>
+        <button type="button" data-go="area-select" class="area-jump h-7 w-[87px] rounded-lg border border-[#e0e0e0] text-[13px]">학생 선택 <span class="text-[#707070]">${s.groups.reduce((a, g) => a + g.subjects.length, 0)}</span></button>`;
+  // 둘째 줄 (158:5904 · 158:7728 · 159:8281): 학기순일 때 정렬 바꾸기, 교차·공동교육과정·고시외 과목이 있으면 그 과목으로 가는 칩
+  const sortTabs = `<div class="inline-flex h-9 shrink-0 gap-1 rounded-lg bg-[#f3f3f3] p-1">${[['category', '교과(군)순'], ['semester', '학기순']].map(([k, n]) =>
+    `<button type="button" id="sort-${k}-tab" data-sort="${k}" class="sort-tab rounded-md px-3 text-[13px] ${curriculumSort === k ? 'bg-white font-semibold' : 'text-[#707070]'}">${n}</button>`).join('')}</div>`;
+  const SPECIAL = [['교차·무학기', (x) => /교차|무학기/.test(x.note ?? '')], ['학교 밖 교육', (x) => x.kind === '학교 밖 교육'], ['공동교육과정', (x) => /공동$/.test(x.kind ?? '')], ['고시외', (x) => x.outside]];
+  const chipsHtml = SPECIAL.map(([n, f]) => [n, all.filter(f)]).filter(([, l]) => l.length)
+    .map(([n, l]) => `<button type="button" class="special-jump h-7 shrink-0 rounded-lg border border-[#e0e0e0] px-[10px] text-[13px]" data-id="${l[0].id}">${n} <span class="font-normal text-[#707070]">${l.length}</span></button>`).join('');
+  const onlyChip = curriculumOnly ? `<button type="button" id="curriculum-only-clear" class="h-7 shrink-0 rounded-lg bg-[#f3f3f3] px-[10px] text-[13px] font-semibold" title="모든 과목 보기">${esc(curriculumOnly.label)} 과목만 보기 ✕</button>` : '';
+  const row2 = curriculumSort === 'semester' || chipsHtml || onlyChip;
+  const view = !s ? '' : `
+    <div class="flex h-16 shrink-0 items-center gap-6 px-4">${infoRow(s.entryYear, s.classes)}${row2 ? '' : `<div class="ml-auto flex items-center gap-2">${areaBtns}</div>`}</div>
+    ${row2 ? `<div id="curriculum-filters" class="flex shrink-0 items-center gap-2 px-4 pb-3">${curriculumSort === 'semester' ? sortTabs : ''}${onlyChip}${chipsHtml}<div class="ml-auto flex items-center gap-2">${areaBtns}</div></div>` : ''}
     <div id="curriculum-scroll" class="min-h-0 flex-1 overflow-y-auto">
       <table id="curriculum-table" class="gyo-grid w-full table-fixed whitespace-nowrap">
         <colgroup><col class="w-[72px]"><col class="w-[80px]"><col class="w-[88px]"><col class="w-[36px]"><col class="cur-subj"><col class="w-[48px]">${'<col class="w-[48px]">'.repeat(6)}<col class="cur-tail w-[12px]"></colgroup>
@@ -463,7 +511,7 @@ async function showCurriculum(error, edit) {
         <tbody>
           ${all.length === 0 && !edit ? '<tr><td colspan="13" class="py-10 text-center text-[#707070]">아직 과목이 없어요. 아래 "과목 더하기"로 넣어 주세요.</td></tr>' : ''}
           ${s.school.length ? block(s.school, { lead: `${areaTd('학교 지정', plus(s.school), 'school')}<td rowspan="${plus(s.school)}"></td>` }) : ''}
-          ${s.groups.map((g, gi) => block(g.subjects, {
+          ${s.groups.map((g, gi) => block(g.subjects, { start: gi === 0 && s.school.length > 0,
             lead: `${gi === 0 ? areaTd('학생 선택', studentRows, 'select') : ''}<td rowspan="${plus(g.subjects)}" class="group-cell gyo-top pl-2 text-[13px] font-semibold"><div class="gyo-stick">${esc(g.name)}</div></td>`,
             // 기존 엑셀처럼 그 그룹 학기 칸 하나에 '택n / 그룹 학점'을 쓰고, 과목마다 학기 학점은 쓰지 않는다
             semCells: g.sem == null ? null : (n) => SEM_NAMES.map((_, k) => `<td rowspan="${n}" class="${k === g.sem ? `group-sem ${GROUP_BG[gi % GROUP_BG.length]}` : ''} text-center align-middle font-semibold">${k === g.sem ? `택${g.min === g.max ? g.min : `${g.min}~${g.max}`}<div class="tabular-nums">${g.credits}</div>` : ''}</td>`).join(''),
@@ -484,22 +532,49 @@ async function showCurriculum(error, edit) {
       <span class="flex-1 pl-4 text-[12px] text-[#707070]">창체 · 학기마다 1~9</span>${s.ccaTotals.map((n) => `<span class="mx-1 flex h-7 w-10 items-center justify-center rounded-lg bg-[#f0f0f0] text-[13px] tabular-nums">${n}</span>`).join('')}</a>
     <div id="curriculum-total" class="cur-foot flex h-10 shrink-0 items-center border-t border-[#e0e0e0] pr-3 text-[13px] font-bold">
       <span class="flex-1 pl-4">교과 ${s.total} · 창체 ${s.ccaTotals.reduce((a, n) => a + n, 0)} · 총 ${s.total + s.ccaTotals.reduce((a, n) => a + n, 0)}</span>${s.totals.map((n) => `<span class="sem-total mx-1 w-10 text-center tabular-nums">${n}</span>`).join('')}</div>`;
-  const empty = `<div id="curriculum-empty" class="gyo-note m-6 py-6">${appearance.art('upload')}<div><p class="mb-1 font-semibold">${c.entryYear}학년도 입학 편제표가 아직 없어요.</p>
-      <p class="mb-4 text-[#707070]">시작 방법을 하나 골라 주세요.</p>
-      <div class="flex flex-wrap gap-2"><button id="curriculum-import" class="${btn}">편제표 엑셀로 시작</button>
-        <button id="curriculum-copy" class="${btnGhost}">지난해 편제표 복사</button>
-        <button id="curriculum-start-empty" class="${btnGhost}">빈 표로 시작</button>
-        <button id="curriculum-ai" class="${btnGhost}">다른 양식 편제표 읽기 (AI)</button></div></div></div>`;
-  app.replaceChildren(el(`<section class="gyo-full">${workHeader('편제표', { action: s ? `<button type="button" id="curriculum-reset" class="${btnGhost}">초기화</button><a href="#/curriculum/view" id="curriculum-export" class="${btnGhost}">내보내기</a>` : '' })}
-    ${error ? `<p id="curriculum-error" class="mx-4 mt-3 rounded-lg bg-[#fff0f0] p-3 text-[#e03131]" role="alert">${esc(error)}</p>` : ''}
-    ${s ? (edit ? `<form id="subject-form" class="flex min-h-0 flex-1 flex-col">${view}</form>` : view) : empty}</section>`));
+  // 피그마 '비었을 때'(136:953): 시작 방법 카드 3개 + 만든 뒤 순서. '나이스 파일 읽기 실패'(161:16500): 같은 자리에 실패 안내
+  const icon = (d) => `<span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#f3f3f3]"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#707070" stroke-width="1.3" aria-hidden="true">${d}</svg></span>`;
+  const startCard = (ic, title, desc, box1, box2, button, badge = '') => `<div class="flex flex-col rounded-xl border border-[#e0e0e0] p-4">
+      <div class="mb-3 flex items-center justify-between">${ic}${badge}</div><p class="text-[13px] font-semibold">${title}</p><p class="mt-1 text-[12px] leading-[18px] text-[#707070]">${desc}</p>
+      <div class="mb-4 mt-3 rounded-lg bg-[#f3f3f3] px-3 py-2 text-[12px] leading-[18px]"><p>${box1}</p><p class="text-[#707070]">${box2}</p></div><div class="mt-auto">${button}</div></div>`;
+  const FOLDER = '<path d="M2.5 4.5h4l1.5 1.5h5.5v6.5h-11z"/>', COPY = '<rect x="5.5" y="5.5" width="7" height="7" rx="1"/><path d="M3.5 10.5v-7h7"/>', PLUS = '<path d="M8 3.5v9M3.5 8h9"/>';
+  const wide = (cls) => cls.replace(/inline-flex/, 'flex') + ' w-full justify-center';
+  const empty = !error ? `<div id="curriculum-empty" class="overflow-y-auto border-t border-[#e0e0e0] px-6 pb-6 pt-6">
+      <div class="flex items-start"><div><h2 class="text-[16px] font-bold">어떻게 시작할까요?</h2><p class="mt-1 text-[13px] text-[#707070]">${c.entryYear}학년도 입학 편제표가 아직 없어요. 시작 방법을 하나 골라요.</p></div>
+        <button id="curriculum-ai" class="${btnGhost} ml-auto">다른 양식 편제표 읽기 (AI)</button></div>
+      <div class="mt-5 grid grid-cols-3 gap-4">
+        ${startCard(icon(FOLDER), '나이스에서 내려받은 편제 파일', "나이스 '입학생 학교교육과정 조회'에서 저장한 엑셀을 올려요.", '입학생 학교교육과정 조회.xlsx', '과목·선택 그룹·교차 과목을 읽어요', `<button id="curriculum-import" class="${wide(btn)}">파일 고르기</button>`, '<span class="rounded-lg bg-[#edf2ff] px-2 py-0.5 text-[12px] font-semibold text-[#4c6ef5]">추천</span>')}
+        ${startCard(icon(COPY), '지난해 편제표 복사', '지난 입학년도 편제표를 그대로 가져와 바뀐 과목만 고쳐요.', '같은 폴더의 가장 가까운 지난 입학년도', '과목·선택 그룹·창체 시수를 가져와요', `<button id="curriculum-copy" class="${wide(btnGhost)}">지난해 편제표 복사</button>`)}
+        ${startCard(icon(PLUS), '빈 표', '과목 기준표에서 과목을 골라 한 줄씩 넣어요.', '과목 기준표 · 2022 개정', '교과(군)·기준학점이 미리 들어 있어요', `<button id="curriculum-start-empty" class="${wide(btnGhost)}">빈 표 만들기</button>`)}
+      </div>
+      <p class="mb-2 mt-6 text-[12px] font-semibold text-[#707070]">만든 뒤에는 이 순서로 해요</p>
+      <div class="flex items-center gap-2">${[['과목표', '학기별 학점 고치기'], ['선택 그룹', '그룹마다 택 몇 개'], ['점검', '필수 학점 확인'], ['내보내기', '교육청 제출 파일']].map(([t, d], i) =>
+        `${i ? '<span class="text-[#adadad]">→</span>' : ''}<div class="flex flex-1 items-center gap-3 rounded-lg border border-[#e0e0e0] px-3 py-2"><span class="text-[12px] text-[#707070]">${i + 1}</span><div><p class="text-[13px] font-semibold">${t}</p><p class="text-[12px] text-[#707070]">${d}</p></div></div>`).join('')}</div></div>`
+    : `<div id="curriculum-empty" class="overflow-y-auto border-t border-[#e0e0e0] px-6 pb-6 pt-6">
+      <h2 class="text-[16px] font-bold text-[#e03131]">${startTried === 'import' ? '파일을 읽지 못했어요' : '시작하지 못했어요'}</h2>
+      <p class="mt-1 text-[13px] text-[#707070]">${startTried === 'import' ? '나이스에서 내려받은 편제 파일 모양이 아니에요. 파일을 다시 고르거나 다른 방법으로 시작해요.' : '다른 방법으로 시작해 볼 수 있어요.'}</p>
+      <div class="mt-5 rounded-xl border border-[#e0e0e0] p-4">
+        <div class="flex items-center gap-3"><span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#fff0f0]"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#e03131" stroke-width="1.3" aria-hidden="true">${FOLDER}</svg></span>
+          <p id="curriculum-error" role="alert" class="text-[13px] font-semibold">${esc(error)}</p></div>
+        <p class="mt-4 rounded-lg bg-[#f3f3f3] px-3 py-2 text-[13px]"><span class="mr-2 text-[12px] text-[#707070]">받는 곳</span>나이스 › 교육과정 › 입학생 학교교육과정 조회 › 엑셀로 저장</p>
+        <div class="mt-3 flex flex-wrap gap-2"><button id="curriculum-import" class="${btn}">다른 파일 고르기</button><button id="curriculum-copy" class="${btnGhost}">지난해 편제표 복사</button>
+          <button id="curriculum-start-empty" class="${btnGhost}">빈 표로 시작</button><button id="curriculum-ai" class="${btnGhost}">다른 양식 편제표 읽기 (AI)</button></div></div></div>`;
+  app.replaceChildren(el(`<section class="gyo-full">${workHeader('편제표', { tabs: !!s, action: s ? `<button type="button" id="curriculum-reset" class="${btnGhost}">초기화</button><a href="#/curriculum/view" id="curriculum-export" class="${btnGhost}">내보내기</a>` : '' })}
+    ${error && s ? `<p id="curriculum-error" class="mx-4 mt-3 rounded-lg bg-[#fff0f0] p-3 text-[#e03131]" role="alert">${esc(error)}</p>` : ''}
+    ${s ? (edit ? `<form id="subject-form" class="flex min-h-0 flex-1 flex-col">${view}</form>` : view) : `<div class="flex h-16 shrink-0 items-center gap-6 px-4">${infoRow(c.entryYear, '')}</div>${empty}`}</section>`));
   const on = (id, fn) => document.getElementById(id)?.addEventListener('click', fn);
-  on('curriculum-import', async (e) => { e.preventDefault(); e.target.disabled = true; const res = await window.gyojeom.importCurriculum(current.filePath); showCurriculum(res.error); });
-  on('curriculum-copy', async () => { const res = await window.gyojeom.startCurriculum(current.filePath, 'copy'); showCurriculum(res.error); });
+  on('curriculum-import', async (e) => { e.preventDefault(); e.target.disabled = true; startTried = 'import'; const res = await window.gyojeom.importCurriculum(current.filePath); showCurriculum(res.error); });
+  on('curriculum-copy', async () => { startTried = 'copy'; const res = await window.gyojeom.startCurriculum(current.filePath, 'copy'); showCurriculum(res.error); });
   on('curriculum-ai', (e) => { e.preventDefault(); import('./ai.mjs').then((m) => m.curriculumAiRead({ app, file: current.filePath, esc, btn, btnGhost, workHeader, done: (err) => showCurriculum(err) })); });
   on('curriculum-start-empty', async () => { const res = await window.gyojeom.startCurriculum(current.filePath, 'empty'); showCurriculum(res.error, res.ok ? { id: null } : undefined); });
   on('sort-category', () => { curriculumSort = 'category'; showCurriculum(null, edit); });
   on('sort-semester', () => { curriculumSort = 'semester'; showCurriculum(null, edit); });
+  document.querySelectorAll('.sort-tab').forEach((b) => b.addEventListener('click', () => { curriculumSort = b.dataset.sort; showCurriculum(null, edit); }));
+  on('curriculum-only-clear', () => { curriculumOnly = null; showCurriculum(null, edit); });
+  document.querySelectorAll('.special-jump').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('.special-jump').forEach((x) => x.classList.toggle('special-on', x === b));
+    document.querySelector(`.subject-edit[data-id="${b.dataset.id}"]`)?.closest('tr').scrollIntoView({ block: 'center' });
+  }));
   on('subject-add', () => showCurriculum(null, { id: null }));
   on('subject-cancel', () => showCurriculum());
   document.querySelectorAll('.area-jump').forEach((b) => b.addEventListener('click', () => document.getElementById(b.dataset.go)?.scrollIntoView({ block: 'start' })));
@@ -996,7 +1071,7 @@ async function showCurriculumCheck() {
     if (i.no === '21' && i.areas) {
       for (const a of i.areas.filter((x) => x.status !== 'ok')) {
         const short = a.need - a.lo;
-        cards.push({ key: `21:${a.area}`, no: '21', status: a.status, title: `${a.area} 필수 이수 학점`,
+        cards.push({ key: `21:${a.area}`, no: '21', status: a.status, title: `${a.area} 필수 이수 학점`, area: a.area, names: a.subjects.map((x) => x.name),
           detail: a.status === 'fail' ? `필요 ${a.need}학점인데 지금 ${span(a.lo, a.hi)}학점이에요.` : `학생 선택에 따라 ${a.lo}학점까지 줄 수 있어요. 필요 ${a.need}학점이에요.`,
           open: `<div class="mt-4 grid grid-cols-3 gap-3">${[['필요', `${a.need}학점`, ''], ['지금', `${span(a.lo, a.hi)}학점`, ''], ['모자람', `${short}학점`, 'text-[#e03131]']].map(([k, v, cls]) => `<div class="rounded-lg bg-[#f3f3f3] px-3 py-2"><p class="text-[12px] text-[#707070]">${k}</p><p class="text-[20px] font-bold ${cls}">${v}</p></div>`).join('')}</div>
             <p class="mt-4 text-[12px] font-semibold text-[#707070]">지금 들어간 ${esc(a.area)} 과목</p>
@@ -1017,22 +1092,27 @@ async function showCurriculumCheck() {
   const refs = items.filter((x) => x.status === 'info' || x.status === 'memo');
   const dot = (status) => `<span class="h-2 w-2 shrink-0 rounded-full ${status === 'ok' ? 'bg-[#2f9e44]' : status === 'info' || status === 'memo' ? 'bg-[#adadad]' : 'bg-[#e03131]'}"></span>`;
   const card = (x) => (checkOpen === x.key
-    ? `<div class="check-row check-card gyo-ccard border-[#e03131] px-6 py-5" data-no="${esc(x.no)}" data-status="${x.status}" data-key="${esc(x.key)}">
+    ? `<div class="check-row check-card gyo-ccard check-open px-6 py-5" data-no="${esc(x.no)}" data-status="${x.status}" data-key="${esc(x.key)}">
         <div class="flex items-center gap-3">${dot(x.status)}<h2 class="gyo-ctitle">${esc(x.title)}</h2><button type="button" class="check-fold ml-auto text-[12px] text-[#707070]">접기</button></div>
-        ${x.open}<div class="mt-4 flex gap-2"><a href="#/curriculum" class="${btn}">과목표에서 고치기</a></div></div>`
+        ${x.open}<div class="mt-4 flex gap-2"><a href="#/curriculum" class="${btn}">과목표에서 고치기</a>${x.names ? `<a href="#/curriculum" class="check-only inline-flex h-8 items-center rounded-lg bg-[#f3f3f3] px-3 text-[13px] font-semibold" data-key="${esc(x.key)}">${esc(x.area)} 과목만 보기</a>` : ''}</div></div>`
+    : checkOpen ? `<div class="check-row check-card gyo-ccard flex h-12 cursor-pointer items-center gap-3 px-6" data-no="${esc(x.no)}" data-status="${x.status}" data-key="${esc(x.key)}">${dot(x.status)}
+        <h2 class="shrink-0 text-[15px] font-semibold">${esc(x.title)}</h2><span class="min-w-0 truncate text-[13px] text-[#707070]">${esc(x.detail)}</span><span class="ml-auto shrink-0 text-[12px] text-[#707070]">펼치기</span></div>` // 하나를 펼치면 나머지는 한 줄로 (160:7840)
     : `<div class="check-row check-card gyo-ccard cursor-pointer p-6" data-no="${esc(x.no)}" data-status="${x.status}" data-key="${esc(x.key)}">
         <div class="flex h-6 items-center gap-3">${dot(x.status)}<h2 class="gyo-ctitle">${esc(x.title)}</h2></div>
         <p class="mt-2 text-[16px] leading-[23px] text-[#707070]">${esc(x.detail)}</p>
         <a href="#/curriculum" class="mt-4 inline-flex h-8 items-center rounded-lg bg-[#f3f3f3] px-3 text-[13px] font-semibold">과목표에서 보기</a></div>`);
-  const listRow = (i) => `<div class="check-row flex gap-3 border-t border-[#e0e0e0] px-6 py-3 text-[13px]" data-no="${esc(i.no)}" data-status="${i.status}">${dot(i.status)}<div class="min-w-0"><p class="font-semibold">${esc(i.title)}</p>${i.detail ? `<p class="text-[#707070]">${esc(i.detail)}</p>` : ''}${i.rows ? smallTable(i.rows) : ''}</div></div>`;
-  const head = cards.length ? `<h2 id="check-count" class="gyo-chead text-[#e03131]">지도 필요 ${cards.length}개</h2>` : '<h2 id="check-count" class="gyo-chead text-[#2f9e44]">모두 충족</h2>';
+  // 충족 목록 한 줄 (160:8004): 항목 · 오른쪽에 값 · 충족/참고
+  const listRow = (i) => `<div class="check-row border-t border-[#e0e0e0] px-6 py-2 text-[13px]" data-no="${esc(i.no)}" data-status="${i.status}"><div class="flex items-center gap-3">${dot(i.status)}<p class="shrink-0">${esc(i.title)}</p>
+      ${i.detail ? `<p class="ml-auto min-w-0 truncate text-[12px] text-[#707070]" title="${esc(i.detail)}">${esc(i.detail)}</p>` : '<span class="ml-auto"></span>'}<span class="w-10 shrink-0 text-right text-[12px] font-semibold ${i.status === 'ok' ? 'text-[#2f9e44]' : 'text-[#707070]'}">${i.status === 'ok' ? '충족' : '참고'}</span></div>${i.rows ? smallTable(i.rows) : ''}</div>`;
+  const head = cards.length ? `<h2 id="check-count" class="gyo-chead text-[#e03131]">지도 필요 ${cards.length}개</h2>` : `<h2 id="check-count" class="gyo-chead text-[#2f9e44]">충족 ${done.length}개, 지도 필요 0개</h2>`;
   app.replaceChildren(el(`<section class="gyo-checks">${workHeader('편제표', { action: `<button type="button" id="check-again" class="${btnGhost}">다시 점검</button>` })}
     <div class="mt-[33px] flex h-[26px] items-center">${head}<span class="ml-auto text-[12px] text-[#adadad]">${stamp}</span></div>
     <div id="check-list" class="mt-4 flex flex-col gap-4">${cards.map(card).join('')}
       <details id="check-done" class="gyo-ccard group overflow-hidden bg-[#f3f3f3]"><summary class="flex h-[54px] cursor-pointer list-none items-center gap-3 px-6">${dot('ok')}<span class="text-[15px] font-semibold text-[#2f9e44]">충족 ${done.length}개</span>${refs.length ? `<span class="text-[13px] text-[#707070]">· 참고 ${refs.length}개</span>` : ''}
         <span class="ml-auto text-[#707070] group-open:rotate-180">${chevron}</span></summary><div class="bg-white">${[...done, ...refs].map(listRow).join('')}</div></details>
-    </div><p class="mt-4 text-[12px] text-[#707070]">기준 숫자는 학점 기준 탭에서 고쳐요. 편제표를 고치면 점검도 바로 다시 해요.</p></section>`));
+    </div></section>`));
   document.getElementById('check-again').addEventListener('click', () => showCurriculumCheck());
+  document.querySelectorAll('.check-only').forEach((a) => a.addEventListener('click', () => { const x = cards.find((k) => k.key === a.dataset.key); curriculumOnly = { label: x.area, names: x.names }; }));
   import('./ai.mjs').then((m) => m.checkAi({ file: current.filePath, summary: c.summary, check: items, esc, btn, btnGhost }));
   document.querySelectorAll('.check-card').forEach((cd) => cd.addEventListener('click', (e) => {
     if (e.target.closest('a')) return;
@@ -1206,10 +1286,11 @@ async function showJoint(error) {
   const d = await window.gyojeom.getWork(current.filePath);
   if (readFailed(d)) return;
   const j = d.joint;
-  const chip = (t) => `<span class="inline-flex rounded-md bg-[#f3f3f3] px-2 py-0.5 text-xs font-semibold">${JOINT_SHORT[t] ?? esc(t)}</span>`;
-  const status = (x, cls = 'joint-received') => `<button type="button" class="${cls} whitespace-nowrap text-xs ${x.received ? 'text-[#2f9e44]' : 'text-[#707070]'}" aria-pressed="${x.received}" data-id="${x.id}" title="눌러서 받음·기다림 바꾸기">● ${x.received ? '받음' : '기다림'}</button>`;
+  const chip = (t) => `<span class="inline-flex rounded-md bg-[#f3f3f3] px-2 py-1 text-xs font-semibold">${JOINT_SHORT[t] ?? esc(t)}</span>`;
+  const status = (x, cls = 'joint-received') => `<button type="button" class="${cls} inline-flex items-center gap-1.5 whitespace-nowrap text-xs ${x.received ? 'text-[#2f9e44]' : 'text-[#707070]'}" aria-pressed="${x.received}" data-id="${x.id}" title="눌러서 받음·기다림 바꾸기"><span class="h-1.5 w-1.5 rounded-full ${x.received ? 'bg-[#2f9e44]' : 'bg-[#adadad]'}" aria-hidden="true"></span>${x.received ? '받음' : '기다림'}</button>`;
   let action = '';
   let body;
+  let box; // 판 안쪽 여백 (피그마: 목록은 위 16, 나머지는 위 24)
   if (jointPreview) {
     const rows = jointPreview.rows;
     const other = rows.filter((r) => r.other); // 학교명이 다른 줄 (도교육청 명단에 섞인 다른 학교 학생)
@@ -1218,48 +1299,53 @@ async function showJoint(error) {
     const by = Object.keys(JOINT_SHORT).map((t) => [JOINT_SHORT[t], good.filter((r) => r.type === t).length]).filter(([, n]) => n);
     action = `<button type="button" id="joint-upload" class="${btnGhost}">다시 올리기</button><button type="button" id="joint-apply" class="${btn}" ${good.length ? '' : 'disabled'}>명단 반영하기</button>`;
     const rowHtml = (r, drop) => `<tr class="border-t ${drop ? 'bg-[#fff0f0]' : ''}"><td class="px-4 text-[#707070]">${r.row}</td><td class="${drop ? 'font-semibold text-[#e03131]' : ''}">${esc(r.student_no)}</td><td>${esc(r.name)}</td><td>${esc(r.subject)}</td>
-      ${drop ? `<td class="text-[#e03131]">${esc(r.problem)}</td><td class="pr-4 text-right"><button type="button" class="jp-drop ${btnGhost}" data-row="${r.row}">빼기</button></td>` : `<td>${chip(r.type)}</td><td>${esc(r.when)}</td>`}</tr>`;
+      ${drop ? `<td class="text-[#e03131]">${esc(r.problem)}</td><td class="pr-4 text-right"><button type="button" class="jp-drop inline-flex h-7 items-center rounded-lg bg-[#f3f3f3] px-3 font-semibold hover:bg-[#e9e9e9]" data-row="${r.row}">빼기</button></td>` : `<td>${chip(r.type)}</td><td>${esc(r.when)}</td>`}</tr>`;
     body = `${banner(bad.length ? 'warn' : 'ok', 'joint-read', `<p class="font-semibold">${rows.length - other.length}명 읽었어요${other.length ? ` · 다른 학교 ${other.length}명은 뺐어요` : ''}${bad.length ? ` · 확인할 줄 ${bad.length}개` : ''}</p>`, `${esc(jointPreview.file)} · ${uploadedAt(jointPreview.at)}`)}
-      ${bad.length ? `<h2 class="mb-2">확인할 줄</h2><div class="mb-4 overflow-hidden rounded-xl border border-[#e0e0e0]"><table id="joint-preview-bad" class="w-full"><thead><tr class="bg-[#f3f3f3] text-left"><th class="px-4">줄</th><th>학번</th><th>이름</th><th>과목</th><th>무엇이 문제인지</th><th></th></tr></thead>
-        <tbody>${bad.map((r) => rowHtml(r, true)).join('')}</tbody></table></div>` : ''}
-      <details class="rounded-lg bg-[#f3f3f3]"><summary class="cursor-pointer px-4 py-3"><b class="text-[#2f9e44]">● 문제없는 줄 ${good.length}개</b> <span class="text-xs text-[#707070]">${by.map(([k, n]) => `${k} ${n}`).join(' · ')}</span></summary>
+      ${bad.length ? `<h2 class="mb-4">확인할 줄</h2><div class="mb-4 min-h-0 shrink overflow-auto rounded-xl border border-[#e0e0e0]"><table id="joint-preview-bad" class="w-full"><thead class="${stuHead}"><tr><th class="w-[64px] px-4">줄</th><th class="w-[80px]">학번</th><th class="w-[96px]">이름</th><th class="w-[212px]">과목</th><th>무엇이 문제인지</th><th></th></tr></thead>
+        <tbody class="[&_td]:h-[52px]">${bad.map((r) => rowHtml(r, true)).join('')}</tbody></table></div>` : ''}
+      <details class="min-h-0 overflow-auto rounded-lg bg-[#f3f3f3]"><summary class="${stuSummary}"><span class="h-2 w-2 shrink-0 rounded-full bg-[#2f9e44]" aria-hidden="true"></span><b class="text-[#2f9e44]">문제없는 줄 ${good.length}개</b> <span class="ml-1 text-xs text-[#707070]">${by.map(([k, n]) => `${k} ${n}`).join(' · ')}</span>${stuChevron}</summary>
         <div class="p-2"><table id="joint-preview-good" class="w-full rounded-lg bg-white"><thead><tr class="text-left"><th class="px-4">줄</th><th>학번</th><th>이름</th><th>과목</th><th>종류</th><th>요일·시간</th></tr></thead><tbody>${good.map((r) => rowHtml(r, false)).join('')}</tbody></table></div></details>`;
   } else if (!j.list.length) {
     body = `${error ? banner('bad', 'joint-read-error', `<p class="font-semibold">${esc(error)}</p>`) : ''}
-      <div id="joint-empty" class="mx-auto max-w-[746px] pt-4"><h2 class="text-[18px]">공동교육과정 명단을 받아요</h2><p class="mb-4 mt-2 text-[#707070]">다른 학교·온라인·대학에서 듣는 우리 학교 학생을 여기서 봐요.</p>
-        <div class="grid grid-cols-2 gap-4">${[['joint-upload', '도교육청 명단 파일 올리기', '도교육청이 내려보낸 엑셀을 그대로 올려요. 학교명·학년·반·번호·이름·과목 칸만 있으면 돼요', '엑셀 파일', '파일 고르기', 'folder'], ['joint-add-open', '직접 더하기', '학교가 따로 받은 학생을 한 명씩 더해요', '한 명씩', '직접 더하기', 'plus']]
-          .map(([id, t, s, foot, b, icon]) => `<div class="flex min-h-[230px] flex-col rounded-xl border border-[#e0e0e0] p-6"><span class="mb-4 grid h-10 w-10 place-items-center rounded-lg bg-[#f3f3f3]">${navIcon(icon)}</span><h3 class="text-[15px] font-semibold">${t}</h3><p class="text-[#707070]">${s}</p>
+      <div id="joint-empty" class="mx-auto w-full max-w-[746px] pt-4"><h2 class="text-[18px]">공동교육과정 명단을 받아요</h2><p class="mb-6 mt-4 text-[15px] text-[#707070]">다른 학교·온라인·대학에서 듣는 우리 학교 학생을 여기서 봐요.</p>
+        <div class="grid grid-cols-2 gap-4">${[['joint-upload', '도교육청 명단 파일 올리기', '도교육청이 내려보낸 엑셀을 그대로 올려요', '엑셀 파일', '파일 고르기', 'folder'], ['joint-add-open', '직접 더하기', '학교가 따로 받은 학생을 한 명씩 더해요', '한 명씩', '직접 더하기', 'plus']]
+          .map(([id, t, s, foot, b, icon]) => `<div class="flex min-h-[246px] flex-col rounded-xl border border-[#e0e0e0] p-6"><span class="mb-4 grid h-10 w-10 place-items-center rounded-lg bg-[#f3f3f3]">${navIcon(icon)}</span><h3 class="text-[15px] font-semibold">${t}</h3><p class="mt-1 text-[15px] text-[#707070]">${s}</p>
             <div class="mt-auto flex items-center"><span class="text-xs font-semibold text-[#707070]">${foot}</span><button type="button" id="${id}" class="${btnGhost} ml-auto">${b}</button></div></div>`).join('')}</div>
-        <p class="mt-4 text-xs text-[#707070]">성적은 거점학교가 보내 줘요. 교점은 누가 무엇을 듣는지만 관리해요</p></div>`;
+        <p class="mt-6 text-xs text-[#707070]">성적은 거점학교가 보내 줘요. 교점은 누가 무엇을 듣는지만 관리해요</p></div>`;
+    box = 'mx-6 mb-6 mt-4';
   } else {
-    action = `<button type="button" id="joint-upload" class="${btnGhost}">명단 파일 올리기</button><button type="button" id="joint-add-open" class="${btnGhost}">직접 더하기</button>`;
     const count = (t) => j.list.filter((x) => x.type === t).length;
     const list = jointFilter === 'all' ? j.list : j.list.filter((x) => x.type === jointFilter);
     const picked = jointPick ? j.list.filter((x) => x.student_no === jointPick) : [];
     const wide = !picked.length;
-    const table = `<div class="overflow-hidden rounded-xl border border-[#e0e0e0]"><table id="joint-table" class="w-full">
-      <thead><tr class="bg-[#f3f3f3] text-left"><th class="px-4">학생</th><th>과목</th><th>종류</th>${wide ? '<th>개설(거점)학교</th>' : ''}<th>요일·시간</th>${wide ? '<th class="px-2 text-right">학점</th><th class="pr-4">성적·세특</th>' : ''}</tr></thead>
-      <tbody>${list.map((x) => `<tr class="joint-row cursor-pointer border-t ${x.student_no === jointPick ? 'bg-[#edf2ff]' : 'hover:bg-[#f9f9f9]'}" data-id="${x.id}" data-no="${esc(x.student_no)}">
+    // 피그마: 학생을 고르면 제목 줄에는 직접 더하기만
+    action = `${wide ? `<button type="button" id="joint-upload" class="${btnGhost}">명단 파일 올리기</button>` : ''}<button type="button" id="joint-add-open" class="${btnGhost}">직접 더하기</button>`;
+    // 칸 너비는 피그마 D4 (넓을 때 학생 112 · 과목 176 · 종류 120 · 개설 112 · 학점 40 · 성적 100 / 고름: 학생 112 · 과목 152 · 종류 96)
+    const table = `<div class="${stuTable}"><table id="joint-table" class="w-full">
+      <thead class="${stuHead}"><tr><th class="w-[112px] px-4">학생</th><th class="${wide ? 'w-[176px]' : 'w-[152px]'}">과목</th><th class="${wide ? 'w-[120px]' : 'w-[96px]'}">종류</th>${wide ? '<th class="w-[112px]">개설(거점)학교</th>' : ''}<th>요일·시간</th>${wide ? '<th class="w-[40px] text-right">학점</th><th class="w-[100px] pl-5">성적·세특</th>' : ''}</tr></thead>
+      <tbody class="[&_td]:h-[52px] [&_td]:py-1!">${list.map((x) => `<tr class="joint-row cursor-pointer border-t ${x.student_no === jointPick ? 'bg-[#edf2ff]' : 'hover:bg-[#f9f9f9]'}" data-id="${x.id}" data-no="${esc(x.student_no)}">
         <td class="px-4"><b>${esc(x.name || '-')}</b><div class="text-xs text-[#707070]">${esc(x.student_no)}</div></td>
-        <td>${esc(x.subject)}<div class="text-xs ${x.category ? 'text-[#707070]' : 'text-[#f59f00]'}">${esc(x.category || '교과(군) 없음')}${x.fromEnroll ? ' · 수강신청에서 뺌' : ''}</div></td>
+        <td>${esc(x.subject)}</td>
         <td>${chip(x.type)}${x.type === '학교 간 공동교육과정' && j.region ? `<div class="text-xs text-[#707070]">${esc(j.region)}</div>` : ''}</td>
-        ${wide ? `<td>${esc(x.school)}</td>` : ''}<td>${esc(x.when)}</td>${wide ? `<td class="px-2 text-right">${x.credit ?? ''}</td><td class="pr-4">${status(x)}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
-    const detail = !picked.length ? '' : `<aside id="joint-detail" class="w-[264px] shrink-0 border-l border-[#e0e0e0] pl-4">
-      <h2 class="text-[18px]">${esc(picked[0].name || picked[0].student_no)}</h2><p class="mb-3 text-xs text-[#707070]">${esc(picked[0].student_no)} · 공동교육과정 ${picked.length}과목</p>
-      <p class="mb-2 text-xs font-semibold text-[#707070]">듣는 과목</p>
+        ${wide ? `<td>${esc(x.school)}</td>` : ''}<td><span class="whitespace-nowrap">${esc(x.when)}</span>${x.fromEnroll ? '<div class="text-xs text-[#707070]">수강신청에서 뺌</div>' : ''}</td>${wide ? `<td class="text-right">${x.credit ?? ''}</td><td class="pl-5">${status(x)}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+    const detail = !picked.length ? '' : `<aside id="joint-detail" class="flex w-[280px] shrink-0 flex-col overflow-y-auto border-l border-[#e0e0e0] p-4">
+      <h2 class="text-[18px]">${esc(picked[0].name || picked[0].student_no)}</h2><p class="mb-4 mt-1 text-xs text-[#707070]">${esc(picked[0].student_no)} · 공동교육과정 ${picked.length}과목</p>
+      <p class="mb-3 text-xs text-[#707070]">듣는 과목</p>
       ${picked.map((x) => `<div class="mb-2 rounded-xl border border-[#e0e0e0] p-3" data-id="${x.id}"><div class="flex items-center"><b>${esc(x.subject)}</b><span class="ml-auto">${status(x, 'jd-received')}</span></div>
         <p class="text-xs text-[#707070]">${JOINT_SHORT[x.type]}${x.type === '학교 간 공동교육과정' && j.region ? ` · ${esc(j.region)}` : ''}${x.school ? ` · ${esc(x.school)}` : ''}</p>
-        <p class="text-xs text-[#707070]">${esc(x.when)}${x.credit ? ` · ${x.credit}학점` : ''}</p>
+        <p class="text-xs">${esc(x.when)}${x.credit ? ` · ${x.credit}학점` : ''}</p>
         <label class="mt-2 flex items-center gap-2 text-xs">교과(군)<select class="jd-category flex h-7 min-h-0 flex-1 text-xs" data-id="${x.id}"><option value="">고르기</option>${j.categories.map((c) => `<option ${c === x.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
         <button type="button" class="joint-remove mt-2 text-xs text-[#e03131] hover:underline" data-id="${x.id}">지우기</button></div>`).join('')}
-      <button type="button" id="joint-all-received" class="${btn} mt-4 w-full justify-center" ${picked.every((x) => x.received) ? 'disabled' : ''}>성적 받음으로 표시</button></aside>`;
-    body = `${error ? banner('bad', 'joint-read-error', `<p class="font-semibold">${esc(error)}</p>`) : ''}
-      <div class="mb-4 flex flex-wrap items-center gap-2">${[['all', '전체', j.list.length], ...j.types.map((t) => [t, JOINT_SHORT[t], count(t)]).filter(([, , n]) => n)].map(([v, label, n]) =>
-        `<button type="button" class="joint-filter rounded-lg border px-3 py-1 ${jointFilter === v ? 'border-[#f3f3f3] bg-[#f3f3f3] font-semibold' : 'border-[#e0e0e0] bg-white'}" data-v="${esc(v)}">${label} <span class="text-[#707070]">${n}</span></button>`).join('')}
-        <span id="joint-count" class="ml-auto text-xs text-[#707070]">받음 ${j.received} · 기다림 ${j.list.length - j.received}</span></div>
-      <div class="flex gap-4"><div class="min-w-0 flex-1">${table}</div>${detail}</div>`;
+      <button type="button" id="joint-all-received" class="${btn} mt-auto w-full shrink-0 justify-center" ${picked.every((x) => x.received) ? 'disabled' : ''}>성적 받음으로 표시</button></aside>`;
+    const left = `${error ? banner('bad', 'joint-read-error', `<p class="font-semibold">${esc(error)}</p>`) : ''}
+      <div class="mb-4 flex items-center gap-2 ${wide ? 'flex-wrap' : 'overflow-hidden'}">${[['all', '전체', j.list.length], ...j.types.map((t) => [t, JOINT_SHORT[t], count(t)]).filter(([, , n]) => n)].map(([v, label, n]) =>
+        `<button type="button" class="joint-filter h-7 shrink-0 rounded-lg border px-2 ${jointFilter === v ? 'border-[#f3f3f3] bg-[#f3f3f3] font-semibold' : 'border-[#e0e0e0] bg-white'}" data-v="${esc(v)}">${label} <span class="text-[#707070]">${n}</span></button>`).join('')}
+        ${wide ? `<span id="joint-count" class="ml-auto text-xs text-[#707070]">받음 ${j.received} · 기다림 ${j.list.length - j.received}</span>` : ''}</div>${table}`;
+    // 피그마 '학생 고름': 오른쪽 자세히 칸은 제목 줄 아래부터 판 끝까지, 목록은 그 왼쪽
+    body = wide ? left : `<div class="flex min-h-0 flex-1"><div class="flex min-w-0 flex-1 flex-col pb-4 pr-[17px] pt-4">${left}</div>${detail}</div>`;
+    box = wide ? 'mx-6 mb-4 mt-4' : 'ml-6';
   }
-  app.replaceChildren(el(`<section>${workHeader('학생 자료', { action })}<div class="gyo-panel">${body}</div></section>`));
+  app.replaceChildren(el(stuPage(workHeader('학생 자료', { action }), body, box)));
   const on = (sel, fn) => document.querySelectorAll(sel).forEach((n) => n.addEventListener('click', (e) => fn(n, e)));
   const readFile = async (given) => {
     const res = await window.gyojeom.readJoint(current.filePath, { path: given });
@@ -1301,8 +1387,8 @@ async function showJoint(error) {
 function openJointAdd(d) {
   const j = d.joint;
   const dlg = el(`<div id="joint-add-dialog" role="dialog" aria-modal="true" aria-labelledby="joint-add-title" class="fixed inset-0 z-50 flex items-center justify-center bg-black/20">
-    <form id="joint-form" class="w-[480px] space-y-3 rounded-xl border border-[#e0e0e0] bg-white p-6 shadow-xl"><h2 id="joint-add-title" class="text-[18px]">공동교육과정 학생 더하기</h2>
-      <label class="block text-[12px] text-[#707070]">학생 찾기<input id="j-no" class="mt-1 block w-full text-[13px] text-[#141414]" placeholder="이름이나 학번" autocomplete="off"></label>
+    <form id="joint-form" class="max-h-[calc(100vh-32px)] w-[480px] space-y-4 overflow-y-auto rounded-xl border border-[#e0e0e0] bg-white p-6 shadow-xl"><h2 id="joint-add-title" class="text-[18px] font-bold">공동교육과정 학생 더하기</h2>
+      <label class="block text-[12px] text-[#707070]">학생 찾기<span class="relative mt-1 block"><svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#707070]" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg><input id="j-no" class="block w-full pl-9! text-[13px] text-[#141414]" placeholder="이름이나 학번" autocomplete="off"></span></label>
       <div id="j-hits" class="-mt-1 hidden rounded-lg border border-[#e0e0e0] p-1"></div>
       <label class="block text-[12px] text-[#707070]">과목 이름<input id="j-subject" class="mt-1 block w-full text-[13px] text-[#141414]" list="j-subjects" autocomplete="off"></label>
       <datalist id="j-subjects">${[...new Set([...d.enroll.subjects.map((x) => x.name), ...j.known.map((x) => x.name)])].map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist>
@@ -1311,7 +1397,7 @@ function openJointAdd(d) {
       <div class="grid grid-cols-[1fr_96px] gap-3"><label class="block text-[12px] text-[#707070]">개설(거점)학교<input id="j-school" class="mt-1 block w-full text-[13px] text-[#141414]"></label>
         <label class="block text-[12px] text-[#707070]">학점<select id="j-credit" class="mt-1 flex w-full text-[13px] text-[#141414]"><option value="">-</option>${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<option>${n}</option>`).join('')}</select></label></div>
       <div class="grid grid-cols-2 gap-3"><label class="block text-[12px] text-[#707070]">요일<select id="j-day" class="mt-1 flex w-full text-[13px] text-[#141414]"><option value="">-</option>${['월', '화', '수', '목', '금', '토', '일'].map((x) => `<option>${x}</option>`).join('')}</select></label>
-        <label class="block text-[12px] text-[#707070]">교시·시간<input id="j-time" class="mt-1 block w-full text-[13px] text-[#141414]" placeholder="예: 7~8교시, 19:00~21:00"></label></div>
+        <label class="block text-[12px] text-[#707070]">교시<input id="j-time" class="mt-1 block w-full text-[13px] text-[#141414]" placeholder="예: 7~8교시, 19:00~21:00"></label></div>
       <div id="joint-errors"></div>
       <div class="flex justify-end gap-2 pt-2"><button type="button" id="joint-add-cancel" class="${btnGhost}">취소</button><button id="joint-add" class="${btn}">더하기</button></div></form></div>`);
   document.body.append(dlg);
@@ -1324,12 +1410,13 @@ function openJointAdd(d) {
     type = b.dataset.v;
     dlg.querySelectorAll('.j-type').forEach((x) => { const on = x === b; x.classList.toggle('bg-white', on); x.classList.toggle('font-semibold', on); x.classList.toggle('text-[#707070]', !on); x.setAttribute('aria-pressed', String(on)); });
   }));
-  // 학생 찾기: 이름이나 학번 일부로 다섯 명까지
+  // 학생 찾기: 이름이나 학번 일부로 세 명까지 (창이 화면 높이를 넘지 않게)
   $('j-no').addEventListener('input', () => {
     const q = $('j-no').value.trim();
-    const hits = q ? d.students.filter((s) => s.name.includes(q) || s.student_no.startsWith(q)).slice(0, 5) : [];
+    const hits = q ? d.students.filter((s) => s.name.includes(q) || s.student_no.startsWith(q)).slice(0, 3) : [];
     $('j-hits').classList.toggle('hidden', !hits.length);
-    $('j-hits').innerHTML = hits.map((s) => `<button type="button" class="j-hit flex w-full justify-between rounded-md px-3 py-2 text-left hover:bg-[#edf2ff]" data-no="${esc(s.student_no)}"><b>${esc(s.name)}</b><span class="text-xs text-[#707070]">${esc(s.student_no)}</span></button>`).join('');
+    // 피그마: 첫 줄은 파랗게, 오른쪽에 학번 · 학년 반 (학번 5자리 = 학년 1 · 반 2 · 번호 2)
+    $('j-hits').innerHTML = hits.map((s, i) => `<button type="button" class="j-hit flex h-8 w-full items-center justify-between rounded-md px-3 text-left hover:bg-[#edf2ff] ${i ? '' : 'bg-[#edf2ff]'}" data-no="${esc(s.student_no)}"><span class="font-semibold">${esc(s.name)}</span><span class="text-xs text-[#707070]">${esc(s.student_no)}${s.student_no.length === 5 ? ` · ${s.student_no[0]}학년 ${Number(s.student_no.slice(1, 3))}반` : ''}</span></button>`).join('');
     $('j-hits').querySelectorAll('.j-hit').forEach((h) => h.addEventListener('click', () => { $('j-no').value = h.dataset.no; $('j-hits').classList.add('hidden'); $('j-subject').focus(); }));
   });
   // 편제표에 같은 이름의 과목이 있으면 교과(군)·학점을 미리 채운다 (띄어쓰기 차이 무시)
@@ -1393,18 +1480,18 @@ async function showSchool(errors, typed) {
       <p class="text-[#707070]">한 번만 넣으면 이 PC의 모든 작업에서 이어 써요. 나중에 언제든 고칠 수 있어요.</p></div></div>` : ''}
     ${errors?.length ? `<ul id="school-errors" class="mb-4 list-disc rounded-lg bg-[#fff0f0] p-3 pl-8 text-[#e03131]" role="alert">${errors.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
     ${first ? '<button type="button" class="tr-trigger" data-transfer>백업 복원 · 공유본 열기</button>' : ''}
-    <form id="school-form" class="grid grid-cols-2 items-start gap-4">
+    <form id="school-form" class="mx-auto grid max-w-[746px] grid-cols-2 items-start gap-4 pt-4">
       <div class="space-y-4 rounded-xl border border-[#e0e0e0] p-6"><h2>학교</h2>
         ${field('s-name', '학교 이름', v.name, 'placeholder="예: ○○고등학교" autocomplete="organization"')}
         ${select('s-kind', '학교 종류', r.kinds, v.kind)}
         ${select('s-office', '시·도 교육청', r.offices, v.office, '고르기')}
-        <fieldset><legend class="text-[12px] text-[#707070]">학년별 학급 수</legend><div class="mt-1 flex gap-2">
-          ${[0, 1, 2].map((i) => `<label class="flex items-center gap-1">${i + 1}학년<input id="s-classes-${i}" class="block w-16 text-right" inputmode="numeric" value="${esc(v.classes?.[i] ?? '')}"></label>`).join('')}</div></fieldset>
+        <fieldset><legend class="text-[12px] text-[#707070]">학년별 학급 수</legend><div class="mt-1 flex h-8 items-center rounded-lg bg-[#f0f0f0] px-3 text-[13px]">
+          ${[0, 1, 2].map((i) => `${i ? '<span class="px-1" aria-hidden="true">·</span>' : ''}<label class="flex items-center gap-1">${i + 1}학년<input id="s-classes-${i}" class="block min-h-6! w-6! bg-white/0! px-0! py-0! text-center" inputmode="numeric" value="${esc(v.classes?.[i] ?? '')}"></label>`).join('')}</div></fieldset>
         <div>${field('s-region', '우리 시·도에서 부르는 공동교육과정 이름', v.joint_region || r.regionNames[v.office] || '', 'placeholder="교육청을 고르면 채워져요"')}
-          <p class="mt-1 text-[12px] text-[#707070]">교육청을 고르면 그 시·도에서 쓰는 이름이 채워져요. 다르면 고쳐 주세요. 학생 자료의 공동교육과정 탭에 함께 보여요.</p></div>
+          <p class="mt-1 text-[12px] text-[#707070]">교육청을 고르면 그 시·도에서 쓰는 이름이 자동으로 채워져요. 다르면 고쳐 주세요.</p></div>
       </div>
       <div class="space-y-4 rounded-xl border border-[#e0e0e0] p-6"><div><h2>나이스 자료에 쓰는 값</h2>
-        <p class="mt-1 text-[12px] text-[#707070]">나이스 '학생명렬(양식파일)'에 적힌 값과 같게 적어요</p></div>
+        <p class="mt-1 text-[12px] text-[#707070]">나이스 "학생명렬(양식파일)"에 적힌 값과 같게 적어요</p></div>
         ${field('s-course', '과정', v.neis?.course)}${field('s-track', '계열', v.neis?.track)}${field('s-dept', '학과', v.neis?.dept)}
       </div>
     </form></section>`));
@@ -1486,25 +1573,26 @@ async function showWork() {
 
 // S2 수강신청 결과 올리기 — 상태: 파일 없음 / 읽는 중 / 읽기 성공 / 읽기 실패
 // S28 편제표와 맞춰 보기: 편제표에 없는 과목 / 학기가 다른 과목 / 편제표 선택 과목인데 신청 파일에 없는 과목
-function curriculumMatchBox(m) {
+function curriculumMatchBox(m, subjects) {
   if (!m) return '';
   const n = m.missing.length + m.otherSem.length + m.notEnrolled.length;
-  const head = `${m.entryYear}학년도 입학 편제표(${m.sems.join('·')})와 맞춰 보기`;
-  if (!n) return `<p id="enroll-curriculum" class="mb-4 rounded-lg bg-[#ebfbee] px-4 py-3 text-[#2f9e44]">● ${head}: 과목이 모두 맞아요.</p>`;
-  const list = (title, items) => (items.length ? `<p class="mt-2 font-semibold">${title} ${items.length}개</p><ul class="list-disc pl-5">${items.map((x) => `<li>${x}</li>`).join('')}</ul>` : '');
-  return `<div id="enroll-curriculum" class="mb-4 rounded-lg bg-[#fff8e6] px-4 py-3 text-sm"><p class="flex font-semibold"><span><span class="text-[#f59f00]">●</span> ${head}: 확인할 과목 ${n}개</span><a href="#/curriculum" class="ml-auto">편제표에서 보기</a></p>
-    <p class="text-[#707070]">과목 이름이 다르면 편제표나 수강신청 파일 한쪽을 고쳐 맞춰 주세요. 막지는 않아요.</p>
-    ${list('편제표에 없는 과목', m.missing.map(esc))}
-    ${list('편제표와 학기가 다른 과목', m.otherSem.map((x) => `${esc(x.name)} — 신청 ${x.asked}, 편제표 ${esc(x.plan)}`))}
-    ${list('편제표에는 있는데 신청 파일에 없는 선택 과목', m.notEnrolled.map((x) => `${esc(x.name)} (${esc(x.group)})`))}</div>`;
+  // 피그마 D4 '읽기 성공': 한 줄 알림 "편제표에 없는 과목이 있어요 · 물리학II (12명)" + 편제표에서 보기. 종류가 여럿이면 줄을 더한다
+  if (!n) return banner('ok', 'enroll-curriculum', `${m.entryYear}학년도 입학 편제표(${m.sems.join('·')})와 과목이 모두 맞아요.`);
+  const count = new Map((subjects ?? []).map((x) => [x.name, x.count]));
+  const lines = [
+    [m.missing, '편제표에 없는 과목이 있어요', (x) => `${esc(x)}${count.has(x) ? ` (${count.get(x)}명)` : ''}`],
+    [m.otherSem, '편제표와 학기가 다른 과목이 있어요', (x) => `${esc(x.name)} (신청 ${x.asked}, 편제표 ${esc(x.plan)})`],
+    [m.notEnrolled, '편제표 선택 과목인데 신청 파일에 없어요', (x) => `${esc(x.name)} (${esc(x.group)})`],
+  ].filter(([items]) => items.length).map(([items, title, one]) => `<p>${title} · ${items.map(one).join(', ')}</p>`).join('');
+  return banner('warn', 'enroll-curriculum', lines, '', '<a href="#/curriculum" class="ml-auto shrink-0 font-semibold">편제표에서 보기</a>');
 }
 
 // D4 공통: 앱 안 확인 창 (피그마 확인 창 모양). 확인하면 true
 function confirmBox({ id = 'confirm', title, lines = [], ok = '확인' }) {
   return new Promise((resolve) => {
     const dlg = el(`<div id="${id}-dialog" role="dialog" aria-modal="true" aria-labelledby="${id}-title" class="fixed inset-0 z-50 flex items-center justify-center bg-black/20">
-      <div class="w-[420px] rounded-xl border border-[#e0e0e0] bg-white p-6 shadow-xl"><h2 id="${id}-title" class="mb-3 text-[18px]">${esc(title)}</h2>
-        ${lines.map((l) => `<p class="mb-2 text-[#505768]">${esc(l)}</p>`).join('')}
+      <div class="w-[420px] rounded-xl border border-[#e0e0e0] bg-white p-6 shadow-xl"><h2 id="${id}-title" class="mb-3 text-[18px] font-bold">${esc(title)}</h2>
+        ${lines.map((l) => `<p class="mb-3 text-[#505768]">${esc(l)}</p>`).join('')}
         <div class="mt-5 flex justify-end gap-2"><button type="button" id="${id}-cancel" class="${btnGhost}">취소</button><button type="button" id="${id}-ok" class="${btn}">${esc(ok)}</button></div></div></div>`);
     document.body.append(dlg);
     const done = (v) => { dlg.remove(); document.removeEventListener('keydown', esc_); resolve(v); };
@@ -1518,14 +1606,20 @@ function confirmBox({ id = 'confirm', title, lines = [], ok = '확인' }) {
 const fileIcon = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true" class="text-[#707070]"><path d="M3.5 1.5h6l3 3v10h-9z M9.5 1.5v3h3"/></svg>';
 const uploadedAt = (iso) => { if (!iso) return ''; const t = new Date(iso); return `${t.getMonth() + 1}월 ${t.getDate()}일 ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')} 올림`; };
 const banner = (tone, id, title, sub = '', link = '') => {
-  const c = { ok: ['bg-[#ebfbee]', 'text-[#2f9e44]'], warn: ['bg-[#fff8e6]', 'text-[#f59f00]'], bad: ['bg-[#fff0f0]', 'text-[#e03131]'] }[tone];
-  return `<div ${id ? `id="${id}"` : ''} ${tone === 'bad' ? 'role="alert"' : ''} class="gyo-banner mb-4 flex items-start gap-3 rounded-lg ${c[0]} px-4 py-3"><span class="${c[1]}" aria-hidden="true">●</span>
+  const c = { ok: ['bg-[#ebfbee]', 'bg-[#2f9e44]'], warn: ['bg-[#fff8e6]', 'bg-[#f59f00]'], bad: ['bg-[#fff0f0]', 'bg-[#e03131]'] }[tone];
+  return `<div ${id ? `id="${id}"` : ''} ${tone === 'bad' ? 'role="alert"' : ''} class="gyo-banner mb-4 flex items-center gap-2 rounded-lg ${c[0]} px-4 py-2.5"><span class="h-2 w-2 shrink-0 rounded-full ${c[1]}" aria-hidden="true"></span>
     <div class="min-w-0 flex-1">${title}${sub ? `<div class="text-xs text-[#707070]">${sub}</div>` : ''}</div>${link}</div>`;
 };
+// 학생 자료 화면 틀 (피그마 D4): 판을 꽉 채우고, 긴 표는 판 안에서만 스크롤한다 (머리 줄은 위에 붙음). 안쪽 여백 기본 24
+const stuPage = (header, body, box = 'mx-6 mb-6 mt-6') => `<section class="gyo-full">${header}<div class="gyo-panel flex min-h-0 flex-1 flex-col ${box}">${body}</div></section>`;
+const stuTable = 'min-h-0 flex-1 overflow-auto rounded-xl border border-[#e0e0e0] [&::-webkit-scrollbar]:w-0'; // 시안처럼 스크롤 막대는 숨김 (휠로 움직임)
+const stuHead = 'text-left [&_th]:sticky [&_th]:top-0 [&_th]:z-[1] [&_th]:h-8 [&_th]:bg-[#f3f3f3] [&_th]:py-0!';
+const stuChevron = '<svg class="ml-auto shrink-0 text-[#707070]" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
+const stuSummary = 'flex h-12 cursor-pointer list-none items-center gap-2 px-4 [&::-webkit-details-marker]:hidden';
 // 파일 끌어다 놓기 (피그마 '올리기 전'): 놓은 파일 경로로 바로 올린다
-const dropZone = (id, emptyId, title, pickId, guide = '') => `<div id="${id}" class="flex min-h-[540px] flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#e0e0e0] p-6 text-center">
-    ${appearance.art('upload', 96)}<h2 id="${emptyId}" class="mt-2 text-[17px]">${title}</h2><p class="text-[#707070]">받은 파일을 그대로 올려요. 열을 지우거나 고칠 필요 없어요.</p>
-    <button id="${pickId}" class="${btn} mt-2">파일 고르기</button>${guide ? `<details class="mt-4 w-full max-w-[560px] text-left text-sm"><summary class="cursor-pointer text-center text-[#707070]">어떤 파일인지 예시 보기</summary>${guide}</details>` : ''}</div>`;
+const dropZone = (id, emptyId, title, pickId) => `<div id="${id}" class="m-2 flex [&_.gyo-art]:w-[125px]! min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#e0e0e0] p-6 text-center">
+    ${appearance.art('upload')}<h2 id="${emptyId}" class="mt-2 text-[17px]">${title}</h2><p class="mt-1 text-[#707070]">받은 파일을 그대로 올려요. 열을 지우거나 고칠 필요 없어요.</p>
+    <button id="${pickId}" class="${btn} mt-3">파일 고르기</button></div>`;
 function bindDrop(id, run) {
   const zone = document.getElementById(id);
   if (!zone) return;
@@ -1537,9 +1631,9 @@ function bindDrop(id, run) {
     if (f) run(window.gyojeom.pathOf(f), f.name);
   });
 }
-const readingView = (id, name) => `<div id="${id}" class="flex min-h-[540px] flex-col items-center justify-center gap-2" aria-live="polite"><h2 class="text-[17px]">읽는 중…</h2>
-    ${name ? `<p class="text-[#707070]">${esc(name)}</p>` : '<p class="text-[#707070]">파일을 고르면 바로 읽어요</p>'}
-    <div class="mt-2 h-1 w-[400px] overflow-hidden rounded bg-[#f0f0f0]"><div class="gyo-progress h-full w-1/3 rounded bg-[#4c6ef5]"></div></div></div>`;
+const readingView = (id, name) => `<div id="${id}" class="m-2 flex min-h-0 flex-1 flex-col items-center justify-center gap-2" aria-live="polite"><h2 class="text-[17px]">읽는 중…</h2>
+    ${name ? `<p class="mt-1 text-[#707070]">${esc(name)}</p>` : '<p class="mt-1 text-[#707070]">파일을 고르면 바로 읽어요</p>'}
+    <div class="mt-1 h-1 w-[400px] overflow-hidden rounded bg-[#f0f0f0]"><div class="gyo-progress h-full w-1/3 rounded bg-[#4c6ef5]"></div></div></div>`;
 
 // S2·D4 수강신청 결과 — 상태: 올리기 전(끌어다 놓기) / 읽는 중 / 읽기 성공 / 읽기 실패(문제가 있는 곳) / 다시 올리기 확인
 async function showEnroll(error, context, failedFile) {
@@ -1554,28 +1648,28 @@ async function showEnroll(error, context, failedFile) {
   if (error) {
     action = `<button id="enroll-pick" class="${btn}">다른 파일 고르기</button>`;
     body = `${banner('bad', 'enroll-error', `<p class="font-semibold text-[#141414]">파일을 읽지 못했어요 · ${esc(error)}</p>`, `${failedFile ? `${esc(failedFile)} · ` : ''}줄을 고친 파일을 다시 올리거나, 그 학생을 지우고 올려요`)}
-      ${context?.length ? `<h2 class="mb-2 mt-6">문제가 있는 곳</h2><div class="overflow-hidden rounded-xl border border-[#e0e0e0]"><table id="enroll-context" class="w-full">
-        <thead><tr class="bg-[#f3f3f3] text-left"><th class="px-4">줄</th><th class="pr-4">학번</th><th class="pr-4">이름</th><th>선택 과목</th></tr></thead>
-        <tbody>${context.map((r) => `<tr class="border-t ${r.bad ? 'bg-[#fff0f0]' : ''}"><td class="px-4 text-[#707070]">${r.row}</td>
-          <td class="whitespace-nowrap pr-4"><span class="${r.bad === '학번' ? 'rounded border border-[#e03131] px-2 py-0.5 text-[#e03131]' : ''}">${esc(r.no || '(비어 있음)')}</span></td><td class="whitespace-nowrap pr-4">${esc(r.name)}</td>
-          <td>${esc(r.picks.join(', '))}${r.bad && r.bad !== '학번' ? ` <span class="rounded border border-[#e03131] px-1 text-[#e03131]">${esc(r.bad)}: ${esc(r.badValue ?? '')}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${context?.length ? `<h2 class="mb-4">문제가 있는 곳</h2><div class="min-h-0 overflow-auto rounded-xl border border-[#e0e0e0]"><table id="enroll-context" class="w-full">
+        <thead class="${stuHead}"><tr><th class="w-[88px] px-4">줄</th><th class="w-[96px]">학번</th><th class="w-[128px]">이름</th><th class="pr-4">선택 과목</th></tr></thead>
+        <tbody class="[&_td]:h-10 [&_td]:py-1!">${context.map((r) => `<tr class="border-t ${r.bad ? 'bg-[#fff0f0]' : ''}"><td class="px-4 text-[#707070]">${r.row}</td>
+          <td class="whitespace-nowrap"><span class="${r.bad === '학번' ? '-ml-2 inline-block w-[96px] rounded border border-[#e03131] px-2 py-0.5 text-[#e03131]' : ''}">${esc(r.no || '(비어 있음)')}</span></td><td class="whitespace-nowrap">${esc(r.name)}</td>
+          <td class="pr-4">${esc(r.picks.join(', '))}${r.bad && r.bad !== '학번' ? ` <span class="rounded border border-[#e03131] px-1 text-[#e03131]">${esc(r.bad)}: ${esc(r.badValue ?? '')}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
       ${has ? `<p class="mt-4 text-sm text-[#707070]">이전에 올린 수강신청 결과(학생 ${s.students}명)는 그대로 있어요.</p>` : ''}`;
   } else if (!has) {
-    body = dropZone('enroll-drop', 'enroll-empty', '수강신청 결과 엑셀을 끌어다 놓아요', 'enroll-pick', appearance.sheet('enroll'));
+    body = dropZone('enroll-drop', 'enroll-empty', '수강신청 결과 엑셀을 끌어다 놓아요', 'enroll-pick');
   } else {
     action = `<button id="enroll-pick" class="${btnGhost}">다시 올리기</button>`;
     const groups = [...new Set(s.subjects.map((x) => x.group))];
     body = `<div class="mb-4 flex items-center gap-2">${fileIcon}<b>${esc(s.file)}</b><span class="text-xs text-[#707070]">${uploadedAt(s.at)}</span>
         <p id="enroll-summary" class="ml-auto text-[15px] font-semibold">학생 ${s.students}명 · 과목 ${s.subjects.length}개</p></div>
-      ${curriculumMatchBox(d.curriculumMatch)}
-      ${s.warnings.length ? banner('warn', 'enroll-warnings', `<p class="font-semibold">신청 과목 수 확인 ${s.warnings.length}건</p><p>묶음별로 선택한 과목 수를 확인하세요. 잘못된 신청은 원본에서 고친 뒤 다시 올려 주세요.</p><ul class="list-disc pl-5">${s.warnings.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`) : ''}
-      <div class="overflow-hidden rounded-xl border border-[#e0e0e0]"><table class="w-full">
-        <thead><tr class="bg-[#f3f3f3] text-left"><th class="px-4">과목</th><th class="px-4 text-right">신청 인원</th></tr></thead>
-        <tbody id="enroll-table">${groups.map((g) => `<tr class="enroll-group border-t bg-white"><td colspan="2" class="px-4 text-[12px] font-semibold text-[#141414]">${esc(g)}</td></tr>
+      ${curriculumMatchBox(d.curriculumMatch, s.subjects)}
+      ${s.warnings.length ? banner('warn', 'enroll-warnings', `<p class="font-semibold">신청 과목 수 확인 ${s.warnings.length}건</p><p>묶음별로 선택한 과목 수를 확인하세요. 잘못된 신청은 원본에서 고친 뒤 다시 올려 주세요.</p><ul class="max-h-24 list-disc overflow-auto pl-5">${s.warnings.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`) : ''}
+      <div class="${stuTable}"><table class="w-full">
+        <thead class="${stuHead}"><tr><th class="px-4">과목</th><th class="px-4 text-right">신청 인원</th></tr></thead>
+        <tbody id="enroll-table">${groups.map((g) => `<tr class="enroll-group border-t bg-white"><td colspan="2" class="h-8 px-4 py-0! text-[12px] font-semibold text-[#141414]">${esc(g)}</td></tr>
           ${s.subjects.filter((x) => x.group === g).map((x) => `<tr class="subject-row border-t"><td class="px-4 ${missing.has(x.name) ? 'text-[#f59f00]' : ''}">${esc(x.name)}</td><td class="px-4 text-right">${x.count}명</td></tr>`).join('')}`).join('')}</tbody></table></div>`;
   }
   action=(action||'')+`<button type="button" id="enroll-pair" class="${btnGhost}">두 학기 함께 올리기</button>`;
-  app.replaceChildren(el(`<section>${workHeader('학생 자료', { action })}<div class="gyo-panel">${body}</div></section>`));
+  app.replaceChildren(el(stuPage(workHeader('학생 자료', { action }), body)));
   document.getElementById('enroll-pair').onclick=async()=>{
     if(has&&!await confirmBox({id:'pair-replace',title:'두 학기 신청을 함께 바꿀까요?',lines:['두 파일에 없는 과목과 배정은 제외돼요. 같은 학번의 진급반을 유지해요.'],ok:'파일 선택'}))return;
     const res=await window.gyojeom.uploadPair(current.filePath);
@@ -1585,6 +1679,9 @@ async function showEnroll(error, context, failedFile) {
   const upload = async (given, name) => {
     if (has && !(await confirmBox({ id: 'reupload', title: '수강신청 결과를 다시 올릴까요?', lines: ['분반 수와 배정은 그대로 둬요.', '신청이 바뀐 학생만 "다시 확인 필요"로 보여요.'], ok: '다시 올리기' }))) return; // '지금 상태는 버전으로 남아요'는 버전 기능(D9) 뒤에 더한다
     document.getElementById('enroll-pick')?.setAttribute('disabled', '');
+    // 피그마 '읽는 중': 제목 줄의 다시 올리기는 흐리게 막아 둔다
+    if (!has) document.getElementById('enroll-pair')?.insertAdjacentHTML('beforebegin', `<button type="button" class="${btnGhost} text-[#adadad]" disabled>다시 올리기</button>`);
+    document.getElementById('enroll-pair')?.setAttribute('disabled', '');
     document.querySelector('#app .gyo-panel').innerHTML = readingView('enroll-reading', name);
     const res = await window.gyojeom.uploadEnroll(current.filePath, { path: given, confirmed: true });
     if (res.ok) renderSide();
@@ -1602,32 +1699,37 @@ async function showPromote(error) {
   const p = d.promote;
   const miss = p.enrollOnly.length + p.promoteOnly.length;
   const matched = p.file && !p.waiting;
-  const status = matched ? `<span class="${miss ? 'text-[#e03131]' : 'text-[#2f9e44]'}">${miss ? '' : '● '}<span id="promote-summary">짝 안 맞음 ${miss}명</span></span>` : '';
-  const action = !p.file ? '' : `<button id="promote-pick" class="${btnGhost}">${matched && miss ? '진급자료 다시 올리기' : '다시 올리기'}</button>`;
-  const read = banner('ok', '', `<p id="promote-waiting" class="font-semibold">진급자료 ${p.rows}명을 읽었어요</p>`, `${esc(p.file ?? '')} · ${uploadedAt(p.at)}`);
-  const table = (rows, wait) => `<div class="overflow-hidden rounded-xl border border-[#e0e0e0]"><table class="w-full">
-      <thead><tr class="bg-[#f3f3f3] text-left"><th class="px-4">${wait ? '이전 학번' : '지금 학번'}</th><th>이름</th><th class="text-right">${wait ? '진급반' : '새 반'}</th><th class="text-center">${wait ? '진급번호' : '새 번호'}</th><th class="text-center">${wait ? '진급학번' : '새 학번'}</th>${wait ? '<th class="text-center">짝</th>' : ''}</tr></thead>
-      <tbody id="promote-table">${rows.map((r) => `<tr class="border-t"><td class="px-4 text-[#707070]">${esc(r.no)}</td><td>${esc(r.name)}</td><td class="text-right">${r.cls ? `${r.cls}반` : '-'}</td><td class="text-center">${r.num ?? '-'}</td>
+  const status = matched ? `<span class="${miss ? 'text-[#e03131]' : 'text-[#2f9e44]'}">${miss ? '' : '<span class="mr-1.5 inline-block h-2 w-2 rounded-full bg-[#2f9e44] align-middle" aria-hidden="true"></span>'}<span id="promote-summary">짝 안 맞음 ${miss}명</span></span>` : '';
+  const board = p.file === '교점 진급반'; // 진급반 화면에서 정한 반을 그대로 가져온 경우 (lib/promotion.js)
+  const action = !p.file ? '' : `<button id="promote-pick" class="${btnGhost}">${matched && miss ? '진급자료 다시 올리기' : board ? '파일로 올리기' : '다시 올리기'}</button>`;
+  const read = board
+    ? banner('ok', '', `<p id="promote-waiting">교점 진급반에서 정한 반을 그대로 가져왔어요 <span class="ml-1 text-xs text-[#707070]">${uploadedAt(p.at).replace(/ 올림$/, '')}</span></p>`, '', '<a href="#/promote" class="ml-auto shrink-0 font-semibold">진급반에서 보기</a>')
+    : banner('ok', '', `<p id="promote-waiting" class="font-semibold">진급자료 ${p.rows}명을 읽었어요</p>`, `${esc(p.file ?? '')} · ${uploadedAt(p.at)}`);
+  // 칸 너비는 피그마 D4 (기다림 표: 진급반·진급번호·진급학번·짝 / 짝 맞은 표: 새 반·새 번호·새 학번)
+  const w = (wait) => (wait ? ['w-[80px]', 'w-[88px]', 'w-[88px]'] : ['w-[110px]', 'w-[52px]', 'w-[130px]']);
+  const table = (rows, wait, fill = true) => `<div class="${fill ? stuTable : 'overflow-hidden rounded-xl border border-[#e0e0e0]'}"><table class="w-full">
+      <thead class="${stuHead}"><tr><th class="w-[120px] px-4">${wait ? '이전 학번' : '지금 학번'}</th><th>이름</th><th class="${w(wait)[0]} text-center">${wait ? '진급반' : '새 반'}</th><th class="${w(wait)[1]} text-center">${wait ? '진급번호' : '새 번호'}</th><th class="${w(wait)[2]} text-center">${wait ? '진급학번' : '새 학번'}</th>${wait ? '<th class="w-[104px] text-center">짝</th>' : ''}</tr></thead>
+      <tbody id="promote-table">${rows.map((r) => `<tr class="border-t"><td class="px-4 text-[#707070]">${esc(r.no)}</td><td>${esc(r.name)}</td><td class="text-center">${r.cls ? `${r.cls}반` : '-'}</td><td class="text-center">${r.num ?? '-'}</td>
         <td class="text-center ${wait ? '' : 'font-semibold'}">${esc(r.newNo ?? '')}</td>${wait ? '<td class="text-center text-[#adadad]">기다림</td>' : ''}</tr>`).join('')}</tbody></table></div>`;
   let body;
   if (error) body = banner('bad', 'promote-error', `<p class="font-semibold">파일을 읽지 못했어요 · ${esc(error)}</p>`);
   else body = '';
-  if (!p.file) body += dropZone('promote-drop', 'promote-empty', '진급자료 엑셀을 끌어다 놓아요', 'promote-pick', appearance.sheet('promote'));
+  if (!p.file) body += dropZone('promote-drop', 'promote-empty', '진급자료 엑셀을 끌어다 놓아요', 'promote-pick');
   else if (p.waiting) {
     body += `${read}<div class="mb-4 flex items-center rounded-lg bg-[#f3f3f3] px-4 py-3"><span>수강신청 결과를 올리면 학번으로 저절로 짝지어요</span><a href="#/work/upload/enroll" class="ml-auto font-semibold">수강신청 결과 올리기</a></div>
       ${table(p.list.map((r) => ({ no: r.prev_no, name: r.name, cls: r.new_class, num: r.new_number, newNo: r.new_student_no })), true)}`;
   } else {
     const rows = d.students.filter((s) => s.new_class != null).map((s) => ({ no: s.student_no, name: s.name, cls: s.new_class, num: s.new_number, newNo: s.new_student_no }));
-    const card = (title, sub, list, hint) => `<div class="rounded-xl border border-[#e0e0e0]"><div class="border-b border-[#e0e0e0] px-4 py-3"><h2>${title}</h2><p class="text-xs text-[#707070]">${sub}</p></div>
-        ${list.length ? list.map((r) => `<div class="flex items-center gap-4 border-t border-[#e0e0e0] px-4 py-3 first:border-t-0"><span class="text-[#707070]">${esc(r.student_no)}</span> <b>${esc(r.name)}</b><span class="ml-auto text-xs text-[#707070]">${hint}</span></div>`).join('') : '<p class="px-4 py-3 text-[#adadad]">없어요</p>'}</div>`;
+    const card = (title, sub, list, hint) => `<div class="rounded-xl border border-[#e0e0e0]"><div class="border-b border-[#e0e0e0] px-4 pb-3 pt-4"><h2>${title}</h2><p class="mt-0.5 text-xs text-[#707070]">${sub}</p></div>
+        ${list.length ? list.map((r) => `<div class="flex items-center gap-4 border-t border-[#e0e0e0] px-4 py-3 first:border-t-0"><span class="w-[52px] text-[#707070]">${esc(r.student_no)}</span><b>${esc(r.name)}</b><span class="ml-auto text-xs text-[#707070]">${hint}</span></div>`).join('') : '<p class="px-4 py-3 text-[#adadad]">없어요</p>'}</div>`;
     body += miss
       ? `<div id="promote-miss" class="grid grid-cols-2 items-start gap-4">${card(`수강신청에만 있는 학생 ${p.enrollOnly.length}명`, '진급자료에 이 학번이 없어요', p.enrollOnly, '전학 왔거나 학번이 바뀌었을 수 있어요')}
           ${card(`진급자료에만 있는 학생 ${p.promoteOnly.length}명`, '수강신청 결과에 이 학번이 없어요', p.promoteOnly, '수강신청을 안 했을 수 있어요')}</div>
-        <p class="my-4 text-[#707070]">맞는 진급자료를 다시 올리면 바로 다시 짝지어요. <a class="fix-link" href="#/work/upload/enroll">수강신청 결과 보기</a></p>
-        <details class="rounded-lg bg-[#f3f3f3]"><summary class="cursor-pointer px-4 py-3 font-semibold text-[#2f9e44]">● 짝 맞은 학생 ${p.matched}명</summary><div class="p-2">${table(rows)}</div></details>`
+        <p class="my-4 text-[#707070]">맞는 진급자료를 다시 올리면 바로 다시 짝지어요.</p>
+        <details class="min-h-0 overflow-auto rounded-lg bg-[#f3f3f3]"><summary class="${stuSummary} font-semibold text-[#2f9e44]"><span class="h-2 w-2 rounded-full bg-[#2f9e44]" aria-hidden="true"></span>짝 맞은 학생 ${p.matched}명${stuChevron}</summary><div class="p-2">${table(rows, false, false)}</div></details>`
       : `${read}${table(rows)}`;
   }
-  app.replaceChildren(el(`<section>${workHeader('학생 자료', { status, action })}<div class="gyo-panel">${body}</div></section>`));
+  app.replaceChildren(el(stuPage(workHeader('학생 자료', { status, action }), body)));
   const upload = async (given, name) => {
     document.querySelector('#app .gyo-panel').innerHTML = readingView('promote-reading', name);
     const res = await window.gyojeom.uploadPromote(current.filePath, { path: given });
@@ -1642,86 +1744,110 @@ async function showPromote(error) {
 // 고르게 나눈 정원 (lib/sections.js evenSplit과 같은 규칙): 31명·2반 → "16, 15"
 const split = (count, n) => Array.from({ length: n }, (_, i) => Math.floor(count / n) + (i < count % n ? 1 : 0)).join(', ');
 
-const groupRow = (name, pick, from) => `<tr class="border-b" data-from="${esc(from)}">
-  <td class="py-1"><input class="gname w-full rounded border p-1" value="${esc(name)}" placeholder="예: 1학기 [택1]"></td>
-  <td class="text-right"><input class="gpick w-20 rounded border p-1 text-right" value="${esc(pick ?? '')}"></td></tr>`;
+// 피그마 '선택 묶음 고치기'(159:6481): 이름 128 · 택 · 고를 개수 48 · 오른쪽 과목 수. 새 묶음 줄은 옅은 파랑
+const groupRow = (name, pick, from) => `<tr class="border-t border-[#e0e0e0] ${from ? '' : 'bg-[#edf2ff]'}" data-from="${esc(from)}">
+  <td class="w-[152px] pl-4"><input class="gname w-[128px] font-bold" value="${esc(name)}" placeholder="예: 1학기 [택1]" aria-label="묶음 이름"></td>
+  <td class="w-[27px] text-[12px] text-[#707070]">택</td>
+  <td><input class="gpick w-12 font-bold" value="${esc(pick ?? '')}" aria-label="고를 개수"></td>
+  <td class="gcount pr-4 text-right text-[12px] text-[#707070]"></td></tr>`;
+// 묶음 이름에 '택'이 없으면 고를 개수를 붙여 보인다 (피그마 '2-1 A그룹 · 택2')
+const groupLabel = (name, pick) => (pick != null && !String(name).includes('택') ? `${name} · 택${pick}` : name);
 
+// 피그마 '/work/sections'(136:3032, 159:5932·6214·6481·6713): 위에 원하는 반 인원, 아래 선택 묶음마다 과목 줄이 있는 표 하나. 저장은 제목 줄 오른쪽
 async function showSections(saved = false) {
   if (!current) { location.hash = '#/'; return; }
   const d = await window.gyojeom.getWork(current.filePath);
   if (readFailed(d)) return;
   const s = d.sections;
   if (d.enroll.students === 0) {
-    app.replaceChildren(el(`<section>${workHeader('시간 묶음과 분반 수')}<p class="text-gray-500">먼저 <a class="fix-link" href="#/work/upload/enroll">수강신청 결과</a>를 올려 주세요.</p></section>`));
+    app.replaceChildren(el(`<section>${workHeader('분반')}<p class="text-gray-500">먼저 <a class="fix-link" href="#/work/upload/enroll">수강신청 결과</a>를 올려 주세요.</p></section>`));
     return;
   }
-  const num = 'w-20 rounded border p-1 text-right';
+  const mobileGroups = s.groups.some((g) => g.mobile);
+  const step = (id, k, label) => `<button type="button" class="gyo-step" data-step="${k}" data-for="${id}" aria-label="${label}">${k < 0 ? '−' : '+'}</button>`;
+  const subjectRows = (g) => s.subjects.filter((x) => x.group === g.group).map((x) => `<tr class="border-t border-[#e0e0e0]" data-id="${x.id}" data-count="${x.count}"><td class="pl-4">${esc(x.name)}</td><td class="text-right text-[#707070]">${x.count}명</td>
+      <td><div class="flex items-center justify-center">${step(x.id, -1, `${x.name} 분반 줄이기`)}<input id="sec-${x.id}" class="gyo-step-num" value="${esc(x.sections ?? '')}" aria-label="${esc(x.name)} 분반 수">${step(x.id, 1, `${x.name} 분반 늘리기`)}</div></td>
+      <td><input id="max-${x.id}" class="w-[176px]" value="${esc(x.max ?? (x.sections > 1 ? split(x.count, x.sections) : ''))}" placeholder="예: 15, 15" aria-label="${esc(x.name)} 분반별 정원"></td>
+      <td id="exp-${x.id}" class="pr-4 text-right"></td></tr>
+    <tr class="ow-row" hidden><td colspan="2"></td><td colspan="3" id="ow-${x.id}" class="pb-2 text-[12px]"></td></tr>`).join('');
+  const groupHead = (g, i) => `<tr class="gyo-sec-group border-t border-[#e0e0e0]"><td colspan="3" class="pl-4"><span class="grp-name text-[12px] font-bold">${esc(groupLabel(g.group, g.pick))}</span>
+      ${g.layout ? `<span class="plan-widths ml-2 text-[12px] text-[#4c6ef5]">${g.mobile ? esc(g.mobile.studentLoad ?? '통합 이동반') : g.layout.map((b, j) => `${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[j] ?? j + 1} ${b.width}교시${b.split ? ' (' + b.width / 2 + '+' + b.width / 2 + ')' : ''}`).join(' · ')}</span>` : ''}
+      ${g.mobile ? `<button type="button" class="ml-2 text-[12px] text-[#4c6ef5]" data-release="${g.mobile.sem}">통합 해제</button>` : ''}</td>
+    <td colspan="2" class="pr-4 text-right"><span id="bw-${i}" class="mr-2 text-[12px] text-[#e03131]"></span><label class="text-[12px] text-[#707070]">시간 묶음
+      <input id="blocks-${i}" ${g.mobile ? 'readonly' : ''} data-pick="${g.pick ?? ''}" class="gyo-sec-blocks ml-2" value="${esc(g.blocks ?? '')}"></label></td></tr>`;
   app.replaceChildren(el(`
-    <section>
-      ${workHeader('시간 묶음과 분반 수')}
-      <form id="sections-form" class="space-y-6 gyo-panel">
-        <table class="w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1">선택 묶음</th><th class="text-right">고를 개수</th><th class="text-right">시간 묶음 개수</th><th></th></tr></thead>
-          <tbody>${s.groups.map((g, i) => `<tr class="border-b"><td class="py-1">${esc(g.group)}
-            ${g.layout ? `<p class="plan-widths text-xs text-[#4c6ef5]">${g.mobile ? esc(g.mobile.studentLoad ?? '통합 이동반') : g.layout.map((b, j) => `${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[j] ?? j + 1} ${b.width}교시${b.split ? ' (' + b.width / 2 + '+' + b.width / 2 + ')' : ''}`).join(' · ')}</p>` : ''}</td><td class="text-right">${g.pick ?? '-'}</td>
-          <td class="text-right"><input id="blocks-${i}" ${g.mobile ? "readonly" : ""} data-pick="${g.pick ?? ''}" class="${num}" value="${esc(g.blocks ?? '')}"></td>
-          <td class="pl-2"><span id="bw-${i}" class="text-red-700"></span>${g.mobile ? `<button type="button" class="text-[#4c6ef5]" data-release="${g.mobile.sem}">통합 해제</button>` : ""}</td></tr>`).join('')}</tbody></table>
-        <label class="flex items-center gap-2 text-sm">원하는 반 인원
-          <select id="class-size" class="rounded border p-1"><option value="">직접 넣기</option>${Array.from({ length: 21 }, (_, i) => i + 15).map((v) =>
+    <section class="gyo-full">
+      ${workHeader('분반', { status: '<span id="sections-status"></span>', action: `<span id="notice" role="status" hidden></span>
+        <span class="sec-main"><button id="sections-save" form="sections-form" class="${btn}">저장</button></span>
+        <span class="sec-edit flex gap-2" hidden><button type="button" id="group-close" class="${btnGhost}">닫기</button><button type="button" id="group-save" class="${btn}">묶음 저장</button></span>` })}
+      <form id="sections-form" class="gyo-sec flex min-h-0 flex-1 flex-col px-6 py-4">
+        <div class="mb-4 flex h-8 shrink-0 items-center gap-3"><label for="class-size" class="font-semibold">원하는 반 인원</label>
+          <select id="class-size" class="w-[112px]"><option value="">직접 넣기</option>${Array.from({ length: 21 }, (_, i) => i + 15).map((v) =>
             `<option value="${v}" ${String(s.classSize ?? '') === String(v) ? 'selected' : ''}>${v}명</option>`).join('')}</select>
-          <span class="text-gray-500">고르면 과목마다 분반 수와 분반별 정원이 채워져요. 채운 뒤에도 고칠 수 있어요.</span></label>
-        <table class="w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1">과목</th><th class="text-right">신청</th><th class="text-right">분반 수</th><th class="text-right">분반별 정원</th><th class="text-right">예상 반 인원</th><th></th></tr></thead>
-        <tbody>${s.subjects.map((x) => `<tr class="border-b" data-id="${x.id}" data-count="${x.count}"><td class="py-1">${esc(x.name)}</td><td class="text-right">${x.count}</td>
-          <td class="text-right"><input id="sec-${x.id}" class="${num}" value="${esc(x.sections ?? '')}"></td>
-          <td class="text-right"><input id="max-${x.id}" class="w-28 rounded border p-1 text-right" value="${esc(x.max ?? (x.sections > 1 ? split(x.count, x.sections) : ''))}" placeholder="예: 15, 15"></td>
-          <td id="exp-${x.id}" class="text-right"></td><td id="ow-${x.id}" class="pl-2 text-red-700"></td></tr>`).join('')}</tbody></table>
-        <div class="save-line"><button id="sections-save" class="${btn}">저장</button>
-          <span id="notice" role="status" hidden></span></div>
+          <span class="text-[12px] text-[#707070]">고르면 과목마다 분반 수와 정원이 채워져요</span>
+          ${mobileGroups ? '' : '<button type="button" id="group-open" class="ml-auto font-semibold">선택 묶음 고치기</button>'}</div>
+        <div id="sections-card" class="min-h-0 flex-1 overflow-y-auto rounded-xl border border-[#e0e0e0]">
+          <table class="w-full table-fixed"><thead><tr><th class="pl-4 text-left">과목</th><th class="w-16 text-right">신청</th><th class="w-[120px] text-center">분반 수</th><th class="w-[188px] text-left">분반별 정원</th><th class="w-24 pr-4 text-right">예상 반 인원</th></tr></thead>
+          <tbody>${s.groups.map((g, i) => groupHead(g, i) + subjectRows(g)).join('')}</tbody></table></div>
       </form>
-      <details id="group-edit" class="mt-4 gyo-panel">
-        <summary class="cursor-pointer font-semibold">선택 묶음 고치기 <span class="text-sm font-normal text-gray-500">파일의 묶음 표시가 틀렸거나 없을 때</span></summary>
-        <table class="mt-3 w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1">묶음 이름</th><th class="text-right">고를 개수</th></tr></thead>
-          <tbody id="group-rows">${s.groups.map((g) => groupRow(g.group, g.pick, g.group)).join('')}</tbody></table>
-        <button type="button" id="group-add" class="${btnGhost} mt-2 text-sm">묶음 더하기</button>
-        <p class="mt-4 text-sm text-gray-500">과목마다 들어갈 묶음</p>
-        <div class="mt-1 grid grid-cols-2 gap-x-6 gap-y-1 text-sm">${s.subjects.map((x) => `<label class="flex items-center justify-between gap-2"><span>${esc(x.name)}</span>
-          <select id="gsel-${x.id}" data-group="${esc(x.group)}" class="rounded border p-0.5"></select></label>`).join('')}</div>
-        <button type="button" id="group-save" class="${btn} mt-4">묶음 저장</button>
-      </details>
+      <div id="group-edit" class="gyo-sec grid min-h-0 flex-1 grid-cols-2 items-start gap-4 overflow-y-auto px-6 pb-4 pt-6" hidden>
+        <div class="rounded-xl border border-[#e0e0e0]"><div class="border-b border-[#e0e0e0] p-4"><h2>선택 묶음</h2><p class="text-[12px] text-[#707070]">이름과 고를 개수를 고쳐요</p></div>
+          <table class="w-full"><tbody id="group-rows">${s.groups.map((g) => groupRow(g.group, g.pick, g.group)).join('')}</tbody></table>
+          <div class="border-t border-[#e0e0e0] p-4"><button type="button" id="group-add" class="inline-flex h-8 items-center rounded-lg bg-[#f0f0f0] px-3 font-semibold hover:bg-[#e0e0e0]">묶음 더하기</button></div></div>
+        <div class="rounded-xl border border-[#e0e0e0]"><div class="border-b border-[#e0e0e0] p-4"><h2>과목마다 묶음</h2><p class="text-[12px] text-[#707070]">파일의 묶음이 틀렸으면 여기서 옮겨요</p></div>
+          ${s.subjects.map((x) => `<label class="gyo-gsel flex min-h-11 items-center justify-between gap-2 border-t border-[#e0e0e0] pl-4 pr-4 first-of-type:border-t-0"><span><span class="gsel-name">${esc(x.name)}</span><span class="gsel-file block text-[12px] text-[#707070]" data-file="${esc(x.file_group ?? x.group)}"></span></span>
+            <select id="gsel-${x.id}" data-group="${esc(x.group)}" class="w-[144px] shrink-0"></select></label>`).join('')}</div>
+      </div>
     </section>`));
   // S18: 묶음 표의 줄 번호로 과목의 묶음을 고른다 (이름을 고쳐도 고른 것이 따라감)
-  if (s.groups.some((g) => g.mobile)) document.getElementById('group-edit').hidden = true;
   for (const b of document.querySelectorAll('[data-release]')) b.onclick = async () => {
     const res = await window.gyojeom.releasePlan(current.filePath, Number(b.dataset.release));
-    if (res.error) showErrors(b, 'sections-errors', [res.error]);
+    if (res.error) showErrors(document.getElementById('sections-card'), 'sections-errors', [res.error]);
     if (res.ok) showSections(true);
   };
   const rows = () => [...document.querySelectorAll('#group-rows tr')];
   const nameOf = (r) => r.querySelector('.gname').value.trim();
   const fillGroupSelects = () => {
+    const used = rows().map(() => 0);
     for (const x of s.subjects) {
       const sel = document.getElementById(`gsel-${x.id}`);
       const cur = sel.value !== '' ? sel.value : String(rows().findIndex((r) => r.dataset.from === sel.dataset.group));
       sel.innerHTML = rows().map((r, i) => `<option value="${i}" ${String(i) === cur ? 'selected' : ''}>${esc(nameOf(r) || `(이름 없음 ${i + 1})`)}</option>`).join('');
+      used[Number(sel.value)]++;
+      // 피그마: 파일과 다른 묶음으로 옮긴 과목은 굵게 + '파일: 원래 묶음'
+      const file = sel.closest('label').querySelector('.gsel-file');
+      const moved = nameOf(rows()[Number(sel.value)]) !== file.dataset.file;
+      file.textContent = moved ? `파일: ${file.dataset.file}` : '';
+      sel.closest('label').querySelector('.gsel-name').classList.toggle('font-bold', moved);
+      sel.classList.toggle('font-bold', moved);
     }
+    rows().forEach((r, i) => { r.querySelector('.gcount').textContent = `과목 ${used[i]}개`; });
   };
   fillGroupSelects();
   if (saved) {
     ui.saved('변경 사항을 저장했어요.', 'sections-saved');
     renderSide(d);
   }
+  const editing = (on) => {
+    for (const [sel, show] of [['#sections-form', !on], ['#group-edit', on], ['.sec-main', !on], ['.sec-edit', on], ['#sections-status', !on]]) document.querySelector(sel).hidden = !show;
+  };
+  document.getElementById('group-open')?.addEventListener('click', () => editing(true));
+  document.getElementById('group-close').addEventListener('click', () => editing(false));
   document.getElementById('group-rows').addEventListener('input', fillGroupSelects);
+  document.getElementById('group-edit').addEventListener('change', fillGroupSelects);
   document.getElementById('group-add').addEventListener('click', () => {
     document.getElementById('group-rows').insertAdjacentHTML('beforeend', groupRow('', '', ''));
     fillGroupSelects();
   });
-  document.getElementById('group-save').addEventListener('click', async (event) => {
-    const button = event.currentTarget;
+  document.getElementById('group-save').addEventListener('click', async () => {
     const input = {
       groups: rows().map((r) => ({ from: r.dataset.from || null, name: nameOf(r), pick: r.querySelector('.gpick').value.trim() })),
       subjects: s.subjects.map((x) => ({ id: x.id, group: nameOf(rows()[Number(document.getElementById(`gsel-${x.id}`).value)]) })),
     };
-    const res = await window.gyojeom.saveGroups(current.filePath, input);
-    if (res.errors) showErrors(button, 'group-errors', res.errors);
+    // 피그마 '묶음 바꿈 확인'(159:6713). '지금 상태는 버전으로 남아요'는 바꾸기 전 자동 버전 저장이 생기면 더한다
+    if (s.hasResult && !(await confirmBox({ id: 'groups-change', title: '선택 묶음을 바꿀까요?', lines: ['분반 수는 그대로 둬요.', '시간 묶음 배치와 학생 배정은 지워져요.'], ok: '바꾸기' }))) return;
+    const res = await window.gyojeom.saveGroups(current.filePath, { ...input, confirmed: s.hasResult });
+    if (res.errors) showErrors(document.querySelector('#group-edit > div'), 'group-errors', res.errors);
     else if (res.ok) showSections(true);
   });
   const recalc = (highlight = false) => {
@@ -1729,6 +1855,8 @@ async function showSections(saved = false) {
       const v = Number(document.getElementById(`blocks-${i}`).value);
       document.getElementById(`bw-${i}`).textContent = g.layout ? (v === g.blocks ? '' : '개수를 바꾸면 추천 폭이 해제돼요') : g.pick != null && v && v < g.pick ? `고를 개수(${g.pick})보다 적음` : '';
     });
+    let over = 0;
+    let off = 0;
     for (const x of s.subjects) {
       const n = Number(document.getElementById(`sec-${x.id}`).value);
       const caps = document.getElementById(`max-${x.id}`).value.trim().split(/[\s,·]+/).filter(Boolean).map(Number);
@@ -1739,9 +1867,21 @@ async function showSections(saved = false) {
         estimate.textContent = next;
         if (highlight && next) ui.flash(estimate);
       }
-      document.getElementById(`ow-${x.id}`).textContent = !(n > 0 && caps.length && total) ? ''
-        : total < x.count ? `정원 넘침 · ${x.count - total}자리 더 필요` : caps.length > 1 && total > x.count ? `정원 합 ${total}명 (신청 ${x.count}명)` : '';
+      const full = n > 0 && caps.length && total && total < x.count;
+      const differ = !full && n > 0 && caps.length > 1 && total > x.count;
+      over += full ? 1 : 0;
+      off += differ ? 1 : 0;
+      estimate.classList.toggle('text-[#e03131]', !!full);
+      estimate.classList.toggle('font-semibold', !!full);
+      document.getElementById(`max-${x.id}`).classList.toggle('font-bold', !auto.has(x.id));
+      const ow = document.getElementById(`ow-${x.id}`);
+      ow.textContent = full ? `정원 넘침 · ${x.count - total}자리 더 필요` : differ ? `정원 합 ${total}명 · 신청 ${x.count}명과 ${total - x.count}명 달라요` : '';
+      ow.className = `pb-2 text-[12px] ${full ? 'text-[#e03131]' : 'text-[#f59f00]'}`;
+      ow.parentElement.hidden = !ow.textContent;
     }
+    const st = document.getElementById('sections-status');
+    st.textContent = over ? `넘치는 과목 ${over}` : off ? `정원 합이 다른 과목 ${off}` : '';
+    st.className = over ? 'text-[#e03131]' : 'text-[#f59f00]';
   };
   // S16: 정원 칸은 분반 수에 맞춰 고르게 나눈 값으로 미리 채운다. 직접 고친 칸은 그대로 둔다.
   const auto = new Set(s.subjects.filter((x) => x.max == null).map((x) => x.id));
@@ -1763,6 +1903,14 @@ async function showSections(saved = false) {
     }
     recalc(true);
   });
+  // 피그마 분반 수 칸: − 숫자 + (숫자 칸은 그대로 고칠 수 있음)
+  document.getElementById('sections-form').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-step]');
+    if (!b) return;
+    const input = document.getElementById(`sec-${b.dataset.for}`);
+    input.value = Math.max(0, Number(input.value || 0) + Number(b.dataset.step));
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   recalc();
   document.getElementById('sections-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -1772,101 +1920,169 @@ async function showSections(saved = false) {
       subjects: s.subjects.map((x) => ({ id: x.id, sections: document.getElementById(`sec-${x.id}`).value.trim(), max: document.getElementById(`max-${x.id}`).value.trim() })),
     };
     const res = await window.gyojeom.saveSections(current.filePath, input);
-    if (res.errors) showErrors(e.target.querySelector('.save-line'), 'sections-errors', res.errors); // 넣은 값은 그대로 둔다
+    if (res.errors) showErrors(document.getElementById('sections-card'), 'sections-errors', res.errors); // 넣은 값은 그대로 둔다
     else if (res.ok) showSections(true);
   });
 }
 
-// S5 분반을 시간 묶음에 놓기 — 상태: 편성 전 / 계산 중 / 결과 있음
-async function showBlocks(error) {
+// S5 분반을 시간 묶음에 놓기 — 상태: 편성 전 / 계산 중 / 결과 있음 / 막히는 학생 있음 / 손으로 놓기(S17)
+// 피그마 '/work/blocks'(136:3268, 160:8191·8305·8537): 위 칩으로 선택 묶음을 고르고, 시간 묶음마다 카드 하나
+async function showBlocks(error, pin = false) {
   if (!current) { location.hash = '#/'; return; }
   const d = await window.gyojeom.getWork(current.filePath);
   if (readFailed(d)) return;
   const b = d.blocks;
   const ready = d.sections.subjects.some((x) => x.sections);
-  const result = b.placed
-    ? b.groups.map((g) => `
-      <h2 class="mt-4 font-semibold">${esc(g.group)} <span class="text-sm font-normal ${g.blocked ? 'text-red-700' : 'text-green-700'}">시간이 겹쳐 막히는 학생 ${g.blocked}명</span></h2>
-      <div class="mt-2 grid gap-2 ${GRID_COLS[g.blocks.length] ?? 'grid-cols-12'}">
-        ${g.blocks.map((blk) => `<div class="rounded border"><div class="border-b bg-gray-100 p-1 text-center font-semibold">${blk.name}</div>
-          <ul class="p-1 text-xs">${blk.sections.map((x) => `<li class="py-0.5">${esc(x)}</li>`).join('')}</ul></div>`).join('')}
-      </div>`).join('')
-    : `<p id="blocks-empty" class="text-gray-500">${ready ? '아직 편성하지 않았어요.' : '먼저 <a class="fix-link" href="#/work/sections">시간 묶음 개수와 분반 수</a>를 넣어 주세요.'}</p>`;
+  if (sectionTab >= b.groups.length) sectionTab = 0;
+  const g0 = b.groups[sectionTab];
+  const blocked = b.groups.reduce((a, g) => a + (g.blocked ?? 0), 0);
+  // 분반 이름(예: '경제 1반 (1~2교시)')으로 인원·정원 찾기
+  const key = (grp, name) => `${grp}|${name.replace(/ \([^)]*\)$/, '')}`;
+  const load = new Map(d.headcount.flatMap((h) => h.rows.flatMap((r) => r.cells.flat().map((c) => [key(h.group, `${r.subject} ${c.index}반`), c.n]))));
+  const cap = new Map(d.assign.sections.map((x) => [key(x.group, `${x.subject} ${x.index}반`), x.max]));
+  const count = (grp, name) => (load.has(key(grp, name)) ? `${load.get(key(grp, name))}명` : '');
+  const over = (grp, name) => cap.get(key(grp, name)) != null && load.get(key(grp, name)) > cap.get(key(grp, name));
+  const label = (g) => groupLabel(g.group, d.sections.groups.find((x) => x.group === g.group)?.pick);
+  const card = (g, blk) => `<div class="rounded-xl border border-[#e0e0e0]"><div class="flex h-[46px] items-center justify-between gap-2 border-b border-[#e0e0e0] px-4"><h3 class="shrink-0 text-[15px] font-bold">${esc(blk.name)}</h3><span class="truncate text-[12px] text-[#707070]">${esc(label(g))} · 분반 ${blk.sections.length}개</span></div>
+    <ul class="flex flex-col gap-2 p-3">${blk.sections.map((x) => `<li class="flex h-9 items-center justify-between gap-2 rounded-lg bg-[#f3f3f3] px-3"><span>${esc(x)}</span><span class="text-[12px] ${over(g.group, x) ? 'text-[#e03131]' : 'text-[#707070]'}">${count(g.group, x)}</span></li>`).join('')}</ul></div>`;
+  const warn = b.placed && g0?.blocked ? banner('bad', 'blocks-blocked', `<p>${esc(g0.group)}: 시간이 겹쳐 막히는 학생이 ${g0.blocked}명 있어요</p>`, '', pin ? '' : '<button type="button" class="pin-open shrink-0 font-semibold">손으로 놓기</button>') : '';
+  const right = !ready || !g0 || g0.mobile ? ''
+    : pin ? '<span class="ml-auto text-[12px] text-[#707070]">자동 편성은 손으로 놓은 분반을 그대로 둬요</span><button type="button" id="pin-close" class="text-[12px] font-semibold">카드로 보기</button>'
+    : warn ? '' : '<button type="button" id="pin-open" class="pin-open ml-auto font-semibold">손으로 놓기</button>';
+  const pinTable = !g0 || g0.mobile ? '<p class="text-[#707070]">통합 이동반은 타임 추천에서 바꿔요.</p>'
+    : `<div id="pin-box" class="min-h-0 flex-1 overflow-y-auto rounded-xl border border-[#e0e0e0]"><table class="gyo-sec-table w-full table-fixed"><thead><tr><th class="pl-4 text-left">분반</th><th class="w-32 text-left">선택 묶음</th><th class="w-[176px] text-left">시간 묶음</th><th class="w-20 pr-4 text-right">인원</th></tr></thead>
+      <tbody>${g0.list.map((x) => `<tr class="border-t border-[#e0e0e0]"><td class="pl-4 ${x.pinned ? 'font-bold' : ''}">${esc(x.name)}</td><td class="text-[#707070]">${esc(g0.group)}</td>
+        <td><select id="pin-${x.id}" data-id="${x.id}" class="w-[160px] ${x.pinned ? 'font-semibold' : 'text-[#707070]'}" aria-label="${esc(x.name)} 시간 묶음">
+          <option value="">자동${!x.pinned && x.block ? ` (${g0.blocks[x.block - 1].name})` : ''}</option>
+          ${g0.blocks.map((blk, i) => `<option value="${i + 1}" ${x.pinned && x.block === i + 1 ? 'selected' : ''}>${blk.name}</option>`).join('')}</select></td>
+        <td class="pr-4 text-right">${count(g0.group, x.name)}</td></tr>`).join('')}</tbody></table></div>`;
+  const panels = b.groups.map((g, i) => `<section class="blk-group" ${i === sectionTab ? '' : 'hidden'}><h2 class="sr-only">${esc(g.group)} 시간이 겹쳐 막히는 학생 ${g.blocked ?? 0}명</h2>
+      ${pin ? '' : `<div class="grid grid-cols-3 items-start gap-3">${g.blocks.map((blk) => card(g, blk)).join('')}</div>`}</section>`).join('');
+  // 점은 글자(●) 대신 동그라미로 그린다 (글꼴에 따라 제목 줄이 높아짐)
+  const status = b.placed ? `<span class="inline-flex items-center gap-1.5 ${blocked ? 'text-[#e03131]' : 'text-[#2f9e44]'}"><span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"></span>막히는 학생 ${blocked}명</span>` : '';
   app.replaceChildren(el(`
-    <section>
-      ${workHeader('분반을 시간 묶음에 놓기')}
-      <div class="gyo-panel">
-        <button id="blocks-run" class="${btn}" ${ready ? '' : 'disabled'}>${b.placed ? '다시 자동 편성' : '자동 편성'}</button>
-        <span id="blocks-status" class="ml-2 text-gray-500"></span>
-        ${error ? `<p id="blocks-error" class="mt-4 rounded bg-red-50 p-3 text-red-700" role="alert">${esc(error)}</p>` : ''}
-        <div id="blocks-result">${result}${b.placed ? '' : appearance.schedule()}</div>
-        ${ready && b.groups.some((g) => !g.mobile) ? `
-        <details id="pin-box" class="mt-6" ${b.groups.some((g) => g.list.some((x) => x.pinned)) ? 'open' : ''}>
-          <summary class="cursor-pointer font-semibold">손으로 놓기 <span class="text-sm font-normal text-gray-500">고른 분반은 자동 편성이 건드리지 않아요</span></summary>
-          ${b.groups.filter((g) => !g.mobile).map((g) => `
-          <h3 class="mt-3 text-sm font-semibold">${esc(g.group)}</h3>
-          <div class="mt-1 grid grid-cols-3 gap-x-4 gap-y-1 text-sm">${g.list.map((x) => `
-            <label class="flex items-center justify-between gap-2"><span>${esc(x.name)}</span>
-              <select id="pin-${x.id}" data-id="${x.id}" class="rounded border p-0.5 ${x.pinned ? 'font-semibold' : 'text-gray-500'}">
-                <option value="">자동${!x.pinned && x.block ? ` (${g.blocks[x.block - 1].name})` : ''}</option>
-                ${g.blocks.map((blk, i) => `<option value="${i + 1}" ${x.pinned && x.block === i + 1 ? 'selected' : ''}>${blk.name}</option>`).join('')}
-              </select></label>`).join('')}</div>`).join('')}
-        </details>` : ''}
+    <section class="gyo-full">
+      ${workHeader('분반', { status, action: `<button id="blocks-run" class="${btnGhost} disabled:border-transparent disabled:bg-[#f0f0f0] disabled:text-[#adadad]" ${ready ? '' : 'disabled'}>${b.placed && !pin ? '다시 자동 편성' : '자동 편성'}</button>` })}
+      <div id="blocks-result" class="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-4">
+        ${error ? `<p id="blocks-error" class="mb-4 rounded-lg bg-[#fff0f0] p-3 text-[#e03131]" role="alert">${esc(error)}</p>` : ''}
+        ${ready && b.groups.length ? groupChips(b.groups.map((g) => g.group), right) : ''}
+        ${warn}
+        ${b.placed ? panels : ''}
+        ${pin && ready ? pinTable : b.placed ? '' : `<p id="blocks-empty" class="text-gray-500">${ready ? '아직 편성하지 않았어요.' : '먼저 <a class="fix-link" href="#/work/sections">시간 묶음 개수와 분반 수</a>를 넣어 주세요.'}</p>${appearance.schedule()}`}
       </div>
     </section>`));
+  app.querySelectorAll('.sec-chip').forEach((c) => c.addEventListener('click', () => { sectionTab = Number(c.dataset.tab); showBlocks(undefined, pin); }));
+  app.querySelectorAll('.pin-open').forEach((c) => c.addEventListener('click', () => showBlocks(undefined, true)));
+  document.getElementById('pin-close')?.addEventListener('click', () => showBlocks());
   document.getElementById('pin-box')?.addEventListener('change', async (e) => {
     const res = await window.gyojeom.setBlock(current.filePath, Number(e.target.dataset.id), e.target.value ? Number(e.target.value) : null);
     if (res.ok) renderSide();
-    showBlocks(res.error);
+    showBlocks(res.error, true);
   });
   document.getElementById('blocks-run').addEventListener('click', async (e) => {
+    // 피그마 '계산 중'(160:8191): 가운데 글 두 줄과 막대, 단추는 잠깐 회색
     e.target.disabled = true;
-    document.getElementById('blocks-status').innerHTML = `<span class="gyo-loading">${appearance.art('arrange', 48)}계산 중…</span>`;
+    e.target.textContent = '자동 편성';
+    document.getElementById('title-status')?.remove();
+    document.getElementById('blocks-result').innerHTML = `<div id="blocks-busy" role="status" class="flex flex-1 flex-col items-center justify-center"><p class="text-[17px] font-bold">계산 중…</p>
+      <p class="mt-2 text-[#707070]">분반 ${b.groups.reduce((a, g) => a + g.list.length, 0)}개를 시간 묶음에 놓고 있어요</p>
+      <div class="mt-4 h-1 w-[400px] overflow-hidden rounded bg-[#f0f0f0]"><div class="gyo-progress h-1 w-2/5 bg-[#4c6ef5]"></div></div></div>`;
     const res = await window.gyojeom.placeBlocks(current.filePath);
     if (res.ok) renderSide();
-    showBlocks(res.error);
+    showBlocks(res.error, pin);
   });
 }
 
-// S6 학생 배정 — 상태: 배정 전 / 미배정 0명(초록) / 미배정 있음(빨강)
+// 미배정 이유를 시안의 꼬리표·문장으로 (배정·미배정 화면이 같이 쓴다). 빨강=시간 겹침·분반 없음, 노랑=정원 참·다시 확인
+function unassignedWhy(x) {
+  if (x.reason.startsWith('다시 확인')) return { kind: 'recheck', tag: '다시 확인 필요', chip: '다시 확인', tone: 'as-warn', text: x.reason.replace('다시 확인 필요 · ', '') };
+  if (x.reason.endsWith('시간 겹침')) return { kind: 'clash', tag: '시간 겹침', chip: '시간 겹침', tone: 'as-bad', text: `${x.subject} 분반이 모두 ${x.reason.split(' ↔ ')[1].replace(/ 시간 겹침$/, '')} 수업과 시간이 겹쳐요` };
+  if (x.reason.endsWith('꽉 참')) return { kind: 'full', tag: '정원 참', chip: '정원 참', tone: 'as-warn', text: `${x.subject} 분반이 모두 정원이 찼어요` };
+  return { kind: 'none', tag: '분반 없음', chip: '분반 없음', tone: 'as-bad', text: '열린 분반이 없어요. 분반 수를 넣어 주세요' };
+}
+
+// S6 학생 배정 (피그마 /work/assign 4개) — 상태: 배정 전 / 배정하는 중 / 미배정 있음(왼쪽 목록 + 오른쪽 옮길 분반) / 미배정 0명(학번으로 옮기기 + 분반 인원)
 async function showAssign(error, move) {
   if (!current) { location.hash = '#/'; return; }
+  if (typeof move === 'string') move = { no: move }; // 찾기 창(Ctrl K)은 학번만 넘긴다
   const d = await window.gyojeom.getWork(current.filePath);
   if (readFailed(d)) return;
-  const a = d.assign;
-  const top = a.done
-    ? `<p id="assign-unassigned" class="text-lg font-semibold ${a.unassigned ? 'text-red-700' : 'text-green-700'}">미배정 ${a.unassigned}명</p>`
-    : `<p id="assign-empty" class="text-gray-500">${d.blocks.placed ? '아직 배정하지 않았어요.' : '먼저 <a class="fix-link" href="#/work/blocks">분반을 시간 묶음에 놓아 주세요.</a>'}</p>`;
-  const table = a.done
-    ? `<table class="mt-4 w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1">선택 묶음</th><th>과목</th><th>반</th><th>시간</th><th class="text-right">인원</th><th class="text-right">최대</th></tr></thead>
-       <tbody id="assign-table">${a.sections.map((x) => `<tr class="border-b" data-section="${x.id}" data-subject="${x.subject_id}" data-load="${x.load}"><td class="py-1">${esc(x.group)}</td><td>${esc(x.subject)}</td><td>${x.index}반</td><td>${x.block ?? '-'}</td><td class="text-right">${x.load}</td><td class="text-right">${x.max ?? '-'}</td></tr>`).join('')}</tbody></table>`
-    : '';
-  app.replaceChildren(el(`
-    <section>
-      ${workHeader('학생 배정')}
-      <div class="gyo-panel">
-        <button id="assign-run" class="${btn}" ${d.blocks.placed ? '' : 'disabled'}>${a.done ? '다시 배정' : '학생 배정'}</button>
-        <span id="assign-status" class="ml-2 text-gray-500"></span>
-        ${error ? `<p id="assign-error" class="mt-4 rounded bg-red-50 p-3 text-red-700" role="alert">${esc(error)}</p>` : ''}
-        <div class="mt-4">${top}</div>
-        ${(a.coverage||[]).map(r=>`<p class="mt-2 text-sm" data-mixed-audit>${esc(r.group)} · ${r.times}교시 이수 ${r.complete}/${r.total}명 · 빈 교시 발생 ${r.gaps}명 · 중복 ${r.overlaps}명 · 정원 초과 ${r.over}분반${r.missingCaps?' · 정원 미입력 '+r.missingCaps+'분반':''}</p>`).join('')}
-        ${a.done ? `<form id="move-form" class="mt-4 rounded border p-4">
+  const a = d.assign, u = a.done ? d.unassigned : [];
+  // 고른 미배정 학생: 미배정 화면·찾기 창에서 넘어온 학생, 없으면 첫 학생. 미배정이 아닌 학생을 찾았으면 학번 옮기기로
+  const pick = move?.no ? u.find((x) => x.student_no === move.no && (!move.subject || x.subject === move.subject)) : u[0];
+  const plan = pick ? await window.gyojeom.getStudentPlan(current.filePath, pick.student_no) : null;
+  const row = plan?.rows?.find((r) => r.section_id == null && r.subject === pick.subject && r.group === pick.group);
+  const n = (o) => parseInt(o.label, 10);
+  const full = (o) => o.max != null && o.load >= o.max;
+  let sel = row?.options.find((o) => String(o.id) === String(move?.to)) ?? row?.options.find((o) => !full(o)) ?? row?.options[0];
+  const time = (s) => s?.match(/\((.+)\)$/)?.[1];
+  const hint = (o) => {
+    if (move?.text?.includes('시간 겹침')) {
+      const t = time(o.label), with_ = plan.rows.filter((r) => r !== row && r.group === row.group && time(r.current) === t).map((r) => r.subject);
+      return with_.length ? `${n(o)}반은 ${with_.join(', ')} 수업과 같은 ${t}이에요` : `${n(o)}반은 다른 과목과 시간이 겹쳐요`;
+    }
+    return move?.text?.includes('최대 인원') ? `${n(o)}반은 정원 ${o.max}명이 다 찼어요` : '';
+  };
+  const failed = pick && move?.text && !move.ok && sel;
+  const side = pick ? `<aside class="as-side" id="move-side"><h2>${esc(pick.name)}</h2><p class="as-sub">${esc(pick.student_no)} · ${esc(pick.subject)}</p>
+      <p class="as-why">${esc(unassignedWhy(pick).text)}.</p>
+      ${row?.options.length ? `<p class="as-label">옮길 분반</p><div id="move-cards">${row.options.map((o) => `<button type="button" class="as-card${o === sel ? ' as-sel' : ''}${full(o) ? ' as-full' : ''}" data-id="${o.id}" data-n="${n(o)}">
+        <span><b>${esc(pick.subject)} ${n(o)}반</b><small>${o.max != null ? `${o.load}/${o.max}${full(o) ? ' · 가득 참' : ''}` : `${o.load}명`}</small></span><i></i></button>`).join('')}</div>` : ''}
+      <div class="as-foot">${failed ? `<div class="as-err" role="alert"><b id="move-msg">${esc(move.text)}</b><p>${esc(hint(sel))}</p></div>` : ''}
+        ${sel ? `<button type="button" id="move-go" class="${btn} w-full justify-center">${n(sel)}반으로 옮기기</button>` : ''}</div></aside>` : '';
+  const list = u.length ? `<table class="as-table"><thead><tr><th>학생</th><th>과목</th><th>막힌 이유</th></tr></thead>
+      <tbody id="assign-list">${u.map((x, i) => `<tr data-i="${i}" class="${x === pick ? 'as-on' : ''}"><td><b>${esc(x.name)}</b><small>${esc(x.student_no)}</small></td><td>${esc(x.subject)}</td><td><span class="as-tag ${unassignedWhy(x).tone}">${unassignedWhy(x).tag}</span></td></tr>`).join('')}</tbody></table>` : '';
+  const rest = !a.done
+    ? `<p id="assign-empty" class="text-gray-500">${d.blocks.placed ? '아직 배정하지 않았어요.' : '먼저 <a class="fix-link" href="#/work/blocks">분반을 시간 묶음에 놓아 주세요.</a>'}</p>`
+    : pick ? '' : `${(a.coverage||[]).map(r=>`<p class="mt-2 text-sm" data-mixed-audit>${esc(r.group)} · ${r.times}교시 이수 ${r.complete}/${r.total}명 · 빈 교시 발생 ${r.gaps}명 · 중복 ${r.overlaps}명 · 정원 초과 ${r.over}분반${r.missingCaps?' · 정원 미입력 '+r.missingCaps+'분반':''}</p>`).join('')}
+        <form id="move-form" class="mt-4 rounded border p-4">
           <h2 class="mb-2 font-semibold">학생 옮기기 <span class="text-sm font-normal text-gray-500">같은 과목의 다른 분반으로만 옮길 수 있어요</span></h2>
           <label>학번 <input id="move-no" class="ml-1 w-28 rounded border px-2 py-1" value="${esc(move?.no ?? '')}"></label>
           <button class="${btnGhost} ml-2">찾기</button>
           <div id="move-box" class="mt-3"></div>
-        </form>` : ''}
-        ${table}
-      </div>
+        </form>
+        <table class="mt-4 w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1">선택 묶음</th><th>과목</th><th>반</th><th>시간</th><th class="text-right">인원</th><th class="text-right">최대</th></tr></thead>
+        <tbody id="assign-table">${a.sections.map((x) => `<tr class="border-b" data-section="${x.id}" data-subject="${x.subject_id}" data-load="${x.load}"><td class="py-1">${esc(x.group)}</td><td>${esc(x.subject)}</td><td>${x.index}반</td><td>${x.block ?? '-'}</td><td class="text-right">${x.load}</td><td class="text-right">${x.max ?? '-'}</td></tr>`).join('')}</tbody></table>`;
+  const err = error ? `<p id="assign-error" class="m-4 rounded bg-red-50 p-3 text-red-700" role="alert">${esc(error)}</p>` : '';
+  app.replaceChildren(el(`
+    <section class="gyo-full">
+      ${workHeader('배정', {
+        status: a.done ? `<span id="assign-unassigned" class="${a.unassigned ? 'text-[#e03131]' : 'text-[#2f9e44]'}">미배정 ${a.unassigned}명</span>` : '',
+        action: `<button id="assign-run" class="${btnGhost}" ${d.blocks.placed ? '' : 'disabled'}>${a.done ? '다시 배정' : '학생 배정'}</button>` })}
+      <div id="assign-body" class="as-body">${pick ? `<div class="as-split"><div>${err}${list}</div>${side}</div>` : `${list}<div class="as-pad">${err}${rest}</div>`}</div>
     </section>`));
   document.getElementById('assign-run').addEventListener('click', async (e) => {
     e.target.disabled = true;
-    document.getElementById('assign-status').innerHTML = `<span class="gyo-loading">${appearance.art('arrange', 48)}계산 중…</span>`;
+    document.getElementById('title-status')?.remove(); // 시안 '계산 중': 미배정 수는 다 끝난 뒤에 다시 보인다
+    document.getElementById('assign-body').replaceChildren(el(`<div id="assign-status" class="as-busy" role="status"><b>배정하는 중…</b><p>학생 ${d.enroll.students}명을 시간이 겹치지 않는 분반에 넣고 있어요</p><i></i></div>`));
     const res = await window.gyojeom.runAssign(current.filePath);
     if (res.ok) renderSide();
     showAssign(res.error);
   });
   if (!a.done) return;
+  if (pick) {
+    for (const tr of app.querySelectorAll('#assign-list tr')) tr.onclick = () => showAssign(null, { no: u[tr.dataset.i].student_no, subject: u[tr.dataset.i].subject });
+    const cards = [...app.querySelectorAll('.as-card')];
+    const top = Math.max(1, ...row?.options.map((o) => o.max ?? o.load) ?? []);
+    row?.options.forEach((o, i) => cards[i].querySelector('i').style.setProperty('--w', `${Math.min(100, (o.load / (o.max ?? top)) * 100)}%`)); // 화면 보안 규칙 때문에 막대 길이는 여기서 정한다
+    const go = document.getElementById('move-go');
+    for (const c of cards) c.onclick = () => {
+      cards.forEach((x) => x.classList.toggle('as-sel', x === c));
+      sel = row.options.find((o) => String(o.id) === c.dataset.id);
+      go.textContent = `${c.dataset.n}반으로 옮기기`;
+      app.querySelector('.as-err')?.remove();
+    };
+    go?.addEventListener('click', async () => {
+      go.disabled = true;
+      const r = await window.gyojeom.moveStudent(current.filePath, pick.student_no, row.subject_id, sel.id);
+      if (!app.contains(go)) return;
+      if (r.error) return showAssign(null, { no: pick.student_no, subject: pick.subject, to: sel.id, text: r.error, ok: false });
+      renderSide();
+      await showAssign();
+      ui.saved(`${pick.name} 학생을 ${pick.subject} ${n(sel)}반으로 옮겼어요.`);
+    });
+    return;
+  }
   document.getElementById('move-form').addEventListener('submit', (e) => {
     e.preventDefault();
     showMoveBox(document.getElementById('move-no').value);
@@ -1915,7 +2131,7 @@ async function showMoveBox(no, msg) {
   }
 }
 
-// S7 미배정 학생과 막힌 이유 (보기만) — 상태: 미배정 없음 / 미배정 있음
+// S7 미배정 학생과 막힌 이유 (피그마 /work/unassigned 2개) — 상태: 미배정 없음 / 미배정 있음(거르기 칩 + 학생 카드)
 // 학번은 주소나 방문 기록에 남기지 않고 화면을 바꿀 때 한 번만 전달한다.
 let pendingStudent;
 async function showUnassigned() {
@@ -1927,29 +2143,38 @@ async function showUnassigned() {
   if (!d.assign.done) body = '<p class="text-gray-500">먼저 <a class="fix-link" href="#/work/assign">학생 배정</a>을 해 주세요.</p>';
   else if (u.length === 0) body = `<div class="gyo-note">${appearance.art('complete')}<p id="unassigned-none" class="text-green-700">미배정 0명</p></div>`;
   else {
-    body = `
-      <div class="gyo-note">${appearance.art('inspect', 48)}<p id="unassigned-count" class="font-semibold text-red-700">미배정 ${d.assign.unassigned}명 (과목 ${u.length}개)</p></div>
-      ${u.some(x => x.reason.includes('시간 겹침')) ? '<details class="gyo-help"><summary>시간 겹침 예시 보기</summary>' + appearance.schedule(true) + '</details>' : ''}
-      <p class="text-sm text-gray-500">학생에게 다시 고르게 하려면, 수강신청 프로그램에서 신청을 고친 뒤 <a class="fix-link" href="#/work/upload/enroll">수강신청 결과를 다시 올려 주세요.</a></p>
-      <table class="mt-4 w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1">학번</th><th>이름</th><th>선택 묶음</th><th>못 넣은 과목</th><th>이유</th><th>해결 방법</th></tr></thead>
-      <tbody id="unassigned-table">${u.map((x) => `<tr class="border-b"><td class="py-1">${esc(x.student_no)}</td><td>${esc(x.name)}</td><td>${esc(x.group)}</td><td>${esc(x.subject)}</td><td class="text-red-700">${esc(x.reason)}</td>
-        <td>${x.needsSections ? '<a class="fix-link" href="#/work/sections">분반·정원 확인</a>' : `<a class="fix-link" href="#/work/assign" data-student="${esc(x.student_no)}">학생 배정 보기</a>`}</td></tr>`).join('')}</tbody></table>`;
+    const kinds = [...new Set(u.map((x) => unassignedWhy(x).chip))];
+    const chip = (k, label, count) => `<button type="button" data-chip="${k}" class="${k ? '' : 'as-on'}">${label}<span>${count}</span></button>`;
+    body = `<div class="as-chips" id="unassigned-chips">${chip('', '전체', u.length)}${kinds.map((k) => chip(k, k, u.filter((x) => unassignedWhy(x).chip === k).length)).join('')}</div>
+      <div id="unassigned-table">${u.map((x) => { const w = unassignedWhy(x); return `<div class="as-un" data-kind="${w.chip}"><div><b>${esc(x.name)}</b><small>${esc(x.student_no)}</small></div>
+        <div><em>${esc(x.subject)}<span class="as-tag ${w.tone}">${w.tag}</span></em><p>${esc(w.text)}</p></div>
+        ${w.kind === 'none' ? '<a class="as-go" href="#/work/sections">분반 확인</a>' : `<a class="as-go" href="#/work/assign" data-student="${esc(x.student_no)}" data-subject="${esc(x.subject)}">${w.kind === 'recheck' ? '분반 고르기' : '옮기러 가기'}</a>`}</div>`; }).join('')}</div>
+      ${u.some(x => x.reason.includes('시간 겹침')) ? '<details class="gyo-help mt-6"><summary>시간 겹침 예시 보기</summary>' + appearance.schedule(true) + '</details>' : ''}
+      <p class="mt-4 text-sm text-gray-500">학생에게 다시 고르게 하려면, 수강신청 프로그램에서 신청을 고친 뒤 <a class="fix-link" href="#/work/upload/enroll">수강신청 결과를 다시 올려 주세요.</a></p>`;
   }
-  app.replaceChildren(el(`<section>${workHeader('미배정 학생')}<div class="gyo-panel">${body}</div></section>`));
+  const status = u.length ? `<span id="unassigned-count" class="text-[#e03131]">미배정 ${d.assign.unassigned}명</span>` : '';
+  app.replaceChildren(el(`<section class="gyo-full">${workHeader('배정', { status })}<div class="as-body as-wide">${body}</div></section>`));
   for (const link of app.querySelectorAll('#unassigned-table [data-student]')) {
-    link.onclick = () => { pendingStudent = { no: link.dataset.student }; };
+    link.onclick = () => { pendingStudent = { no: link.dataset.student, subject: link.dataset.subject }; };
   }
+  const chips = [...app.querySelectorAll('#unassigned-chips button')];
+  for (const c of chips) c.onclick = () => {
+    chips.forEach((x) => x.classList.toggle('as-on', x === c));
+    for (const card of app.querySelectorAll('.as-un')) card.hidden = !!c.dataset.chip && card.dataset.kind !== c.dataset.chip;
+  };
 }
 
-// S9 편성안 확정 — 상태: 확정 못 함(이유) / 확정 가능 / 확정됨(날짜, 확정 풀기)
-function blockerLink(d, reason) {
-  let path;
-  if (reason.startsWith('진급')) path = 'upload/promote';
-  else if (d.assign.done) path = 'unassigned';
-  else if (!d.enroll.students) path = 'upload/enroll';
-  else if (!d.sections.subjects.some(x => x.sections)) path = 'sections';
-  else path = d.blocks.placed ? 'assign' : 'blocks';
-  return `<li><a class="fix-link" href="#/work/${path}">${esc(reason)}</a></li>`;
+// S9 편성안 확정 (피그마 /work/confirm 5개) — 상태: 고칠 것 있음 / 확정할 수 있어요 / 확정했어요. 확정·풀기 전에 묻는 창은 main.js가 띄운다
+function blockerCard(d, reason) {
+  let path, go, text;
+  if (reason.startsWith('진급반 결과')) [path, go, text] = ['upload/promote', '진급반 올리기', '진급반 결과 파일을 올려야 새 반·번호로 자료를 만들 수 있어요.'];
+  else if (reason.startsWith('진급')) [path, go, text] = ['upload/promote', '진급자료 보기', '수강신청 명단과 진급자료의 학생이 서로 맞아야 확정할 수 있어요.'];
+  else if (reason.startsWith('미배정')) [path, go, text] = ['unassigned', '미배정 보기', '모든 학생을 배정해야 확정할 수 있어요.'];
+  else if (d.assign.done) [path, go, text] = ['assign', '배정 보기', '이수 시간과 정원을 확인해 주세요.'];
+  else if (!d.enroll.students) [path, go, text] = ['upload/enroll', '수강신청 올리기', '수강신청 결과를 먼저 올려 주세요.'];
+  else if (!d.sections.subjects.some(x => x.sections)) [path, go, text] = ['sections', '분반 넣기', '과목마다 분반 수를 먼저 넣어 주세요.'];
+  else [path, go, text] = d.blocks.placed ? ['assign', '배정하러 가기', '학생을 분반에 배정해야 확정할 수 있어요.'] : ['blocks', '시간 묶음 놓기', '분반을 시간 묶음에 먼저 놓아 주세요.'];
+  return `<div class="as-box"><h3>${esc(reason)}</h3><p>${text}</p><a class="as-go" href="#/work/${path}">${go}</a></div>`;
 }
 
 async function showConfirm(error) {
@@ -1957,22 +2182,42 @@ async function showConfirm(error) {
   const d = await window.gyojeom.getWork(current.filePath);
   if (readFailed(d)) return;
   const at = d.work.confirmed_at;
+  const when = (t) => `${t.getMonth() + 1}월 ${t.getDate()}일 ${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}`;
+  const secs = d.assign.sections.length, over = new Set(d.assign.sections.filter((x) => x.max != null && x.load > x.max).map((x) => x.subject_id)).size;
+  const odd = d.promote.enrollOnly.length + d.promote.promoteOnly.length, blocked = d.blocks.groups.reduce((s, g) => s + (g.blocked ?? 0), 0);
+  const checks = [
+    ['수강신청 결과', '수강신청', d.enroll.students ? `학생 ${d.enroll.students}명` : '아직 안 올림', d.enroll.students > 0],
+    ['진급반 짝', `진급반 짝 ${odd}명`, d.promote.file ? `짝 안 맞음 ${odd}명` : '아직 안 올림', d.promote.file != null && !odd],
+    ['분반', '분반', `${secs}개 · 넘치는 과목 ${over}`, secs > 0 && !over],
+    ['시간 묶음', '시간 묶음', d.blocks.placed ? `막히는 학생 ${blocked}명` : '아직 안 놓음', d.blocks.placed && !blocked],
+    ['배정', '배정', d.assign.done ? `미배정 ${d.assign.unassigned}명` : '아직 안 함', d.assign.done && !d.assign.unassigned],
+  ];
+  const rows = (list) => `<div class="as-list">${list.map(([name, , value]) => `<div><span class="as-dot">${name}</span><b>${value}</b></div>`).join('')}</div>`;
+  const passed = checks.filter((c) => c[3]);
   let body;
   if (at) {
-    body = `<div class="gyo-note">${appearance.art('complete')}<p id="confirm-done" class="text-lg font-semibold text-green-700">확정됨 ${esc(at)}</p></div>
-      <p class="mt-1 text-sm text-gray-500">확정한 동안에는 학생 옮기기와 앞 단계 바꾸기가 모두 막혀요.</p>
-      <button id="confirm-undo" class="${btnGhost} mt-4">확정 풀기</button>`;
+    const ts = d.work.confirmed_ts ? new Date(d.work.confirmed_ts) : null;
+    body = `<div class="as-done">${appearance.art('complete')}<h2 id="confirm-done">확정했어요</h2>
+      <p>${ts ? when(ts) : esc(at)} · 이제 내보내기에서 자료를 받을 수 있어요.</p>
+      <div class="as-stats"><div><small>학생</small><b>${d.enroll.students}명</b></div><div><small>분반</small><b>${secs}개</b></div><div><small>미배정</small><b class="as-green">${d.assign.unassigned}명</b></div></div>
+      <p class="as-note">확정한 동안에는 학생 옮기기와 앞 단계 바꾸기가 막혀요.</p>
+      <a id="confirm-go" href="#/work/export" class="${btn}">내보내기로 가기</a></div>`;
+  } else if (d.blockers.length) {
+    body = `<div class="as-confirm"><header><h2 class="as-red">고칠 것 ${d.blockers.length}개</h2><small>다 고치면 확정할 수 있어요</small></header>
+      <div id="confirm-blockers">${d.blockers.map((b) => blockerCard(d, b)).join('')}</div>
+      ${passed.length ? `<details class="as-passed"><summary><span class="as-dot"><b>확인 끝 ${passed.length}개</b></span><small>${passed.map((c) => c[1]).join(' · ')}</small></summary>${rows(passed)}</details>` : ''}</div>`;
   } else {
-    body = `${d.blockers.length
-      ? `<p class="mb-2 font-semibold">확정하려면 아래 항목을 눌러 해결해 주세요.</p><ul id="confirm-blockers" class="mb-4 list-disc pl-5 text-red-700">${d.blockers.map((b) => blockerLink(d, b)).join('')}</ul>`
-      : '<p id="confirm-ready" class="mb-4 text-green-700">확정할 수 있어요.</p>'}
-      <button id="confirm-run" class="${btn} disabled:opacity-50" ${d.blockers.length ? 'disabled' : ''}>확정</button>`;
+    body = `<div class="as-confirm"><header><h2 id="confirm-ready" class="as-green">확정할 수 있어요</h2><small class="text-[#adadad]">${when(new Date())} 확인</small></header>
+      ${rows(checks)}<p class="as-note">확정하면 앞 단계가 잠기고 내보내기에서 자료를 받을 수 있어요.</p></div>`;
   }
-  app.replaceChildren(el(`<section>${workHeader('편성안 확정')}<div class="gyo-panel">
-    ${error ? `<p id="confirm-error" class="mb-4 rounded bg-red-50 p-3 text-red-700" role="alert">${esc(error)}</p>` : ''}${body}</div></section>`));
+  const action = at ? `<button id="confirm-undo" class="${btnGhost}">확정 풀기</button>` : `<button id="confirm-run" class="${btn}" ${d.blockers.length ? 'disabled' : ''}>확정하기</button>`;
+  app.replaceChildren(el(`<section class="gyo-full">${workHeader('배정', { action })}<div class="as-body">
+    ${error ? `<p id="confirm-error" class="m-4 rounded bg-red-50 p-3 text-red-700" role="alert">${esc(error)}</p>` : ''}${body}</div></section>`));
   const b = document.getElementById(at ? 'confirm-undo' : 'confirm-run');
   b.addEventListener('click', async () => {
+    b.disabled = true;
     const res = await window.gyojeom.setConfirmed(current.filePath, !at);
+    if (res.canceled) { b.disabled = false; return; }
     if (res.ok) renderSide();
     showConfirm(res.error);
   });
@@ -2026,11 +2271,11 @@ async function showExport(result) {
     <div class="xh-text"><b>${r.title}</b><p>${esc(r.sub)}</p></div>
     <span class="xh-state ${STATE[r.state][1]}">${STATE[r.state][0]}</span><button type="button" id="${r.id}" class="${btnGhost}" ${usable(r) ? '' : 'disabled'}>${r.button}</button></div>`;
   const group = (t, list) => `${list === rows.curriculum && cur ? '<div class="cs-heading"><h2 class="xh-head">편제표</h2><button id="x-batch" type="button">일괄 저장</button></div>' : `<h2 class="xh-head">${t}</h2>`}<div class="xh-card">${list.map(row).join('')}</div>`;
-  const banner = result?.error ? `<div id="export-error" class="xh-banner xh-bad" role="alert"><div><b>저장하지 못했어요</b><p>${esc(result.error)}</p></div></div>`
+  const banner = result?.error ? `<div id="export-error" class="xh-banner xh-bad" role="alert"><div><b>저장하지 못했어요</b><p>${esc(result.error)}</p></div>${result.typed && !result.field ? `<button type="button" id="export-retry" class="${btnGhost}">다른 폴더 고르기</button>` : ''}</div>`
     : result?.ok ? `<div class="xh-banner xh-good"><div><b id="neis-saved">파일 ${result.count}개를 저장했어요</b><p>${esc(result.folder)}</p></div><button type="button" id="export-folder" class="${btnGhost}">폴더 열기</button></div>`
     : result?.saved ? `<div class="xh-banner xh-good"><div><b>저장했어요</b><p>${esc(result.saved)}</p></div></div>`
     : !on ? `<div id="export-locked" class="xh-banner xh-hold"><div><b>편성안을 확정해야 나이스 학생편성 자료를 저장할 수 있어요</b><p>배정의 확정 탭에서 확정하면 바로 열려요</p></div><a href="#/work/confirm" class="${btnGhost}">확정하러 가기</a></div>` : '';
-  app.replaceChildren(el(`<section>${workHeader('내보내기', { status: `<span class="xh-count">저장할 수 있는 것 ${all.filter(usable).length}개</span>`, action: `<button type="button" id="export-folder-top" class="${btnGhost}">폴더 열기</button>` })}<div class="gyo-panel">
+  app.replaceChildren(el(`<section>${workHeader('내보내기', { status: `<span class="xh-count">저장할 수 있는 것 ${all.filter(usable).length}개</span>`, action: result?.ok ? '' : `<button type="button" id="export-folder-top" class="${btnGhost}">폴더 열기</button>` })}<div class="gyo-panel">
     ${banner}
     <div class="xh-cols"><div>${group('이동반 편성', rows.move)}${group('진급반', rows.promote)}${group('고사', rows.exam)}</div><div>${group('편제표', rows.curriculum)}</div></div>
     <dialog id="neis-dialog" class="xh-dialog" aria-labelledby="neis-dialog-title"><h2 id="neis-dialog-title" class="gyo-nav-label mb-2 font-semibold"><img src="brand/files/neis.svg" width="30" height="30" alt="">나이스 학생편성 자료 저장</h2>
@@ -2051,6 +2296,7 @@ async function showExport(result) {
   const dlg = document.getElementById('neis-dialog');
   on2('x-neis', () => dlg.showModal());
   on2('neis-cancel', () => dlg.close());
+  on2('export-retry', () => dlg.showModal()); // 피그마 '저장 실패': 폴더를 다시 고른다
   if (result?.field) dlg.showModal(); // 빈 칸이 있으면 창을 다시 열어 그 칸으로
   on2('x-timetable', () => { location.hash = '#/timetable/export'; });
   on2('x-exam', () => { location.hash = '#/exam'; });
@@ -2089,13 +2335,13 @@ async function showExport(result) {
     };
     const res = await window.gyojeom.exportNeis(current.filePath, typed);
     if (!res.canceled) await showExport({ ...res, typed });
-    if (res.ok) ui.saved(`나이스 자료 ${res.count}개를 저장했어요.`);
+    if (res.ok) { ui.saved(`나이스 자료 ${res.count}개를 저장했어요.`); renderSide(); } // 다음: 나이스에 올리기
   });
 }
 
 async function openWork(filePath, hash = '#/work') {
   const res = await window.gyojeom.openWork(filePath);
-  if (res.error) { showHome(res.error); return; }
+  if (res.error) { showHome(res.error, filePath); return; }
   current = res;
   location.hash = hash;
 }
@@ -2103,6 +2349,7 @@ async function openWork(filePath, hash = '#/work') {
 function route() {
   ui.nextPage();
   const h = location.hash || '#/';
+  if (h !== '#/curriculum') curriculumOnly = null; // 점검의 '○○ 과목만 보기'는 과목표에 있는 동안만
   if (h === '#/work/new') showNew();
   else if (h === '#/work') showWork();
   else if (h === '#/work/upload/enroll') showEnroll();
@@ -2111,9 +2358,9 @@ function route() {
       if (location.hash === h && current) openTimetable({ app, path: current.filePath, esc, btn, btnGhost, workHeader }, h);
     });
   }
-  else if ((h === '#/promote' || h === '#/exam') && current) {
+  else if ((h.startsWith('#/promote') || h === '#/exam' || h.startsWith('#/exam/')) && current) {
     import('./school.mjs').then(({ openPanel }) => {
-      if (location.hash === h && current) openPanel({ app, path:current.filePath, esc, btn, btnGhost, workHeader, renderSide }, h.slice(2));
+      if (location.hash === h && current) openPanel({ app, path:current.filePath, esc, btn, btnGhost, workHeader, renderSide }, h.slice(2).split('/')[0]);
     });
   }
   else if (h === '#/work/upload/promote') showPromote();
