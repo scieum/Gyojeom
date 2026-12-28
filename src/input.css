@@ -20,3 +20,10 @@ body { background: #f3f3f3; color: #141414; font-size: 13px;
 .gyo-panel { border-top: 1px solid #e0e0e0; padding-top: 16px; }
 .gyo-title + .gyo-panel { border-top: 0; padding-top: 0; }
 .gyo-title { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #e0e0e0; margin: -4px -24px 16px; padding: 0 24px 12px; }
+
+/* S25 편제표 PDF: 메뉴·제목 줄·버튼은 빼고 편제표만 */
+@media print {
+  #side, .gyo-title, .no-print { display: none !important; }
+  body { background: #fff; }
+  #app { border: 0; }
+}

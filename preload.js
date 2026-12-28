@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld('gyojeom', {
   removeSubject: (workFile, id) => ipcRenderer.invoke('curriculum:remove-subject', workFile, id),
   saveCurriculumGroups: (workFile, input) => ipcRenderer.invoke('curriculum:save-groups', workFile, input),
   saveCurriculumStandards: (workFile, input) => ipcRenderer.invoke('curriculum:save-standards', workFile, input),
+  saveCurriculumPdf: (workFile, kind) => ipcRenderer.invoke('curriculum:pdf', workFile, kind),
+  exportCurriculum: (workFile, kind) => ipcRenderer.invoke('curriculum:export', workFile, kind),
   uploadEnroll: (filePath) => ipcRenderer.invoke('enroll:upload', filePath),
   schoolTask: (...args) => ipcRenderer.invoke('school:task', ...args),
   uploadPromote: (filePath) => ipcRenderer.invoke('promote:upload', filePath),
