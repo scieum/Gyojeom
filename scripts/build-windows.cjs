@@ -41,7 +41,7 @@ async function build() {
   fs.writeFileSync(target(base+'package.json'),JSON.stringify({name:pkg.name,productName:'Gyojeom',version:pkg.version,main:pkg.main}));
   const sources=git('ls-files','-z',...(local?['--cached','--others','--exclude-standard']:[]),'--','main.js','preload.js','src','lib');
   for(const file of sources.split('\0').filter(Boolean).concat('src/app.css')) {
-    if (!/\.(css|js|mjs|ico|png|svg|html|woff2|txt)$/.test(file)) throw Error('Review '+file);
+    if (!/\.(css|js|mjs|ico|png|svg|html|woff2|txt)$|^lib\/hwpx\/(.+\.(xml|hpf|rdf)|mimetype)$/.test(file)) throw Error('Review '+file);
     add(file,base+file);
   }
   for(const [dir,dep] of Object.entries(lock.packages)) {
