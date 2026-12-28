@@ -1,3 +1,4 @@
 *
 !.gitignore
 !release.js
+!channel.json
