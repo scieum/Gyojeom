@@ -1,7 +1,7 @@
 function graph(values, radar) {
   const point=(i,r)=>{
     const angle=2*Math.PI*i/6;
-    return radar?[140+Math.sin(angle)*r,112-Math.cos(angle)*r]:[40+190*i/Math.max(1,values.length-1),24+2*r];
+    return radar?[140+Math.sin(angle)*r,112-Math.cos(angle)*r]:[values.length===1?140:40+190*i/(values.length-1),24+2*r];
   };
   const coords=r=>values.map((_,i)=>point(i,r).join(',')).join(' ');
   const frame=[1,3,5,7,9].map(n=>radar?
@@ -12,10 +12,10 @@ function graph(values, radar) {
     const q=points[i+1]??(radar&&i===5?points[0]:null);
     return p&&q?`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="#4c6ef5" stroke-width="2"/>`:'';
   }).join('');
-  return `<svg width="280" height="230" font-size="11" role="img" aria-label="${radar?'교과군':'학기'}별 평균 등급">${frame}${edges}${values.map(([label,n],i)=>{
+  return `<svg width="280" height="230" viewBox="0 0 280 230" font-size="11" role="img" aria-label="${radar?'교과군':'학기'}별 평균 등급">${frame}${edges}${values.map(([label,n],i)=>{
     const [x,y]=point(i,99);
     const p=points[i];
-    return `<text text-anchor="middle" x="${x}" y="${y+4}">${label}</text>`+(p?`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="#4c6ef5"/><text x="${p[0]+5}" y="${p[1]-4}">${n.toFixed(1)}</text>`:'');
+    return `<text text-anchor="middle" x="${x}" y="${y+4}">${String(label).replace(/[^0-9가-힣-]/g,'')}</text>`+(p?`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="#4c6ef5"/><text x="${p[0]+5}" y="${p[1]-4}">${n.toFixed(1)}</text>`:'');
   }).join('')}</svg>`;
 }
 export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, renderSide }, mode) {
@@ -23,6 +23,7 @@ export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, ren
   const hash = location.hash;
   const fmt = n => n == null ? '—' : n.toFixed(2);
   const button = (id, label, primary=false) => `<button type="button" id="${id}" class="${primary ? btn : btnGhost}">${label}</button>`;
+  const metrics = pairs=>`<dl class="school-metrics">${pairs.map(([name,value])=>`<div><dt>${esc(name)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`;
   const input = (id, value='', type='text') => `<input class="w-24 p-2" type="${type}" id="${id}" aria-label="${esc(id)}" value="${esc(value ?? '')}">`;
   const table = (titles, rows) => `<div class="overflow-auto"><table class="w-full text-left text-sm"><thead><tr>${titles.split('|').map(t=>'<th class="py-2">'+esc(t)+'</th>').join('')}</tr></thead><tbody>${rows.map(row=>'<tr class="border-t">'+row.map(cell=>'<td class="py-2">'+cell+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`;
   const $ = id => document.getElementById(id);
@@ -76,7 +77,7 @@ export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, ren
       $('schedule').innerHTML=`<h2 class="font-semibold">시험 시간표</h2>
         <p>한 과목에 한 줄씩 넣으세요. 같은 날 같은 교시에 여러 과목을 넣을 수 있어요.</p>
         <div id="dates"></div>${button('add-date','시험 추가')} ${button('save-dates','일정 저장')} ${button('allocate','실 배정',true)}
-        <div id="preview">${slots.map(slot=>`<h3 class="mt-4 font-semibold">${esc(slot.id)}</h3>`+
+        <div id="preview">${slots.map(slot=>`<h3 class="mt-4 font-semibold">${esc(slot.id)} · 응시 ${slot.groups.filter(g=>g.kind==='고사실').reduce((n,g)=>n+g.people.length,0)}명 · 자습 ${slot.groups.filter(g=>g.kind==='자습실').reduce((n,g)=>n+g.people.length,0)}명</h3>`+
           table('실|과목|배정 / 정원',slot.groups.map(g=>[esc(g.name),esc(g.course),g.people.length+' / '+esc(g.capacity)]))).join('')}</div>`;
       function addDate(entry={}) {
         const row=document.createElement('div');
@@ -118,6 +119,23 @@ export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, ren
           `<article><h2>${esc(slot.id)} · ${esc(g.kind)} ${esc(g.name)} · ${g.people.length}명</h2><p>감독 확인 __________________　결시 인원 ______명</p>`+
           table('좌석|학번|이름|과목|출결|비고',g.people.map((s,i)=>[i+1,esc(s.no),esc(s.name),esc(g.course),'','']))+'</article>')).join('')));
         on('exam-book',()=>run('attendance','고사실'));
+        $('preview').insertAdjacentHTML('afterbegin',`<section class="school-lookup">
+          <h2>학생별 시험과 자습 장소</h2>
+          <label>학번 또는 이름 ${input('exam-search')}</label> <select id="exam-student" aria-label="응시 학생"></select>
+          <div id="exam-plan"></div></section>`);
+        const showPlan=()=>{
+          const s=data.schedules.find(p=>p.id===$('exam-student').value);
+          $('exam-plan').innerHTML=s?table('날짜와 교시|과목|구분|실 이름|좌석',s.periods.map(p=>
+            [esc(p.time),esc(p.course),esc(p.kind),esc(p.room),p.seat])):'해당 학생이 없어요.';
+        };
+        const findStudent=()=>{
+          const matches=data.schedules.filter(p=>(p.no+p.name).includes($('exam-search').value.trim()));
+          $('exam-student').replaceChildren(...matches.map(p=>new Option(p.no+' '+p.name,p.id)));
+          showPlan();
+        };
+        on('exam-search',findStudent,'input');
+        on('exam-student',showPlan,'change');
+        findStudent();
         for (const slot of slots) for (const g of slot.groups) {
           const panel=document.createElement('details');
           panel.innerHTML=`<summary>${esc(slot.id)} · ${esc(g.kind)} ${esc(g.name)} · ${esc(g.course)} · ${g.people.length}명</summary>`+
@@ -142,11 +160,14 @@ export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, ren
     for (const key of ['rooms','reports']) on(key,()=>{tab=key;run();});
     const {list,classes,subjects}=data;
     const reportCard=s=>{
-      const peers=list.filter(p=>p.room===s.room && p.grade!=null);
-      return `<article class="gyo-panel"><h2 class="font-semibold">${esc(s.room??'미배정')}반 · ${esc(s.no)} ${esc(s.name)}</h2>
-        <p>평균 등급 ${fmt(s.grade)} · 평균 z ${fmt(s.z)} · 같은 반 산출 ${peers.length}명 · 평균 등급 ${fmt(peers.length?peers.reduce((n,p)=>n+p.grade,0)/peers.length:null)}</p>
-        <p>교과군별 등급(중심에서 바깥으로 1~9) · 학기별 등급</p>
-        <div class="flex flex-wrap">${graph(s.report.groups,true)}${graph(s.report.terms,false)}</div></article>`;
+      const room=data.summary.rooms.find(r=>r.room===s.room);
+      const chart=(title,values,radar)=>`<figure><figcaption>${title}</figcaption>
+        ${values.some(([,n])=>n!=null)?graph(values,radar):'<p>산출할 등급이 없어요.</p>'}
+        <p>${values.map(([label,n])=>esc(label)+' '+fmt(n)).join(' · ')}</p></figure>`;
+      return `<article class="school-report"><h2>${s.room?esc(s.room)+'반':'미배정'} · ${esc(s.no)} ${esc(s.name)}</h2>
+        ${metrics([['평균 등급',fmt(s.grade)],['평균 z점수',fmt(s.z)],['학급 평균 등급',fmt(room?.average)],['학급 산출 인원',room?room.graded+'명':'—']])}
+        <div class="school-charts">${chart('교과군별 등급',s.report.groups,true)}${chart('학기별 등급',s.report.terms,false)}</div>
+        <p class="school-hint">방사형 그래프는 중심에 가까울수록, 꺾은선 그래프는 위에 있을수록 1등급에 가깝습니다. — 는 산출값이 없는 항목입니다.</p></article>`;
     };
     if (tab==='reports') {
       body.innerHTML=`<label>학번이나 이름 ${input('search')}</label> <select id="person"></select>${button('single','개인 인쇄')} ${button('whole','학급 인쇄')}<div id="card"></div>`;
@@ -170,20 +191,33 @@ export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, ren
     }
     if (tab==='rooms') {
       body.innerHTML=`<p>${esc(data.warning)} ${data.applied?'진급자료에 반영됨':'배정안을 확인한 뒤 진급자료에 반영하세요.'}</p>
-        ${button('balance','남녀 고르게')} ${button('apply','진급자료에 반영',true)} ${button('export','진급 엑셀 저장')}
+        ${button('balance','성별·등급 균형 조정')} ${button('apply','진급자료에 반영',true)} ${button('export','진급 엑셀 저장')}
         <div><select id="order"><option>이름순</option><option>등급순</option><option>z점수순</option></select>
         <select id="choice"><option value="">전체 과목</option>${subjects.map(c=>`<option>${esc(c.key)}</option>`).join('')}</select></div>
+        <div id="room-summary"></div>
+        <label>학생 찾기 ${input('room-search')}</label>
+        <select id="room-filter" aria-label="반 선택"><option value="">전체 반</option><option value="issues">점검 필요</option>${classes.map(n=>`<option value="${n}">${n}반</option>`).join('')}</select>
         <div id="lists"></div>`;
       function draw() {
         const key=$('choice').value, order=$('order').selectedIndex;
+        const filter=$('room-filter').value, query=$('room-search').value.trim();
+        const {rooms,spread,unassigned,violations}=data.summary;
+        $('room-summary').innerHTML=metrics([['대상',list.length+'명'],['미배정',unassigned+'명'],['조건 위반',violations+'명'],['반 평균 등급 차',spread==null?'—':spread.toFixed(3)]])+
+          table('반|인원|남|여|성별 미상|산출 인원|평균 등급'+(key?'|선택 인원':''),rooms.map(r=>[
+            r.room+'반',r.total,r.male,r.female,r.unknown,r.graded,fmt(r.average),
+            ...(key?[list.filter(s=>s.room===r.room && s.choices.includes(key)).length]:[])]));
+        const visible=list.filter(s=>(s.no+s.name).includes(query)&&(!filter||(filter==='issues'?s.problem||s.sameName||s.only==='이름 불일치':s.room===+filter)));
         $('lists').innerHTML=[...classes,undefined].map(n=>{
-          const group=list.filter(s=>s.room===n || (n==null&&!classes.includes(s.room))).sort((a,b)=>order===1?(a.grade??10)-(b.grade??10):order===2?(b.z??-99)-(a.z??-99):a.name.localeCompare(b.name,'ko'));
+          const group=visible.filter(s=>s.room===n || (n==null&&!classes.includes(s.room))).sort((a,b)=>order===1?(a.grade??10)-(b.grade??10):order===2?(b.z??-99)-(a.z??-99):a.name.localeCompare(b.name,'ko'));
+          if (!group.length) return '';
           return `<h2 class="mt-4 font-semibold">${n?n+'반':'미배정·반 확인'} · ${group.length}명 ${key?' · 선택 '+group.filter(s=>s.choices.includes(key)).length+'명':''}</h2>`+
             table('학번|이름|성별|등급|z점수|점검|옮기기',group.map(s=>[esc(s.no),s.choices.includes(key)?'<mark>'+esc(s.name)+'</mark>':esc(s.name),
             `<span class="${s.gender==='남'?'text-blue-700':'text-purple-700'}">${esc(s.gender||'—')}</span>`,fmt(s.grade),fmt(s.z),s.problem+(s.sameName?' 동명이인':''),
             `<select data-move="${esc(s.no)}"><option value="">반 선택</option>${classes.map(r=>`<option value="${r}">${r}반</option>`).join('')}</select>`]));
-        }).join('');
+        }).join('')||'<p>해당 학생이 없어요.</p>';
       }
+      on('room-search',draw,'input');
+      on('room-filter',draw,'change');
       on('lists',e=>{if(e.target.value) run('move',{no:e.target.dataset.move,room:+e.target.value});},'change');
       on('choice',draw,'change');
       on('order',draw,'change');

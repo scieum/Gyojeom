@@ -31,9 +31,17 @@ try {
   await page.fill('#count','1');
   await page.click('#assign');
   await page.waitForFunction(()=>document.querySelector('#task-body')?.innerText.includes('미배정')===false);
+  await page.click('#rooms');
+  await page.waitForSelector('#room-summary');
+  assert.match(await page.innerText('#room-summary'),/2\.50/);
+  await page.screenshot({path:path.join(tmp,'rooms.png')});
+  await page.fill('#room-search','018');
+  assert.equal(await page.locator('#lists tbody tr').count(),1);
   await page.click('#reports');
   await page.waitForSelector('#card svg');
   await page.evaluate(()=>{ window.print=()=>{window.printed=document.querySelectorAll('#school-print article').length;}; });
+  await page.screenshot({path:path.join(tmp,'reports.png')});
+  console.log(tmp);
   await page.click('#whole');
   assert.equal(await page.evaluate(()=>window.printed),2);
   await page.click('#nav-exam');
@@ -45,6 +53,10 @@ try {
   await page.fill('#dates input','2027-10-01');
   await page.click('#allocate');
   await page.waitForSelector('#exam-book');
+  await page.fill('#exam-search','학생018');
+  assert.match(await page.innerText('#exam-plan'),/자습실1/);
+  await page.fill('#exam-search','10117');
+  assert.match(await page.innerText('#exam-plan'),/고사실1/);
   await page.click('#print-all');
   assert.equal(await page.evaluate(()=>window.printed),2);
   assert.equal(work.readDoc(file).exam.schedules[1].slots.length,1);
