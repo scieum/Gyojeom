@@ -1,1 +1,1 @@
-window.gyoRelease = {"version":"0.1.0","bytes":172748059,"sha256":"6113a33b97bb90b5eb8a0f4f91c0d165978d962a818d8450c123f6239b795798","file":"Gyojeom-Windows-x64.zip"};
+window.gyoRelease = {"product":"Gyojeom-win32-x64","version":"0.2.0","bytes":119717208,"sha256":"4906ce5ea8b3ea4c1ea115eb889a377e18f354ce9366a3d3218d1e66ec697e93","notes":"프리텐다드 화면과 학교 정보 설정을 적용했습니다. 새 버전 알림과 5회 또는 14일 후 자동 업데이트를 지원합니다."};
