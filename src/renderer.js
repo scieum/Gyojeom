@@ -723,6 +723,7 @@ async function showPlans() {
       <label>주당 수업 <select id="plan-week">${[32, 33, 34, 35].map((n) => `<option value="${n}" ${n === 34 ? 'selected' : ''}>${n}교시</option>`).join('')}<option value="other">직접 입력</option></select></label>
       <label id="plan-custom-label" hidden><input aria-label="주당 교시 직접 입력" type="number" min="1" step="1" id="plan-custom" class="w-20"> 교시</label>
       <label class="flex items-center gap-2"><input type="checkbox" id="plan-base">타임마다 이동반 수를 기준반 수 이상으로 편성</label>
+      <button type="button" class="${btnGhost}" id="plan-annual">1·2학기 통합 계산</button>
       <a class="ml-auto text-[#4c6ef5] hover:underline" href="#/curriculum/groups">선택 그룹 수정</a>
     </div><div id="plan-result" class="mt-4" aria-live="polite"></div></section>`));
   const controls = document.getElementById('plan-controls');
@@ -753,29 +754,41 @@ async function showPlans() {
       const gap = x.gap.min === x.gap.max ? `${x.gap.min}교시` : `${x.gap.min}~${x.gap.max}교시 · 평균 ${Number(x.gap.avg.toFixed(1))}`;
       let index = 0;
       const nextName = () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[index++] ?? index;
+      const checks = !r.students ? [] : !r.mobile ? [['막히는 학생', x.students + '명']] :
+        x.students ? [['신청 개수 확인 필요', x.students + '명']] :
+        r.trial?.unassigned == null ? [['학생별 분반 배치', '미검증']] :
+        [['시간 충돌', r.trial.blocked + '명'], ['시험 배정 미배정', r.trial.unassigned + '명'],
+        ...(r.trial.coverage?[[r.trial.coverage.times+'교시 모두 채운 학생',r.trial.coverage.complete+' / '+r.trial.coverage.total+'명']]:[])];
       return `<article class="plan-card flex min-w-0 flex-col rounded-xl border p-4 ${x.rank === 'A' ? 'border-[#4c6ef5] bg-[#f5f8ff]' : 'border-[#e0e0e0]'}">
         <h2 class="mb-3 flex flex-wrap items-center gap-2"><span class="${x.rank === 'A' ? 'text-[#4c6ef5]' : ''}">${x.rank}안</span>
           <span class="text-xs font-medium text-[#707070]">${esc(x.method)}</span></h2>
         ${x.groups.map((g, i) => `<div class="mb-3"><div class="mb-1 text-xs text-[#707070]">${esc(r.names[i])}</div>
-          <div class="flex flex-wrap gap-1">${g.blocks.map((b) => `<span class="rounded-md bg-[#edf0f5] px-2 py-1 font-semibold">${nextName()} · ${b.width}${b.split ? ' (' + b.width / 2 + '+' + b.width / 2 + ')' : ''}</span>`).join('')}</div></div>`).join('')}
+          ${r.mobile ? `<p class="mb-2 font-semibold" id="mobile-load">${esc(r.studentLoad)}</p>` : ''}
+          <div class="flex flex-wrap gap-1">${g.blocks.map((b) => `<span class="rounded-md bg-[#edf0f5] px-2 py-1 font-semibold">${nextName()} · ${b.width}${r.mobile ? '교시' : b.split ? ' (' + b.width / 2 + '+' + b.width / 2 + ')' : ''}</span>`).join('')}</div></div>`).join('')}
         <dl class="mt-auto space-y-2 border-t border-[#e0e0e0] pt-3">
-          ${[...(r.students ? [['막히는 학생', x.students + '명']] : []), ['학생 공강', x.students === r.students ? '계산 불가' : gap], ['고정 시간', x.periods + '교시'], ['가장 빠듯한 과목', x.tight?.name ?? '자료 없음']].map(([k, v]) =>
+          ${[...checks, [r.mobile ? '모두 배정될 때 공강' : '학생 공강', x.students === r.students ? '계산 불가' : gap], [r.mobile ? '통합 타임 외 시간' : '고정 시간', x.periods + '교시'], ['가장 빠듯한 과목', x.tight?.name ?? '자료 없음']].map(([k, v]) =>
             `<div class="flex flex-wrap justify-between gap-1"><dt class="text-[#707070]">${k}</dt><dd class="font-semibold">${esc(v)}</dd></div>`).join('')}
         </dl><p class="mt-3 min-h-10 text-xs leading-5 ${x.count ? 'font-semibold text-amber-800' : 'text-[#505050]'}">${esc(x.reason)}</p>
-        ${r.students ? `<button class="${btn} mt-3 disabled:opacity-50" data-plan="${x.rank}" ${x.students ? 'disabled' : ''}>${x.students ? '신청 조정 필요' : x.rank + '안 분반에 적용'}</button>` : ''}</article>`;
+        ${r.students ? `<button class="${btn} mt-3 disabled:opacity-50" data-plan="${x.rank}" ${x.students ? 'disabled' : ''}>${x.students ? '신청 조정 필요' : r.mobile && r.trial?.unassigned !== 0 ? '분반 초안으로 적용' : x.rank + '안 분반에 적용'}</button>` : ''}</article>`;
     };
     result.innerHTML = `<div class="mb-5 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-[#f5f5f5] px-4 py-3">
-      <strong>${r.budget < 0 ? Math.abs(r.budget) + '교시 부족' : '선택 수업에 ' + r.budget + '교시 사용 가능'}</strong><span>주 ${weekly}교시 − 창체 ${r.cca} − 학교 지정 ${r.required}</span>
+      <strong>${r.budget < 0 ? Math.abs(r.budget) + '교시 부족' : (r.mobile ? '통합 이동반에 ' : '선택 수업에 ') + r.budget + '교시 사용 가능'}</strong><span>주 ${weekly}교시 − 창체 ${r.cca} − ${r.mobile ? '그 밖의 학교 지정' : '학교 지정'} ${r.required}</span>
       <span class="ml-auto">기준반 ${r.classes ? r.classes + '개' : '미입력'}</span></div>
       ${r.message ? `<p role="status">${esc(r.message)}</p>` : `
-        <h2 class="mb-1">${r.picks.length ? '타임 구성 비교' : '조건에 맞는 구성이 없어요'}</h2>
+        <h2 class="mb-1">${r.picks.length ? (r.mobile ? '통합 이동반 배치' : '타임 구성 비교') : '조건에 맞는 구성이 없어요'}</h2>
         <p class="mb-3 text-[#707070]">${r.students ? `수강신청 ${r.students}명 기준 · 막히는 학생이 적은 안부터 보여요. 공강은 배치 가능한 학생 기준이며 실제 분반과 정원에 따라 달라질 수 있어요.` : '편제표 기준 · 타임 옆 숫자는 주당 교시 수예요. 조합 제한이 적은 안부터 공강, 구성의 단순함, 교사 여유 순으로 비교했어요.'}</p>
         <p role="alert" class="text-red-700" id="plan-error"></p>
         <div class="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(230px,1fr))]">${r.picks.map(card).join('')}</div>
+        <div id="plan-weekly" class="gyo-panel mt-5"></div>
         ${r.picks.length ? r.missing.map((m) => `<p class="mt-3 text-[#707070]">${esc(m)}</p>`).join('') : ''}
+        ${r.preview ? `<div class="mt-4 flex flex-wrap gap-3">${r.staff.map((s) => `<div class="flex-1 rounded-lg bg-[#f5f5f5] px-4 py-3"><strong>${esc(s.name)} · ${s.classes}분반</strong><p class="mt-1">${s.teachers == null ? '교사 수 미입력' : '교사 ' + s.teachers + '명'} · 주 총 ${s.hours}교시</p></div>`).join('')}</div>
+          <details open class="mt-4" id="mobile-preview"><summary class="cursor-pointer font-semibold">학교 지정 이동반 배치 예시 · ${r.preview.length}분반</summary>
+          <table class="mt-2 w-full text-left"><thead><tr><th>연결 분반</th><th>함께 듣는 수업</th><th>${esc(r.pe)}</th></tr></thead>
+          <tbody>${r.preview.map((row, i) => `<tr class="border-b"><td>${i + 1}반</td><td>${esc(row.course)} · ${esc(row.left)}</td><td>${esc(row.right)}</td></tr>`).join('')}</tbody></table></details>` : ''}
         ${r.notes.map((n) => `<p class="mt-2 text-amber-800">${esc(n)}</p>`).join('')}
         <details id="plan-rejected" class="gyo-panel mt-5"><summary class="cursor-pointer font-semibold">제외한 구성과 이유 · ${r.rejected.length}건</summary>
           <div id="plan-rows"></div></details>`}`;
+    if (r.picks?.length) window.mountWeek(result.querySelector('#plan-weekly'), r, weekly, file);
     import('./ai.mjs').then((m) => m.plansAi({ file, result, r, weekly, base: base.checked, semName: `${SEM_NAMES[r.sem][0]}학년 ${SEM_NAMES[r.sem][2]}학기`, esc, btn, btnGhost }));
     for (const button of result.querySelectorAll('[data-plan]')) button.onclick = async () => {
       const plan = r.picks.find((x) => x.rank === button.dataset.plan);
@@ -786,7 +799,7 @@ async function showPlans() {
       if (res.error) result.querySelector('#plan-error').textContent = res.error;
       if (res.ok) location.hash = '#/work/sections';
     };
-    const details = result.querySelector('details');
+    const details = result.querySelector('#plan-rejected');
     if (details) details.ontoggle = () => {
       const rows = details.querySelector('#plan-rows');
       if (!details.open || rows.childElementCount) return;
@@ -794,6 +807,55 @@ async function showPlans() {
         <tbody>${r.rejected.map((x) => `<tr class="border-b"><td class="pr-3">${esc(x.name)}</td><td class="pr-3">${esc(x.label)}</td><td>${esc(x.reason)}</td></tr>`).join('')}</tbody></table>`;
     };
   }
+  document.getElementById('plan-annual').onclick=async()=>{
+    const opts={weekly:Number(week.value==='other'?custom.value:week.value),base:base.checked};
+    const modal=document.createElement('dialog');
+    modal.className='gyo-annual';
+    modal.setAttribute('aria-label','연간 이동반 검토');
+    app.append(modal);modal.onclose=()=>modal.remove();
+    modal.innerHTML='<div class="an-wait" role="status">두 학기 신청과 교사 조건을 확인하고 있어요…</div>';
+    modal.showModal();
+    const r=await window.gyojeom.annualPlan(file,opts);
+    if(!modal.isConnected||!modal.open)return;
+    const close='<button type="button" id="annual-close" aria-label="닫기"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg></button>';
+    if(r.error)modal.innerHTML=`<div class="an-heading"><strong>연간 이동반 검토</strong>${close}</div><p class="an-wait" role="alert">${esc(r.error)}</p>`;
+    else{
+      const s=r.summary;
+      const can=s.ready&&!r.checks.some(c=>c.blocked);
+      const pending=[s.rooms<s.total&&'기준반',s.terms.some(t=>t.missingCaps)&&'분반 정원',r.checks.some(c=>c.messages.length)&&'담당 교사'].filter(Boolean);
+      const draft=pending.length>0;
+      modal.innerHTML=`<div class="an-heading">
+        <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#edf1ff"/><g fill="none" stroke="#4663eb" stroke-width="1.7" stroke-linecap="round"><rect x="8.5" y="9.5" width="17" height="16" rx="3"/><path d="M13 8v4m8-4v4M9 15h16m-12 5 2.5 2.5 5-5"/></g></svg>
+        <strong>연간 이동반 검토</strong><span class="an-tag ${!can?'blocked':draft?'draft':''}">${!can?'조정 필요':draft?'초안':'적용 가능'}</span>${close}</div>
+        <div class="an-body">
+          <div class="an-stats"><div>기준반 유지<b>${s.rooms}명</b></div><div>음악·미술 교차<b>${s.switched}명</b></div><div title="한 학기라도 배정이 끝나지 않은 학생">연간 미배정<b>${s.missing}명</b></div></div>
+          <div class="an-terms">${s.terms.map((t,i)=>`<section>
+            <div class="an-row"><strong>${i+1}학기</strong><span>주 ${t.times}교시</span></div>
+            <div class="an-count"><b>${t.complete}</b> / ${t.total}명 <span>배정 완료</span></div>
+            <progress aria-label="${i+1}학기 배정 완료" value="${t.complete}" max="${t.total}"></progress>
+            <div class="an-row"><span>미배정</span><b>${t.missing}명</b></div>
+            <div class="an-row"><span>분반 인원</span><b>${t.smallest}~${t.largest}명</b></div>
+            ${t.missingCaps?`<div class="an-row"><span>정원 미입력</span><b>${t.missingCaps}개 분반</b></div>`:''}
+            <details><summary>${esc(r.checks[i].status)}</summary>${r.checks[i].messages.map(msg=>`<p>${esc(msg)}</p>`).join('')||'현재 담당 교사와 잠금 조건으로 시험했어요.'}</details>
+          </section>`).join('')}</div>
+          <details class="an-compare"><summary>배정안 비교 <span>${s.scores.length}개</span></summary>
+          <p>기준반 미입력 ${s.total-s.rooms}명 · 두 학기 모두 미배정 ${s.both}명</p>
+          <table><thead><tr><th>배정안</th><th>1학기 미배정</th><th>2학기 미배정</th></tr></thead>
+          <tbody>${s.scores.map(x=>`<tr><td>${esc(x.name)}${s.selected===x.name?' ✓':''}</td><td>${x.terms[0]}명</td><td>${x.terms[1]}명</td></tr>`).join('')}</tbody></table></details>
+        </div>
+        <div class="an-foot"><div><p role="alert" id="annual-msg">${!can?'미배정과 충돌 항목을 확인해 주세요.':draft?pending.join('·')+' 확인 전이라 초안으로 저장돼요.':'두 학기 분반과 학생 배정을 함께 저장해요.'}</p>
+        <small>기존 배정은 버전에 남아요. 교사 주간표는 다시 만들어 주세요.</small></div>
+        ${can?`<button type="button" class="${btn}" id="annual-apply">${draft?'연간 초안 적용':'두 학기 배정 적용'}</button>`:''}</div>`;
+      const apply=modal.querySelector('#annual-apply');
+      if(apply)apply.onclick=async()=>{
+        apply.disabled=true;
+        const answer=await window.gyojeom.annualPlan(file,{...opts,apply:true,token:r.token});
+        if(answer.error){modal.querySelector('#annual-msg').textContent=answer.error;apply.disabled=false;return}
+        modal.close();renderSide();location.hash='#/work/assign';
+      };
+    }
+    modal.querySelector('#annual-close').onclick=()=>modal.close();
+  };
   custom.oninput = () => render();
   controls.addEventListener('change', (e) => {
     if (e.target === custom) return;
@@ -939,7 +1001,7 @@ async function showCurriculumCheck() {
 const smallTable = (rows) => `<table class="mt-2 text-xs"><thead><tr class="border-b text-left">${rows[0].map((h) => `<th class="py-1 pr-3">${esc(h)}</th>`).join('')}</tr></thead>
   <tbody>${rows.slice(1).map((r) => `<tr class="border-b">${r.map((v) => `<td class="py-1 pr-3">${v in CHECK_BADGE ? badge(v) : esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 
-// S25 편제표 보기 — 세로(교과별 소계) / 가로(학기 6칸) / 학생용(학기별 카드, 교과별 색) + 지금 보기를 PDF로 저장
+// S25 편제표 보기 — 세로(교과별 소계) / 가로(학기 6칸) / 학생용(학기별 카드, 교과별 색) + PDF·HWPX 저장
 const CAT_BG = ['bg-[#edf2ff]', 'bg-[#ebfbee]', 'bg-[#fff8e6]', 'bg-[#fff0f0]', 'bg-[#f3f3f3]']; // design.md 옅은 색만
 let curriculumView = 'vertical';
 async function showCurriculumView(notice) {
@@ -1026,11 +1088,12 @@ async function showCurriculumView(notice) {
     ? `<div id="view-empty" class="gyo-panel gyo-note">${appearance.art('upload')}<div><p class="mb-1 font-semibold">${c.entryYear}학년도 입학 편제표가 아직 없어요.</p>
         <a href="#/curriculum" class="text-[#4c6ef5] hover:underline">과목표에서 시작하기</a></div></div>`
     : `<div class="gyo-panel">
-      <div class="no-print mb-4 flex items-center gap-2"><div class="inline-flex shrink-0 gap-1 rounded-lg bg-[#f3f3f3] p-1">${VIEWS.map(([k, n]) =>
+      <div class="no-print mb-4 flex flex-wrap items-center gap-2"><div class="inline-flex shrink-0 gap-1 rounded-lg bg-[#f3f3f3] p-1">${VIEWS.map(([k, n]) =>
         `<button type="button" id="view-${k}-tab" class="rounded-md px-3 py-1 ${curriculumView === k ? 'bg-white font-semibold' : 'text-[#707070]'}">${n}</button>`).join('')}</div>
         ${notice ? `<span id="view-notice" class="min-w-0 truncate text-[#2f9e44]" title="${esc(notice)}">${esc(notice)}</span>` : ''}
         <button type="button" id="export-submit" class="${btnGhost} ml-auto shrink-0 whitespace-nowrap" title="세로·가로 편제표와 점검표 3개 시트">교육청 제출 엑셀</button>
         <button type="button" id="export-hours" class="${btnGhost} shrink-0 whitespace-nowrap" title="과목·학기마다 개설반수·담당과목">시수취합 엑셀</button>
+        <button type="button" id="view-hwpx" class="${btnGhost} shrink-0 whitespace-nowrap">한글(HWPX)로 저장</button>
         <button type="button" id="view-pdf" class="${btn} shrink-0 whitespace-nowrap">PDF로 저장</button></div>
       <h2 class="mb-3">${s.entryYear}학년도 입학 교육과정 편제표 (${VIEWS.find(([k]) => k === curriculumView)[1]})</h2>
       ${{ vertical, horizontal, student }[curriculumView]()}</div>`;
@@ -1039,11 +1102,13 @@ async function showCurriculumView(notice) {
   const save = (id, run) => document.getElementById(id)?.addEventListener('click', async (e) => {
     e.target.disabled = true;
     const res = await run();
+    if (!e.target.isConnected || location.hash !== '#/curriculum/view') return;
     if (res.error) showCurriculumView(null).then(() => document.querySelector('#app .gyo-panel')?.prepend(el(`<p id="view-error" class="mb-3 rounded-lg bg-[#fff0f0] p-3 text-[#e03131]" role="alert">${esc(res.error)}</p>`)));
     else showCurriculumView(res.canceled ? null : `저장했어요: ${res.file}`);
   });
   save('view-pdf', () => window.gyojeom.saveCurriculumPdf(current.filePath, curriculumView));
-  save('export-submit', () => window.gyojeom.exportCurriculum(current.filePath, 'submit'));
+  save('view-hwpx', () => window.gyojeom.exportCurriculum(current.filePath, curriculumView));
+  save('export-submit', async () => (await import('./curriculum-save.mjs')).save(current.filePath, 'submit'));
   save('export-hours', () => window.gyojeom.exportCurriculum(current.filePath, 'hours'));
 }
 
@@ -1305,12 +1370,12 @@ async function showSchool(errors, typed) {
     const auto = Object.values(r.regionNames);
     if (!region.value.trim() || auto.includes(region.value.trim())) region.value = r.regionNames[e.target.value] ?? '';
   });
+  document.getElementById('school-back')?.addEventListener('click', back);
   document.getElementById('school-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const val = (id) => document.getElementById(id).value;
     const t = { name: val('s-name'), kind: val('s-kind'), office: val('s-office'), classes: [0, 1, 2].map((i) => val(`s-classes-${i}`)), joint_region: val('s-region'),
       neis: { course: val('s-course'), track: val('s-track'), dept: val('s-dept') } };
-  document.getElementById('school-back')?.addEventListener('click', back);
     const res = await window.gyojeom.saveSchool(t);
     if (res.errors) { showSchool(res.errors, t); return; }
     ui.saved('학교 정보를 저장했어요.');
@@ -1465,7 +1530,14 @@ async function showEnroll(error, context, failedFile) {
         <tbody id="enroll-table">${groups.map((g) => `<tr class="enroll-group border-t bg-white"><td colspan="2" class="px-4 text-[12px] font-semibold text-[#141414]">${esc(g)}</td></tr>
           ${s.subjects.filter((x) => x.group === g).map((x) => `<tr class="subject-row border-t"><td class="px-4 ${missing.has(x.name) ? 'text-[#f59f00]' : ''}">${esc(x.name)}</td><td class="px-4 text-right">${x.count}명</td></tr>`).join('')}`).join('')}</tbody></table></div>`;
   }
+  action=(action||'')+`<button type="button" id="enroll-pair" class="${btnGhost}">두 학기 함께 올리기</button>`;
   app.replaceChildren(el(`<section>${workHeader('학생 자료', { action })}<div class="gyo-panel">${body}</div></section>`));
+  document.getElementById('enroll-pair').onclick=async()=>{
+    if(has&&!await confirmBox({id:'pair-replace',title:'두 학기 신청을 함께 바꿀까요?',lines:['두 파일에 없는 과목과 배정은 제외돼요. 같은 학번의 진급반을 유지해요.'],ok:'파일 선택'}))return;
+    const res=await window.gyojeom.uploadPair(current.filePath);
+    if(res.ok)renderSide();
+    if(!res.canceled)showEnroll(res.error);
+  };
   const upload = async (given, name) => {
     if (has && !(await confirmBox({ id: 'reupload', title: '수강신청 결과를 다시 올릴까요?', lines: ['분반 수와 배정은 그대로 둬요.', '신청이 바뀐 학생만 "다시 확인 필요"로 보여요.'], ok: '다시 올리기' }))) return; // '지금 상태는 버전으로 남아요'는 버전 기능(D9) 뒤에 더한다
     document.getElementById('enroll-pick')?.setAttribute('disabled', '');
@@ -1546,9 +1618,9 @@ async function showSections(saved = false) {
       <form id="sections-form" class="space-y-6 gyo-panel">
         <table class="w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1">선택 묶음</th><th class="text-right">고를 개수</th><th class="text-right">시간 묶음 개수</th><th></th></tr></thead>
           <tbody>${s.groups.map((g, i) => `<tr class="border-b"><td class="py-1">${esc(g.group)}
-            ${g.layout ? `<p class="plan-widths text-xs text-[#4c6ef5]">${g.layout.map((b, j) => `${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[j] ?? j + 1} ${b.width}교시${b.split ? ' (' + b.width / 2 + '+' + b.width / 2 + ')' : ''}`).join(' · ')}</p>` : ''}</td><td class="text-right">${g.pick ?? '-'}</td>
-          <td class="text-right"><input id="blocks-${i}" data-pick="${g.pick ?? ''}" class="${num}" value="${esc(g.blocks ?? '')}"></td>
-          <td id="bw-${i}" class="pl-2 text-red-700"></td></tr>`).join('')}</tbody></table>
+            ${g.layout ? `<p class="plan-widths text-xs text-[#4c6ef5]">${g.mobile ? esc(g.mobile.studentLoad ?? '통합 이동반') : g.layout.map((b, j) => `${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[j] ?? j + 1} ${b.width}교시${b.split ? ' (' + b.width / 2 + '+' + b.width / 2 + ')' : ''}`).join(' · ')}</p>` : ''}</td><td class="text-right">${g.pick ?? '-'}</td>
+          <td class="text-right"><input id="blocks-${i}" ${g.mobile ? "readonly" : ""} data-pick="${g.pick ?? ''}" class="${num}" value="${esc(g.blocks ?? '')}"></td>
+          <td class="pl-2"><span id="bw-${i}" class="text-red-700"></span>${g.mobile ? `<button type="button" class="text-[#4c6ef5]" data-release="${g.mobile.sem}">통합 해제</button>` : ""}</td></tr>`).join('')}</tbody></table>
         <label class="flex items-center gap-2 text-sm">원하는 반 인원
           <select id="class-size" class="rounded border p-1"><option value="">직접 넣기</option>${Array.from({ length: 21 }, (_, i) => i + 15).map((v) =>
             `<option value="${v}" ${String(s.classSize ?? '') === String(v) ? 'selected' : ''}>${v}명</option>`).join('')}</select>
@@ -1573,6 +1645,12 @@ async function showSections(saved = false) {
       </details>
     </section>`));
   // S18: 묶음 표의 줄 번호로 과목의 묶음을 고른다 (이름을 고쳐도 고른 것이 따라감)
+  if (s.groups.some((g) => g.mobile)) document.getElementById('group-edit').hidden = true;
+  for (const b of document.querySelectorAll('[data-release]')) b.onclick = async () => {
+    const res = await window.gyojeom.releasePlan(current.filePath, Number(b.dataset.release));
+    if (res.error) showErrors(b, 'sections-errors', [res.error]);
+    if (res.ok) showSections(true);
+  };
   const rows = () => [...document.querySelectorAll('#group-rows tr')];
   const nameOf = (r) => r.querySelector('.gname').value.trim();
   const fillGroupSelects = () => {
@@ -1678,10 +1756,10 @@ async function showBlocks(error) {
         <span id="blocks-status" class="ml-2 text-gray-500"></span>
         ${error ? `<p id="blocks-error" class="mt-4 rounded bg-red-50 p-3 text-red-700" role="alert">${esc(error)}</p>` : ''}
         <div id="blocks-result">${result}${b.placed ? '' : appearance.schedule()}</div>
-        ${ready && b.groups.length ? `
+        ${ready && b.groups.some((g) => !g.mobile) ? `
         <details id="pin-box" class="mt-6" ${b.groups.some((g) => g.list.some((x) => x.pinned)) ? 'open' : ''}>
           <summary class="cursor-pointer font-semibold">손으로 놓기 <span class="text-sm font-normal text-gray-500">고른 분반은 자동 편성이 건드리지 않아요</span></summary>
-          ${b.groups.map((g) => `
+          ${b.groups.filter((g) => !g.mobile).map((g) => `
           <h3 class="mt-3 text-sm font-semibold">${esc(g.group)}</h3>
           <div class="mt-1 grid grid-cols-3 gap-x-4 gap-y-1 text-sm">${g.list.map((x) => `
             <label class="flex items-center justify-between gap-2"><span>${esc(x.name)}</span>
@@ -1727,6 +1805,7 @@ async function showAssign(error, move) {
         <span id="assign-status" class="ml-2 text-gray-500"></span>
         ${error ? `<p id="assign-error" class="mt-4 rounded bg-red-50 p-3 text-red-700" role="alert">${esc(error)}</p>` : ''}
         <div class="mt-4">${top}</div>
+        ${(a.coverage||[]).map(r=>`<p class="mt-2 text-sm" data-mixed-audit>${esc(r.group)} · ${r.times}교시 이수 ${r.complete}/${r.total}명 · 빈 교시 발생 ${r.gaps}명 · 중복 ${r.overlaps}명 · 정원 초과 ${r.over}분반${r.missingCaps?' · 정원 미입력 '+r.missingCaps+'분반':''}</p>`).join('')}
         ${a.done ? `<form id="move-form" class="mt-4 rounded border p-4">
           <h2 class="mb-2 font-semibold">학생 옮기기 <span class="text-sm font-normal text-gray-500">같은 과목의 다른 분반으로만 옮길 수 있어요</span></h2>
           <label>학번 <input id="move-no" class="ml-1 w-28 rounded border px-2 py-1" value="${esc(move?.no ?? '')}"></label>
@@ -1887,36 +1966,36 @@ async function showExport(result) {
         sub: !on ? (d.assign.unassigned ? `미배정 ${d.assign.unassigned}명이 남아 아직 확정하지 않았어요` : '아직 확정하지 않았어요') : ex?.files?.length ? `엑셀 · ${ex.at ? when(ex.at) + ' 저장' : ex.files.length + '개 저장'}` : '엑셀 · 과목·반마다 1개' },
       { id: 'x-timetable', icon: 'timetable', title: '시간표', state: 'go', button: '열기', sub: '교점에서 짠 학급·교사·학생별·특별실 시간표' },
     ],
-    promote: [{ id: 'x-promote', icon: 'roster', title: '진급자료', state: 'go', button: '저장', sub: '엑셀 · 학번·새 반·새 번호 (진급반 편성 결과)' }],
+    promote: [{ id: 'x-promote', icon: 'excel', title: '진급자료', state: 'go', button: '저장', sub: '엑셀 · 학번·새 반·새 번호 (진급반 편성 결과)' }],
     exam: [{ id: 'x-exam', icon: 'roster', title: '고사 출석부', state: 'go', button: '열기', sub: '고사 화면에서 시험 시간마다 저장해요' }],
     curriculum: [
-      ...[['vertical', '세로 편제표'], ['horizontal', '가로 편제표'], ['student', '학생용 편제표']].map(([k, t]) => ({ id: 'x-view-' + k, icon: 'report', title: t, state: cur ? 'ok' : 'none', button: '열기', sub: cur ? 'PDF · HWP' : '편제표를 먼저 올려요' })),
-      { id: 'x-submit', icon: 'report', title: '교육청 제출 파일', state: !cur ? 'none' : d.curriculumIssues ? 'check' : 'ok', button: '저장', sub: !cur ? '편제표를 먼저 올려요' : d.curriculumIssues ? `점검의 지도 필요 ${d.curriculumIssues}개를 먼저 봐요` : '엑셀' },
+      ...[['vertical', '세로 편제표'], ['horizontal', '가로 편제표'], ['student', '학생용 편제표']].map(([k, t]) => ({ id: 'x-view-' + k, icon: 'report', title: t, state: cur ? 'ok' : 'none', button: '저장', sub: cur ? 'PDF · HWPX' : '편제표를 먼저 올려요' })),
+      { id: 'x-submit', icon: 'report', title: '교육청 제출 파일', state: !cur ? 'none' : d.curriculumIssues ? 'check' : 'ok', button: '저장', sub: !cur ? '편제표를 먼저 올려요' : d.curriculumIssues ? `미충족·지도 필요 ${d.curriculumIssues}건 확인` : '엑셀' },
       { id: 'x-hours', icon: 'excel', title: '시수 취합 파일', state: cur ? 'ok' : 'none', button: '저장', sub: cur ? '엑셀' : '편제표를 먼저 올려요' },
-      { id: 'x-neis-cur', icon: 'neis', title: '나이스 편제 올리기 파일', state: 'soon', button: '저장', sub: '나이스 양식을 확인하고 있어요' },
+      { id: 'x-neis-cur', icon: 'neis', title: '나이스 편제 입력 자료', state: cur ? 'ok' : 'none', button: '저장', sub: cur ? '엑셀 · 직접 입력 참고용' : '편제표를 먼저 올려요' },
     ],
   };
   const all = Object.values(rows).flat();
   const usable = (r) => !['lock', 'none', 'soon'].includes(r.state);
-  const row = (r) => `<div class="xh-row" id="${r.id}-row"><img src="brand/files/${r.icon}.svg" width="28" height="28" alt="">
+  const row = (r) => `<div class="xh-row" id="${r.id}-row"><img src="brand/files/${r.icon}.svg" width="24" height="24" alt="">
     <div class="xh-text"><b>${r.title}</b><p>${esc(r.sub)}</p></div>
     <span class="xh-state ${STATE[r.state][1]}">${STATE[r.state][0]}</span><button type="button" id="${r.id}" class="${btnGhost}" ${usable(r) ? '' : 'disabled'}>${r.button}</button></div>`;
-  const group = (t, list) => `<h2 class="xh-head">${t}</h2><div class="xh-card">${list.map(row).join('')}</div>`;
+  const group = (t, list) => `${list === rows.curriculum && cur ? '<div class="cs-heading"><h2 class="xh-head">편제표</h2><button id="x-batch" type="button">일괄 저장</button></div>' : `<h2 class="xh-head">${t}</h2>`}<div class="xh-card">${list.map(row).join('')}</div>`;
   const banner = result?.error ? `<div id="export-error" class="xh-banner xh-bad" role="alert"><div><b>저장하지 못했어요</b><p>${esc(result.error)}</p></div></div>`
     : result?.ok ? `<div class="xh-banner xh-good"><div><b id="neis-saved">파일 ${result.count}개를 저장했어요</b><p>${esc(result.folder)}</p></div><button type="button" id="export-folder" class="${btnGhost}">폴더 열기</button></div>`
     : result?.saved ? `<div class="xh-banner xh-good"><div><b>저장했어요</b><p>${esc(result.saved)}</p></div></div>`
     : !on ? `<div id="export-locked" class="xh-banner xh-hold"><div><b>편성안을 확정해야 나이스 학생편성 자료를 저장할 수 있어요</b><p>배정의 확정 탭에서 확정하면 바로 열려요</p></div><a href="#/work/confirm" class="${btnGhost}">확정하러 가기</a></div>` : '';
-  app.replaceChildren(el(`<section>${workHeader('내보내기', { status: `<span class="xh-count">저장할 수 있는 것 ${all.filter(usable).length}개</span>`, action: ex?.files?.length ? `<button type="button" id="export-folder-top" class="${btnGhost}">폴더 열기</button>` : '' })}<div class="gyo-panel">
+  app.replaceChildren(el(`<section>${workHeader('내보내기', { status: `<span class="xh-count">저장할 수 있는 것 ${all.filter(usable).length}개</span>`, action: `<button type="button" id="export-folder-top" class="${btnGhost}">폴더 열기</button>` })}<div class="gyo-panel">
     ${banner}
     <div class="xh-cols"><div>${group('이동반 편성', rows.move)}${group('진급반', rows.promote)}${group('고사', rows.exam)}</div><div>${group('편제표', rows.curriculum)}</div></div>
-    <h2 class="gyo-nav-label mb-2 mt-8 font-semibold"><img src="brand/files/neis.svg" width="30" height="30" alt="">나이스 학생편성 자료</h2>
+    <dialog id="neis-dialog" class="xh-dialog" aria-labelledby="neis-dialog-title"><h2 id="neis-dialog-title" class="gyo-nav-label mb-2 font-semibold"><img src="brand/files/neis.svg" width="30" height="30" alt="">나이스 학생편성 자료 저장</h2>
     <p class="mb-3 text-sm text-gray-500">이동반(과목·분반)마다 엑셀 파일이 하나씩 한 폴더에 생겨요. 파일 이름 앞 번호 순서대로 나이스 '학생편성 파일 올리기'에 한 파일씩 올리고, 아래 체크리스트에 표시해요.<br>과정·계열·학과는 나이스 '학생명렬(양식파일)'에 적힌 값과 똑같이 넣어 주세요.</p>
     <form id="neis-form" class="space-y-2">
       ${field('neis-course', '과정', n.course)}${field('neis-track', '계열', n.track)}${field('neis-dept', '학과', n.dept)}
       <label class="block"><input id="neis-pad" type="checkbox" ${n.pad ? 'checked' : ''}> 반을 01처럼 두 자리로 (한 학년 10반 이상인 학교에서 올리기가 안 될 때)</label>
-      <div class="save-line"><button id="neis-save" class="${btn} disabled:opacity-50" ${on ? '' : 'disabled'}>나이스 자료 저장</button>
+      <div class="save-line"><button type="button" id="neis-cancel" class="${btnGhost}">취소</button><button id="neis-save" class="${btn} disabled:opacity-50" ${on ? '' : 'disabled'}>나이스 자료 저장</button>
         <span id="notice" role="status" hidden></span></div>
-    </form>
+    </form></dialog>
     ${neisChecklist(d.work.neis_export)}
   </div></section>`));
   const openFolder = async () => { const res = await window.gyojeom.openNeisFolder(current.filePath); if (res.error) ui.saved(res.error); };
@@ -1924,13 +2003,23 @@ async function showExport(result) {
   document.getElementById('export-folder-top')?.addEventListener('click', openFolder);
   const on2 = (id, fn) => document.getElementById(id)?.addEventListener('click', fn);
   const saved = async (res) => { if (!res || res.canceled) return; await showExport(res.error ? { error: res.error } : { saved: res.file ?? res.saved ?? res.filePath ?? '저장했어요' }); };
-  on2('x-neis', () => document.getElementById('neis-form').requestSubmit());
+  const dlg = document.getElementById('neis-dialog');
+  on2('x-neis', () => dlg.showModal());
+  on2('neis-cancel', () => dlg.close());
+  if (result?.field) dlg.showModal(); // 빈 칸이 있으면 창을 다시 열어 그 칸으로
   on2('x-timetable', () => { location.hash = '#/timetable/export'; });
   on2('x-exam', () => { location.hash = '#/exam'; });
   on2('x-promote', async () => saved(await window.gyojeom.schoolTask(current.filePath, 'promote', 'export')));
-  for (const k of ['vertical', 'horizontal', 'student']) on2('x-view-' + k, () => { curriculumView = k; location.hash = '#/curriculum/view'; });
-  on2('x-submit', async () => saved(await window.gyojeom.exportCurriculum(current.filePath, 'submit')));
-  on2('x-hours', async () => saved(await window.gyojeom.exportCurriculum(current.filePath, 'hours')));
+  const saveFiles = async (kind) => {
+    const work = current.filePath;
+    const result = await (await import('./curriculum-save.mjs')).save(work, kind);
+    if (current?.filePath !== work || location.hash !== '#/work/export') return;
+    if (result.files?.length > 1) result.file = result.files.length + '개 파일 · ' + result.folder;
+    await saved(result);
+  };
+  for (const k of ['vertical', 'horizontal', 'student']) on2('x-view-' + k, () => saveFiles(k));
+  for (const k of ['submit', 'hours', 'batch']) on2('x-' + k, () => saveFiles(k));
+  on2('x-neis-cur', () => saveFiles('neis'));
   document.getElementById('neis-open-folder')?.addEventListener('click', async () => {
     const res = await window.gyojeom.openNeisFolder(current.filePath);
     if (res.error) ui.saved(res.error);
@@ -1972,6 +2061,11 @@ function route() {
   if (h === '#/work/new') showNew();
   else if (h === '#/work') showWork();
   else if (h === '#/work/upload/enroll') showEnroll();
+  else if (h.startsWith('#/timetable') && current) {
+    import('./timetable.mjs').then(({ openTimetable }) => {
+      if (location.hash === h && current) openTimetable({ app, path: current.filePath, esc, btn, btnGhost, workHeader }, h);
+    });
+  }
   else if ((h === '#/promote' || h === '#/exam') && current) {
     import('./school.mjs').then(({ openPanel }) => {
       if (location.hash === h && current) openPanel({ app, path:current.filePath, esc, btn, btnGhost, workHeader, renderSide }, h.slice(2));
@@ -1989,11 +2083,6 @@ function route() {
   else if (h === '#/work/headcount') showHeadcount();
   else if (h === '#/settings/profile') showProfile();
   else if (h === '#/settings/school') showSchool();
-  else if (h.startsWith('#/timetable') && current) {
-    import('./timetable.mjs').then(({ openTimetable }) => {
-      if (location.hash === h && current) openTimetable({ app, path: current.filePath, esc, btn, btnGhost, workHeader }, h);
-    });
-  }
   else if (h === '#/curriculum') { const p = pendingSubject; pendingSubject = null; showCurriculum(null, p ? { id: null, preset: p } : undefined); }
   else if (h === '#/curriculum/groups') showCurriculumGroups();
   else if (h === '#/curriculum/plans') showPlans();
@@ -2002,8 +2091,9 @@ function route() {
   else if (h === '#/curriculum/view') showCurriculumView();
   else if (h === '#/curriculum/year') showCurriculumYear();
   else if (h === '#/work/versions' && current) {
-    app.innerHTML='<section>'+workHeader('교점 업데이트')+'<p class="my-4">새 버전을 5회 미루거나 첫 안내 후 14일이 지나면 자동으로 받습니다. 작업을 마치고 바로가기로 다시 열면 적용됩니다.</p><button id="check-update" class="'+btn+'">업데이트 확인</button></section>';
-    document.getElementById('check-update').onclick=checkUpdate;
+    import('./versions.mjs').then(({openVersions})=>{
+      if(location.hash===h&&current)openVersions({app,file:current.filePath,esc,btn,btnGhost,workHeader,checkUpdate});
+    });
   }
   else if (h === '#/settings/ai') import('./ai.mjs').then(({ openAi }) => { if (location.hash === h) openAi({ app, esc, btn, btnGhost, workHeader, banner, confirmBox }); });
   else if (h === '#/settings/help') import('./help.mjs').then(({ openHelp }) => { if (location.hash === h) openHelp({ app, esc, btn, btnGhost, workHeader, checkUpdate }); });

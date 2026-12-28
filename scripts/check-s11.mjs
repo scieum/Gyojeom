@@ -31,6 +31,7 @@ try {
   await page.click('#confirm-run');
   await page.locator('#confirm-done').waitFor();
   await go(page, '#/work/export');
+  await page.click('#x-neis'); // D7: 저장을 누르면 나이스 양식 값 창이 뜬다
   await page.fill('#neis-dept', '7차일반');
   await page.check('#neis-pad');
   const out = path.join(tmp, 'out');
@@ -77,6 +78,7 @@ try {
 
   // 3) 같은 곳에 다시 저장하면 덮어쓸지 묻고, 넣은 값은 다음에도 남아 있다
   await queue([out], [1]);
+  await page.click('#x-neis');
   await page.click('#neis-save');
   await page.waitForTimeout(300);
   assert.match((await asked()).pop(), /덮어쓸까요/);

@@ -1,0 +1,199 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const os=require('node:os');
+const tf=require('../lib/timetable-file');
+const work=require('../lib/work');
+const school=require('../lib/school');
+const {policy,assign}=require('../lib/exam-staff');
+const {attendance}=require('../lib/exam');
+const weights=[3,2,1,1];
+const config={halls:1,excluded:[],avoidSubject:true};
+
+function fixture(t,n=8){
+  const dir=fs.mkdtempSync(require('node:path').join(os.tmpdir(),'exam-staff-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const year=tf.newYear(2027);
+  year.teachers=Array.from({length:n},(_,i)=>({id:'t'+i,name:'교사'+i}));
+  year.examPolicy={separate:true,weights};
+  tf.writeYear(dir,year);
+  function gradeFile(grade){
+    const {filePath}=work.createWorkFile(dir,{schoolYear:2027,grade});
+    const doc=work.readDoc(filePath);
+    doc.student=Array.from({length:4},(_,i)=>({student_no:String(grade*10000+101+i),name:'학생'+i}));
+    for(const id of [1,2]){
+      doc.subject.push({id,group:'선택',name:'수학',semester:id});
+      doc.section.push({id,subject_id:id});
+      for(const s of doc.student.slice(0,3)){
+        const e={student_no:s.student_no,subject_id:id};
+        doc.enrollment.push(e);
+        doc.assignment.push({...e,section_id:id});
+      }
+    }
+    work.writeDoc(filePath,doc);
+    return (action,payload)=>school(null,null,filePath,'exam',action,payload);
+  }
+  return {dir,year,second:gradeFile(2),third:gradeFile(3)};
+}
+async function allocate(run,term,round,date){
+  await run('rooms',{term,rooms:[{name:'가',kind:'고사실',capacity:25},{name:'나',kind:'자습실',capacity:25}]});
+  await run('round',round);
+  const result=await run('allocate',[{date,period:1,key:'선택 · 수학'}]);
+  assert.equal(result.error,undefined);
+  return result;
+}
+const sum=s=>s.stats.reduce((n,t)=>n+t.points.reduce((a,b)=>a+b,0),0);
+test('고3 별도 실시 전환 시 5회와 4회 집계가 바뀌고 모든 학년 기록과 점수는 보존된다',async t=>{
+  const {second,third}=fixture(t);
+  for(const [i,[run,term,round]] of [[second,1,1],[second,1,2],[second,2,1],[second,2,2],[third,2,2]].entries()){
+    await allocate(run,term,round,'2027-10-0'+(i+1));
+    const {staff}=await run('staff',config);
+    assert.equal(sum(staff),(i+1)*7);
+  }
+  const points=s=>s.stats[0].points.map((_,i)=>s.stats.reduce((n,t)=>n+t.points[i],0));
+  const a=(await second('get')).staff;
+  assert.deepEqual(points(a),[7,7,7,7,7]);
+  const totals=a.stats.map(s=>s.points.reduce((x,y)=>x+y,0));
+  assert.ok(Math.max(...totals)-Math.min(...totals)<=3);
+  await second('policy',{separate:false,weights});
+  assert.deepEqual(points((await third('get')).staff),[7,7,7,14]);
+  await third('policy',{separate:true,weights:[4,2,1,1]});
+  assert.deepEqual(points((await second('get')).staff),[8,8,8,8,8]);
+  assert.equal(sum((await second('staff',config)).staff),40);
+  assert.equal((await second('round',1)).entries[0].date,'2027-10-03');
+});
+test('전 학년 같은 교시 중복 방지 및 수동 교환 검증',async t=>{
+  const {second,third}=fixture(t);
+  for(const run of [second,third])await allocate(run,2,2,'2027-11-03');
+  const a=(await second('staff',config)).staff.config.rows;
+  const b=(await third('staff',config)).staff.config.rows;
+  assert.equal(new Set([...a,...b].map(j=>j.teacher)).size,8);
+  assert.match((await second('manual',{index:0,teacher:b[0].teacher})).error,/겹쳐/);
+  const result=await second('manual',{index:0,teacher:a[1].teacher});
+  assert.equal(result.staff.config.rows[1].teacher,a[0].teacher);
+  assert.equal(sum(result.staff),14);
+});
+test('담당 교과, 감독 불가, 출강과 교사 부족을 확인하고 실패 시 이전 표 유지',async t=>{
+  const {dir,year,second}=fixture(t,6);
+  year.terms[1].takes={'2:수학':{t0:1,t1:1}};
+  year.teachers[2].away=[{term:1,day:0,period:0,kind:'teach'}];
+  tf.writeYear(dir,year);
+  const slot=(await allocate(second,1,1,'2027-05-03')).slots[0].id;
+  const excluded=[{id:'t3',slot}];
+  const result=await second('staff',{...config,excluded});
+  const rows=result.staff.config.rows;
+  assert.deepEqual(rows.filter(j=>j.role<2).map(j=>j.teacher).sort(),['t4','t5']);
+  assert.match((await second('staff',{...config,excluded,halls:2})).error,/부족/);
+  assert.deepEqual((await second('get')).staff.config.rows,rows);
+  assert.throws(()=>policy({separate:true,weights:[-1,2,1,1]}));
+});
+test('실별 좌석 교환과 열·행 설정이 학생별 일정 및 엑셀에도 반영된다',async t=>{
+  const {second}=fixture(t);
+  const slot=(await allocate(second,1,1,'2027-05-03')).slots[0];
+  const target={slot:slot.id,to:'가'};
+  assert.match((await second('layout',{...target,columns:2,rows:1})).error,/3명/);
+  await second('layout',{...target,columns:3,rows:7});
+  await second('swap',{...target,a:0,b:2});
+  const r=await second('get');
+  assert.equal(r.slots[0].groups[0].columns,3);
+  assert.equal(r.slots[0].groups[0].rows,7);
+  assert.equal(r.rooms[0].capacity,21);
+  assert.equal(r.schedules[0].periods[0].seat,3);
+  assert.equal(attendance(r.slots).worksheets[1].getCell('C4').value,'학생2');
+  assert.match((await second('swap',{...target,a:1,b:3})).error,/좌석/);
+});
+test('먼저 배정된 교사를 옮겨야 하는 제약에서도 가능한 조합을 찾는다',()=>{
+  const rows=[{slot:'A',role:0},{slot:'A',role:1}];
+  const teachers=[{id:1},{id:2}];
+  assign(rows,teachers,weights,(t,j)=>j.role===0||t.id===1,new Map([[1,0],[2,3]]));
+  assert.deepEqual(rows.map(j=>j.teacher),[2,1]);
+});
+
+test('4열 7행 적용은 다른 회차의 실과 감독표를 유지하고 다른 회차 좌석이 부족하면 취소된다',async t=>{
+  const {second}=fixture(t);
+  await allocate(second,1,1,'2027-04-02');
+  const previous=await second('staff',config);
+  const secondSlot=(await allocate(second,1,2,'2027-07-02')).slots[0];
+  const target={slot:secondSlot.id,to:'가'};
+  const updated=await second('layout',{...target,columns:4,rows:7});
+  assert.equal(updated.rooms[0].capacity,28);
+  assert.equal(updated.slots[0].groups[0].people.length,3);
+  const first=await second('round',1);
+  assert.equal(first.slots[0].groups[0].rows,7);
+  assert.equal(first.slots[0].groups[0].columns,4);
+  assert.deepEqual(first.staff.config.rows,previous.staff.config.rows);
+  await second('round',2);
+  const rejected=await second('layout',{...target,columns:1,rows:2});
+  assert.match(rejected.error,/2027-04-02/);
+  assert.equal((await second('get')).rooms[0].capacity,28);
+  assert.match((await second('layout',{...target,columns:13,rows:5})).error,/가로/);
+});
+
+const {reportBook}=require('../lib/exam-export');
+const {reportPages}=require('../lib/exam-reports.mjs');
+const Excel=require('exceljs');
+async function reopen(data,options){
+  const {book}=reportBook(data,options);
+  const loaded=new Excel.Workbook();
+  await loaded.xlsx.load(await book.xlsx.writeBuffer());
+  return loaded;
+}
+test('배포용 엑셀은 같은 회차 학년만 모아 모든 교사의 근무 장소와 역할을 날짜별 감독표와 일치시킨다',async t=>{
+  const {second,third}=fixture(t,10);
+  for(const run of [second,third]){
+    await allocate(run,2,2,'2027-11-01');
+    await run('staff',config);
+  }
+  const separate=await second('get');
+  assert.deepEqual([...new Set(separate.staff.published.map(j=>j.grade))],[2]);
+  const merged=await second('policy',{separate:false,weights});
+  const wb=await reopen(merged,{kind:'teachers'});
+  const [all,day]=wb.worksheets;
+  assert.equal(all.rowCount,13);
+  assert.equal(day.rowCount,11);
+  for(const j of merged.staff.published){
+    const name=merged.staff.teachers.find(t=>t.id===j.teacher).name;
+    const overview=all.getSheetValues().find(r=>r?.[1]===name);
+    const role=merged.staff.roles[j.role];
+    assert.equal(overview[2],j.grade+'학년 '+j.room+'\n'+role);
+    const duty=day.getSheetValues().find(r=>r?.[1]===j.grade+'학년'&&r[2]===j.room&&r[3]===role);
+    assert.equal(duty[4],name);
+  }
+  assert.doesNotMatch(JSON.stringify(wb.worksheets.map(ws=>ws.getSheetValues())),/학생|누적|점수/);
+  await third('schedule',[]);
+  const revised=await second('get');
+  assert.deepEqual(revised.staff.omitted,[3]);
+  assert.equal(revised.staff.published.length,4);
+});
+test('교시별 교실 이동과 자습 좌석, 당일 선택, 개인별 인쇄 및 게시용 정보 구분',async t=>{
+  const {second}=fixture(t);
+  await allocate(second,1,1,'2027-04-01');
+  const a=await second('get');
+  const extra={...a.slots[0],id:'2027-04-01 2교시',period:2};
+  const later={...extra,id:'2027-04-02 1교시',date:'2027-04-02',period:1};
+  a.slots.push(extra,later);
+  const {studentSchedules}=require('../lib/exam');
+  a.slots[1]={...extra,groups:extra.groups.map(g=>({...g,name:g.name+'별관'}))};
+  a.schedules=studentSchedules(a.slots,a.students);
+  const one=await reopen(a,{kind:'student',id:a.schedules[3].id});
+  const ws=one.worksheets[0];
+  assert.equal(ws.rowCount,6);
+  assert.equal(ws.getCell('C4').value,'자습실');
+  assert.equal(ws.getCell('D4').value,'나');
+  assert.equal(ws.getCell('D5').value,'나별관');
+  assert.equal(ws.getCell('E5').value,1);
+  const all=await reopen(a,{kind:'student'});
+  assert.equal(all.worksheets[0].rowCount,24);
+  const notice=await reopen(a,{kind:'notice',id:later.date});
+  assert.equal(notice.worksheets.length,1);
+  assert.doesNotMatch(JSON.stringify(notice.worksheets[0].getSheetValues()),/학생|20101|교사/);
+  const data=await second('staff',config);
+  const jobs=data.staff.published;
+  data.staff.published=[...jobs,...jobs.map(j=>({...j,slot:extra.id})),...jobs.map(j=>({...j,slot:later.id}))];
+  const days=reportPages(data,'duty');
+  assert.deepEqual(days[0].columns.slice(3),['1교시','2교시']);
+  assert.equal(days.length,2);
+  const book=await reopen(data,{kind:'teachers'});
+  assert.deepEqual(book.worksheets.map(w=>w.name),['교사별 전체 일정',extra.date,later.date]);
+  assert.equal(book.worksheets[0].getCell('D3').value,'2027-04-02\n1교시');
+});

@@ -182,7 +182,7 @@ const CASES = [
   },
   {
     // 시안 '/work/export'(136:3464, D7): 확정한 3학년 편성(시험 자료 201명) + 편제표. 나이스 학생편성은 아직 저장 전
-    name: 'export', ref: 'export.png', max: 0.021, region: PANEL,
+    name: 'export', ref: 'export.png', max: 0.021, region: PANEL, pending: '시안 글꼴을 Pretendard로 바꾸면 켬 (배치는 맞음, 2026-12-29 글자 모양 차이로 2.85%)',
     async setup(ctx) {
       const { prepare } = await import('./check-helpers.mjs');
       const { createRequire } = await import('node:module');

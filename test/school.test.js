@@ -109,6 +109,32 @@ test('S40 학기 선택과 이동반 누락',()=>{
   assert.deepEqual(examRoster(d,2).subjects[0].missing,['10117']);
 });
 const rooms=[{name:'가',capacity:2,kind:'고사실'},{name:'나',capacity:3,kind:'자습실'}];
+test('S40 학기 미지정 과목은 두 학기에서 선택하고 지정 과목은 해당 학기에만 표시',()=>{
+  const doc=exams();
+  doc.subject[0].semester=null;
+  for(const term of [1,2]) {
+    const c=examRoster(doc,term).subjects[0];
+    assert.equal(c.unspecified,true);
+    assert.equal(c.members.length,1);
+  }
+  doc.subject[0].semester=2;
+  assert.equal(examRoster(doc,1).subjects.length,0);
+});
+test('S40 통합 이동반 201명과 학교 지정 과목을 원본 변경 없이 고사실에 배정',()=>{
+  const student=Array.from({length:201},(_,i)=>({student_no:String(20101+i),name:'학생'+i}));
+  const doc={student,subject:[{id:1,group:'선택',name:'물리',semester:null}],enrollment:[],
+    section:[{id:3,subject_id:2}],assignment:student.map(s=>({student_no:s.student_no,section_id:3,subject_id:2})),
+    block_group:[{group:'통합',mobile:{sem:2,sources:['선택'],required:[{id:2,name:'문학'}]}}]};
+  assert.equal(examRoster(doc,2).subjects.length,0);
+  assert.deepEqual(examRoster(doc,1).subjects.map(c=>c.key),['통합 · 물리','통합 · 문학']);
+  exam(doc,'rooms',{term:1,rooms:Array.from({length:9},(_,i)=>({name:'고사실'+i,kind:'고사실',capacity:25}))});
+  const result=exam(doc,'allocate',[{date:'2027-05-01',period:1,key:'통합 · 문학'}]);
+  assert.equal(result.slots[0].groups.flatMap(g=>g.people).length,201);
+  assert.equal(doc.subject.length,1);
+  assert.equal(doc.enrollment.length,0);
+  doc.block_group[0].mobile.required=[];
+  assert.equal(exam(doc,'get').stale,true);
+});
 test('S41 정원과 실 중복',()=>{
   assert.throws(()=>validateRooms([...rooms,rooms[0]]));
   assert.throws(()=>validateRooms([{...rooms[0],capacity:0}]));
@@ -196,4 +222,26 @@ test('S49 동기화 위치 성적 가져오기 차단',async t=>{
   fs.copyFileSync(file,dest);
   const result=await require('../lib/school')({},null,dest,'promote','import');
   assert.match(result.error,/동기화/);
+});
+
+test('S44 같은 과목의 실별 인원을 균등하게 나누고 작은 실 정원을 지킨다',()=>{
+  for(const [n,caps,counts] of [[201,Array(9).fill(25),[23,23,23,22,22,22,22,22,22]],[51,[30,20,8],[23,20,8]],[31,[30,30],[16,15]]]){
+    const members=Array.from({length:n},(_,i)=>i);
+    const groups=splitRooms([{key:'수학',members}],caps.map(capacity=>({capacity})));
+    assert.deepEqual(groups.map(g=>g.people.length),counts);
+    assert.deepEqual(groups.flatMap(g=>g.people),members);
+  }
+});
+
+test('4열 7행에 25명을 학번순으로 배치하고 남은 3석은 명단에 넣지 않는다',()=>{
+  const doc=exams();
+  doc.student=Array.from({length:25},(_,i)=>({student_no:String(20125-i),name:'학생'+i}));
+  doc.enrollment=doc.student.map(s=>({student_no:s.student_no,subject_id:1}));
+  doc.assignment=doc.enrollment.map(e=>({...e,section_id:1}));
+  exam(doc,'rooms',{term:2,rooms:[{name:'교실',kind:'고사실',columns:4,rows:7,capacity:28}]});
+  const result=exam(doc,'allocate',[entry]);
+  const group=result.slots[0].groups[0];
+  assert.equal(group.columns*group.rows-group.people.length,3);
+  assert.deepEqual(group.people.map(p=>p.no),Array.from({length:25},(_,i)=>String(20101+i)));
+  assert.equal(attendance(result.slots).worksheets[1].rowCount,28);
 });

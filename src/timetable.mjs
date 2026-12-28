@@ -20,22 +20,38 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
   const lessonsOf = (id) => v.lessons.filter((l) => l.teachers.includes(id));
   const classes = () => v.grades.flatMap((g) => g.classes);
   const subjectName = (l) => (l.groups.length === 1 ? l.name.replace(` ${l.groups[0]}`, '') : l.name.replace(/^\d학년 /, ''));
-  const loadText = (l) => `${l.hours} / ${l.standard ?? '—'}`;
+  const loadText = (l) => `${l.total??l.hours} / ${l.standard ?? '—'}`;
   const loadClass = (l) => (l.standard == null ? '' : l.over > 0 ? 'over' : l.over === 0 ? 'full' : '');
   const newId = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
+  function showFailure(res){
+    const box=$('tt-error');
+    box.hidden=false;
+    box.textContent=res.error;
+    if(!res.trials?.length)return;
+    const panel=document.createElement('div');
+    panel.className='tt-trials';
+    panel.innerHTML=`<b>가상 변경 결과</b> · 조건과 시간표는 저장하지 않았어요.
+      ${res.trials.map(t=>`<details><summary>${esc(t.label)} <strong class="${t.success?'ok':''}">${esc(t.status)}</strong></summary>
+        ${t.lines.map(line=>`<p>${esc(line)}</p>`).join('')}</details>`).join('')}`;
+    box.append(panel);
+  }
   async function call(action, payload = {}) {
     const res = await window.gyojeom.timetableTask(path, action, { term: state.term, ...payload });
     if (location.hash !== hash || res.canceled) return null;
     if (res.error) {
-      if (v) { draw(); $('tt-error').textContent = res.error; $('tt-error').hidden = false; }
+      if (v) { draw(); showFailure(res); }
       else app.innerHTML = `<section>${workHeader('시간표')}<p id="tt-error" class="tt-error" role="alert">${esc(res.error)}</p></section>`;
       return null;
     }
     v = res;
     return res;
   }
-  const save = async (patch) => { if (await call('save', { patch })) draw(); };
+  const save = async (patch) => {
+    const scroll=$('tt-detail')?.scrollTop;
+    if (await call('save', { patch })) draw();
+    if(scroll&&$('tt-detail'))$('tt-detail').scrollTop=scroll;
+  };
   const saveTeacher = (id, fn) => save({ teachers: v.data.teachers.map((t) => (t.id === id ? fn({ ...t }) : t)) });
 
   if (!(await call('get'))) return;
@@ -49,7 +65,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
     const body = extra ? '<div class="tt-main"></div>' : hash === '#/timetable/teachers' ? teachersTab() : hash === '#/timetable/rules' ? rulesTab()
       : hash === '#/timetable/classes' ? gridTab('class') : hash === '#/timetable/teacher' ? gridTab('teacher') : subjectsTab();
     app.innerHTML = `<section class="gyo-full">${workHeader('시간표', { action })}
-      <p id="tt-error" class="tt-error" role="alert" hidden></p><div class="tt-body">${body}</div></section>`;
+      <div id="tt-error" class="tt-error" role="alert" hidden></div><div class="tt-body">${body}</div></section>`;
     $('tt-term').onchange = async (e) => { state.term = Number(e.target.value); if (await call('get')) draw(); };
     $('tt-solve').onclick = async (e) => {
       e.target.disabled = true; e.target.textContent = '짜는 중…';
@@ -134,7 +150,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
       <table class="tt-table" id="tt-teachers"><thead><tr><th style="width:120px">교사</th><th>담당 분반</th><th style="width:110px">주 시수</th></tr></thead><tbody>
       ${shown.map((t) => {
         const l = loadOf(t.id), ls = lessonsOf(t.id);
-        const pct = l.standard ? Math.min(100, Math.round((l.hours / l.standard) * 100)) : 0;
+        const pct = l.standard ? Math.min(100, Math.round(((l.total??l.hours) / l.standard) * 100)) : 0;
         return `<tr data-teacher="${esc(t.id)}" class="${t.id === state.teacher ? 'on' : ''}"><td><b>${esc(t.name)}</b></td>
           <td><div class="tt-ellipsis ${ls.length ? '' : 'tt-sub'}">${ls.length ? esc(ls.map((x) => x.name).join(' · ')) : '담당 분반이 없어요'}</div></td>
           <td><span class="${l.over > 0 ? 'tt-bad' : ''}">${loadText(l)}</span><div class="tt-bar ${loadClass(l)}"><i style="width:${pct}%"></i></div></td></tr>`;
@@ -144,15 +160,51 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
   function detail(t) {
     const l = loadOf(t.id);
     const off = new Set(t.offDays ?? []);
+    const days=v.periods.map((_,d)=>d).filter(d=>!off.has(d));
+    const visit=days.length===1?days[0]:null;
+    const away=v.away[t.id]||[];
+    const autoTravel=!t.manualTravelTerms?.includes(state.term);
+    const external=away.filter(x=>x.kind==='teach').length;
+    const slots=visit===null?[]:Array.from({length:v.periods[visit]},(_,period)=>{
+      const c=t.childcare;
+      const locked=away.some(x=>x.day===visit&&x.period===period)||c&&(!c.days||c.days.includes(visit))&&(c.at==='start'?period<c.hours:period>=v.periods[visit]-c.hours);
+      const on=!locked&&!t.off?.some(x=>x.day===visit&&x.period===period);
+      return {period,locked,on};
+    });
+    const available=slots.filter(x=>x.on).length;
     const care = t.childcare ? (t.childcare.at === 'start' ? 0 : 2) + t.childcare.hours : 0; // 0 안 씀 · 1·2 아침 · 3·4 끝
     const seg = (name, labels, on) => `<div class="tt-seg" role="group">${labels.map((x, i) => `<button type="button" data-${name}="${i}" class="${i === on ? 'on' : ''}">${x}</button>`).join('')}</div>`;
     const chips = (kind) => (t[kind] ?? []).map((x, i) => `<button type="button" class="tt-chip" data-unslot="${kind}" data-i="${i}" title="누르면 빼요">${DAYS[x.day]} ${x.period + 1}교시</button>`).join('');
     const adder = (kind) => `<select class="tt-select" id="tt-${kind}-day" aria-label="요일">${[...DAYS].map((d, i) => `<option value="${i}">${d}</option>`).join('')}</select>
       <select class="tt-select" id="tt-${kind}-period" aria-label="교시">${Array.from({ length: Math.max(...v.periods) }, (_, i) => i).map((i) => `<option value="${i}">${i + 1}교시</option>`).join('')}</select>
       <button type="button" class="${btnGhost}" data-addslot="${kind}">+</button>`;
-    return `<aside class="tt-detail" id="tt-detail"><div><h2>${esc(t.name)}</h2><p class="tt-sub">주 ${l.hours}시간 · 기준 ${l.standard ?? '—'}시간</p></div>
+    return `<aside class="tt-detail" id="tt-detail"><div><h2>${esc(t.name)}</h2><p class="tt-sub">주 ${l.total??l.hours}시간 · 기준 ${l.standard ?? '—'}시간</p></div>
       ${l.over > 0 ? `<p class="tt-error">기준보다 ${l.over}시간 많아요.</p>` : ''}
+      ${v.visitWarnings.length?`<div class="tt-warn">출강 시간 확인 · 전교${v.visitWarnings.map(m=>`<p>${esc(m)}</p>`).join('')}</div>`:''}
       <div><p class="tt-label">기준 시수</p><input id="tt-standard" class="tt-input" style="width:96px" inputmode="numeric" value="${t.standard ?? ''}" aria-label="기준 시수"></div>
+      <div class="tt-visit"><label class="tt-label" for="tt-visit-day">본교에 오는 강사·겸임</label>
+        <select class="tt-select" id="tt-visit-day">
+          <option value="">${visit===null?'요일 직접 설정':'전체 요일로 변경'}</option>
+          ${[...DAYS].map((d,i)=>`<option value="${i}" ${visit===i?'selected':''}>주 1일 · ${d}요일</option>`).join('')}
+        </select>
+        ${visit===null?'':`<p class="tt-label">가능한 교시 · ${available}교시</p>
+          <div class="tt-days">${slots.map(x=>`<button type="button" data-visit-period="${x.period}" aria-label="${x.period+1}교시" aria-pressed="${x.on}" class="${x.on?'on':''}" ${x.locked?'disabled title="육아시간 또는 외부 출강·이동"':''}>${x.period+1}</button>`).join('')}</div>
+          <p class="tt-sub">색이 있는 교시만 배치해요. 두 학기에 공통으로 적용돼요.</p>
+          ${l.hours>available?`<p class="tt-error">담당 시수보다 ${l.hours-available}교시 부족해요.</p>`:''}`}
+      </div>
+      <details class="tt-away" ${state.awayOpen===t.id?'open':''}>
+        <summary>타교 출강 · ${state.term}학기${away.length?' · '+external+'교시':''}</summary>
+        <label class="tt-row"><input type="checkbox" id="tt-auto-travel" ${autoTravel?'checked':''}>출강 전후 1교시씩 자동 이동</label>
+        <p class="tt-sub">${autoTravel?'출강할 칸을 누르세요. 연속 출강은 앞뒤만 비워요. 출강을 다시 누르면 해제돼요.':'칸을 누르면 출강 → 이동 → 해제 순으로 바뀌어요.'}</p>
+        <div class="tt-away-grid"><span></span>${[...DAYS].map(d=>`<b>${d}</b>`).join('')}
+        ${Array.from({length:Math.max(...v.periods)},(_,period)=>`<span>${period+1}</span>${v.periods.map((n,day)=>{
+          if(period>=n)return '<span></span>';
+          const kind=away.find(x=>x.day===day&&x.period===period)?.kind;
+          const text=kind==='teach'?'출강':kind==='travel'?'이동':'';
+          return `<button type="button" data-away="${day},${period}" class="${kind||''}" aria-label="${DAYS[day]}요일 ${period+1}교시 ${text||'미지정'}">${text}</button>`;
+        }).join('')}`).join('')}</div>
+        <p class="tt-sub">본교 ${l.hours} + 타교 ${external} = 주 ${l.hours+external}교시 · 이동 ${away.length-external}교시 별도</p>
+      </details>
       <div><p class="tt-label">오는 요일</p><div class="tt-days">${[...DAYS].map((d, i) => `<button type="button" data-day="${i}" class="${off.has(i) ? '' : 'on'}" aria-pressed="${!off.has(i)}">${d}</button>`).join('')}</div></div>
       <div><p class="tt-label">육아시간</p>${seg('care', ['안 씀', '아침 1시간', '아침 2시간', '끝 1시간', '끝 2시간'], care)}</div>
       <div><p class="tt-label">안 되는 시간 (꼭)</p><div class="tt-chips">${chips('off')}${adder('off')}</div></div>
@@ -194,9 +246,15 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
     if (!list.includes(state[key])) state[key] = list[0] ?? null;
     const label = (x) => (kind === 'class' ? `${x}반` : teacher(x).name);
     const pick = list.length ? `<select id="tt-pick" class="tt-select" aria-label="${kind === 'class' ? '학급' : '교사'}">${list.map((x) => `<option value="${esc(x)}" ${x === state[key] ? 'selected' : ''}>${esc(label(x))}</option>`).join('')}</select>` : '';
+    const tools=`<div class="tt-plan-tools">
+      <button id="tt-compare" class="${btnGhost}">후보 3개 비교</button>
+      ${r&&!r.stale&&!r.hard.length&&r.inputKey?`<button id="tt-partial" class="${btnGhost}">${kind==='class'?'이 반':'이 교사'}만 재배치</button>
+      <button id="tt-lock" class="${btnGhost}" aria-pressed="false">수업 잠금</button>`:''}
+      ${v.locks.length?`<button id="tt-unlock-all" class="${btnGhost}">잠금 전체 해제 (${v.locks.length})</button>`:''}
+      </div>`;
     const exportBtn = `<a href="#/timetable/print${kind === 'teacher' ? '/teacher' : ''}" id="tt-print" class="${btnGhost}">인쇄</a><a href="#/timetable/export" id="tt-to-export" class="${btnGhost}">내보내기</a>` +
       (kind === 'teacher' ? `<button type="button" id="tt-export" class="${btnGhost}">교사 시간표 엑셀 저장</button>` : '');
-    if (!r) return `<div class="tt-main"><div class="tt-top">${pick}<span class="tt-grow"></span>${exportBtn}</div><p class="tt-sub" id="tt-empty">위의 '시간표 만들기'를 누르면 조건을 지키며 시간표를 짜요.</p></div>`;
+    if (!r) return `<div class="tt-main"><div class="tt-top">${pick}<span class="tt-grow"></span>${exportBtn}</div>${tools}<p class="tt-sub" id="tt-empty">위의 '시간표 만들기'를 누르면 조건을 지키며 시간표를 짜요.</p></div>`;
     const byId = new Map(v.lessons.map((l) => [l.id, l]));
     const P = Math.max(...v.periods);
     const cells = Array.from({ length: P }, () => Array.from({ length: 5 }, () => []));
@@ -206,26 +264,143 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
       cells[x.period]?.[x.day]?.push(l);
     }
     const fixedAt = (d, p) => v.fixed.find((f) => f.day === d && f.period === p && (kind === 'teacher' || !f.groups || f.groups.includes(state.cls)));
+    const editable=r.inputKey&&!r.stale&&!r.hard.length;
     const cell = (d, p) => {
       if (p >= v.periods[d]) return '<td class="tt-fixed"></td>';
       const ls = cells[p][d];
-      if (!ls.length) { const f = fixedAt(d, p); return f && kind === 'class' ? `<td class="tt-fixed">${esc(f.name)}</td>` : '<td></td>'; }
-      const mobile = ls.some((l) => l.groups.length > 1);
+      const attr=editable?`data-slot="${d},${p}" ${ls.length?`tabindex="0" data-lesson="${esc(ls[0].id)}"`:''}`:'';
+      const away=kind==='teacher'&&v.away[state.who]?.find(x=>x.day===d&&x.period===p);
+      if(away&&!ls.length)return `<td class="tt-external ${away.kind}">${away.kind==='teach'?'타교 출강':'이동'}</td>`;
+      if (!ls.length) { const f = fixedAt(d, p); return f && kind === 'class' ? `<td class="tt-fixed">${esc(f.name)}</td>` : `<td ${attr}></td>`; }
+      const locked=v.locks.some(x=>x.lesson===ls[0].id&&x.day===d&&p>=x.period&&p<x.period+x.len);
+      const mobile = ls.some((l) => l.sections || l.groups.length > 1);
+      const description=ls.flatMap(l=>(l.sections||[]).filter(x=>kind==='class'||x.teacher===state.who)
+        .map(x=>x.name+' · '+(teacher(x.teacher)?.name||'교사 미지정'))).join('\n');
+      const code=ls[0].name.match(/^\d+학년 ([A-Z])타임$/)?.[1];
       const text = ls.map((l) => {
         const second = kind === 'class' ? l.teachers.map((id) => teacher(id)?.name ?? '').join(', ') : l.groups.length === 1 ? l.groups[0] : `${l.groups[0].split('-')[0]}학년 이동반`;
         return `<b>${esc(subjectName(l))}</b>${second && l.groups.length === 1 ? `<span>${esc(second)}</span>` : kind === 'teacher' ? `<span>${esc(second)}</span>` : ''}`;
       }).join('');
-      return `<td class="${mobile ? 'tt-mobile' : ''} ${ls.length > 1 ? 'tt-clash' : ''}">${text}</td>`;
+      return `<td ${attr} title="${esc(description)}" class="${locked?'tt-locked':''} ${mobile ? 'tt-mobile' : ''} ${code?'tt-block-'+code:''} ${ls.length > 1 ? 'tt-clash' : ''}">${text}</td>`;
     };
     const status = r.stale ? '<p class="tt-warn">시간표를 만든 뒤 자료가 바뀌었어요. 다시 만들어 주세요.</p>' : '';
-    return `<div class="tt-main"><div class="tt-top">${pick}<span class="tt-sub">${r.hard.length ? `<span class="tt-bad">지키지 못한 곳 ${r.hard.length}</span>` : '꼭 지킬 조건을 모두 지켰어요'} · 되도록 조건 ${r.soft.length}곳</span><span class="tt-grow"></span>${exportBtn}</div>${status}
+    return `<div class="tt-main"><div class="tt-top">${pick}<span class="tt-sub">${v.problems.length||r.stale ? '자료 확인 필요' : r.hard.length ? `<span class="tt-bad">지키지 못한 곳 ${r.hard.length}</span>` : '꼭 지킬 조건을 모두 지켰어요'} · 되도록 조건 ${r.soft.length}곳</span><span class="tt-grow"></span>${exportBtn}</div>${status}${tools}
+      ${editable?'<p class="tt-sub" id="tt-hint" role="status">수업을 선택하면 이동 가능한 빈칸은 민트색, 맞교환 가능한 수업은 보라색으로 표시돼요.</p>':''}
       <table class="tt-grid" id="tt-grid"><thead><tr><th></th>${[...DAYS].map((x) => `<th>${x}</th>`).join('')}</tr></thead><tbody>
       ${Array.from({ length: P }, (_, p) => `<tr><th>${p + 1}</th>${[0, 1, 2, 3, 4].map((d) => cell(d, p)).join('')}</tr>`).join('')}</tbody></table>
+      ${v.problems.length?problems(v.problems):''}
       ${r.hard.length ? problems(r.hard) : ''}
       ${r.soft.length ? `<details class="tt-sub"><summary>되도록 조건을 못 지킨 곳 ${r.soft.length}곳</summary>${r.soft.map((m) => `<p>${esc(m)}</p>`).join('')}</details>` : ''}</div>`;
   }
 
   // ---------- 이벤트 ----------
+  async function comparePlans(scope){
+    const term=state.term,at=v.result?.at;
+    const dialog=document.createElement('dialog');
+    dialog.className='tt-plans';
+    dialog.innerHTML='<p role="status">잠근 수업을 유지하며 후보를 계산하고 있어요…</p>';
+    app.append(dialog);
+    dialog.onclose=()=>dialog.remove();
+    dialog.showModal();
+    const res=await window.gyojeom.timetableTask(path,'compare',{term,at,scope});
+    if(!dialog.open||!dialog.isConnected)return;
+    if(res.error){dialog.close();showFailure(res);return}
+    const names=new Map(v.lessons.map(l=>[l.id,l.name]));
+    const row=(label,m,i)=>`<tr><th>${label}</th><td>${m.gaps}</td><td>${m.longest}</td><td>${m.repeats}</td><td>${res.current?m.changes:'—'}</td>
+      <td>${i==null?'':`<button data-preview="${i}" class="${btnGhost}">보기</button>`}</td></tr>`;
+    dialog.innerHTML=`<div class="tt-top"><h2>${scope?'부분 재배치':'시간표 후보 비교'}</h2><span class="tt-grow"></span><button class="${btnGhost}" id="tt-close">닫기</button></div>
+      <p class="tt-sub">${scope?'선택한 대상이 참여하는 수업만 옮겨요. 이동반은 참여 학급과 교사가 함께 움직여요.':'모든 학년을 함께 계산했어요.'} 잠금 ${v.locks.length}개 유지 · 적용 전까지 원본을 유지해요.</p>
+      ${v.problems.length?problems(v.problems):''}
+      <table class="tt-table"><thead><tr><th>계산 기준</th><th>교사 공강</th><th>최장 연속</th><th>같은 날 반복</th><th>변경</th><th></th></tr></thead>
+      <tbody>${res.current?row('현재',res.current):''}${res.variants.map((x,i)=>row(x.label,x.metrics,i)).join('')}</tbody></table>
+      <p class="tt-sub">본교 수업 기준 · 공강은 교사별 첫 수업과 마지막 수업 사이의 빈 교시 합계예요. 같은 날 반복은 지정 연강을 제외해요. ${res.variants.length<3?'중복되거나 충돌이 남은 후보는 제외했어요.':''}</p>
+      <div id="tt-preview"></div>`;
+    $('tt-close').onclick=()=>dialog.close();
+    const key=x=>JSON.stringify([x.lesson,x.day,x.period]);
+    const old=new Set(res.current?v.result.placed.map(key):[]);
+    function preview(i){
+      const candidate=res.variants[i];
+      const changes=candidate.placed.filter(x=>!old.has(key(x))).sort((a,b)=>a.day-b.day||a.period-b.period);
+      dialog.querySelectorAll('[data-preview]').forEach(n=>n.setAttribute('aria-pressed',String(Number(n.dataset.preview)===i)));
+      $('tt-preview').innerHTML=`<div class="tt-top"><b>${candidate.label} · ${res.current?'변경된 교시':'배치한 교시'} ${changes.length}개</b>
+        <span class="tt-grow"></span><button id="tt-adopt" class="${btn}">이 안 적용</button></div>
+        <div class="tt-changes">${changes.map(x=>`<p>${DAYS[x.day]} ${x.period+1}교시 · ${esc(names.get(x.lesson))}</p>`).join('')||'현재 시간표와 같아요.'}
+        ${candidate.soft.length?`<details><summary>되도록 조건 ${candidate.soft.length}곳</summary>${candidate.soft.map(m=>`<p>${esc(m)}</p>`).join('')}</details>`:''}</div>`;
+      $('tt-adopt').onclick=async()=>{
+        dialog.close();
+        if(await call('adopt',{term,at,scope,inputKey:res.inputKey,placed:candidate.placed}))draw();
+      };
+    }
+    dialog.querySelectorAll('[data-preview]').forEach(n=>n.onclick=()=>preview(Number(n.dataset.preview)));
+    preview(0);
+  }
+  function bindMoves(){
+    const grid=$('tt-grid'),hint=$('tt-hint'),initial=hint.textContent;
+    const cells=[...grid.querySelectorAll('[data-slot]')];
+    let current=null;
+    function clear(){
+      current=null;
+      hint.textContent=initial;
+      for(const c of cells){
+        c.classList.remove('tt-selected','tt-available','tt-swap','tt-dim');
+        if(!c.dataset.lesson)c.removeAttribute('tabindex');
+        if(c.dataset.original!=null)c.title=c.dataset.original;
+      }
+    }
+    let locking=false;
+    $('tt-lock').onclick=()=>{
+      clear();
+      locking=!locking;
+      $('tt-lock').setAttribute('aria-pressed',String(locking));
+      hint.textContent=locking?'고정할 수업을 누르세요. 잠긴 수업을 다시 누르면 해제해요. 연강은 함께 잠가요.':initial;
+    };
+    async function choose(c){
+      if(!c)return;
+      const [day,period]=c.dataset.slot.split(',').map(Number);
+      if(locking&&c.dataset.lesson){
+        if(await call('lock',{at:v.result.at,from:{day,period,lesson:c.dataset.lesson}}))draw();
+        return;
+      }
+      if(c.classList.contains('tt-locked')){clear();hint.textContent='잠긴 수업이에요. 수업 잠금을 누른 뒤 이 칸을 선택하면 해제돼요.';return}
+      if(current){
+        const opt=current.options.find(x=>x.day===day&&x.period===period);
+        if(!opt){clear();return}
+        const desc=opt.swap.length?opt.swap.join(', ')+' 수업과 맞바꿀까요?':'빈칸으로 옮길까요?';
+        if(!confirm(current.name+' '+current.len+'교시분을 '+DAYS[day]+'요일 '+(period+1)+'교시부터 '+desc))return;
+        const args=current.args;
+        clear();
+        if(await call('move',{...args,to:{day,period}}))draw();
+        return;
+      }
+      if(!c.dataset.lesson)return;
+      const args={term:state.term,at:v.result.at,from:{day,period,lesson:c.dataset.lesson},
+        teacher:hash==='#/timetable/teacher'?state.who:null};
+      current={args,options:[]};
+      hint.textContent='이동할 수 있는 칸을 확인하고 있어요.';
+      const r=await window.gyojeom.timetableTask(path,'targets',args);
+      if(!grid.isConnected||current?.args!==args)return;
+      if(r.error){clear();hint.textContent=r.error;return}
+      current={...r,args};
+      hint.textContent=r.name+' · '+(r.len===2?'연강 두 교시를 함께 옮겨요. 시작 칸을 선택하세요. ':'')+
+        (r.options.length?'민트색은 이동, 보라색은 맞교환이에요.':'이동 가능한 칸이 없어요.')+' Esc로 취소해요.';
+      for(const node of cells){
+        const [d,p]=node.dataset.slot.split(',').map(Number);
+        const option=r.options.find(x=>x.day===d&&x.period===p);
+        const selected=d===day&&p>=r.start&&p<r.start+r.len;
+        node.classList.add(selected?'tt-selected':!option?'tt-dim':option.swap.length?'tt-swap':'tt-available');
+        if(option){
+          node.tabIndex=0;
+          node.dataset.original=node.title;
+          node.title=option.swap.length?'맞교환 · '+option.swap.join(', '):'이동 가능';
+        }
+      }
+    }
+    grid.onclick=e=>choose(e.target.closest('[data-slot]'));
+    grid.onkeydown=e=>{
+      if(e.key==='Escape')clear();
+      if(e.key==='Enter'||e.key===' '){e.preventDefault();choose(e.target.closest('[data-slot]'))}
+    };
+  }
   function bind() {
     const all = (sel, fn, ev = 'click') => app.querySelectorAll(sel).forEach((n) => n.addEventListener(ev, () => fn(n)));
     all('[data-pick]', (n) => { state.pick = n.dataset.pick; state.adding = false; draw(); });
@@ -247,6 +422,12 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
       state.adding = false;
       save({ teachers: [...v.data.teachers, { id: newId(), name, category: state.pick, ...(dept ? { dept } : {}), standard: std === '' ? null : Number(std) }] });
     });
+    $('tt-compare')?.addEventListener('click',()=>comparePlans(null));
+    $('tt-partial')?.addEventListener('click',()=>comparePlans(hash==='#/timetable/teacher'?{kind:'teacher',id:state.who}:{kind:'class',id:state.cls}));
+    $('tt-unlock-all')?.addEventListener('click',async()=>{
+      if(confirm('이 학기의 모든 수업 잠금을 해제할까요?')&&await call('unlockAll',{at:v.result?.at}))draw();
+    });
+    if($('tt-hint'))bindMoves();
     // 교사·시수
     all('[data-filter]', (n) => { state.filter = n.dataset.filter; draw(); });
     all('[data-teacher]', (n) => { state.teacher = n.dataset.teacher; draw(); });
@@ -256,6 +437,30 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
     });
     const id = state.teacher;
     $('tt-standard')?.addEventListener('change', (e) => saveTeacher(id, (t) => ({ ...t, standard: e.target.value.trim() === '' ? null : Number(e.target.value) })));
+    const awayPanel=app.querySelector('.tt-away');
+    if(awayPanel)awayPanel.ontoggle=()=>{if(awayPanel.isConnected)state.awayOpen=awayPanel.open?id:null};
+    $('tt-auto-travel')?.addEventListener('change',e=>saveTeacher(id,t=>{
+      state.awayOpen=id;
+      const manualTravelTerms=(t.manualTravelTerms||[]).filter(x=>x!==state.term);
+      if(!e.target.checked)manualTravelTerms.push(state.term);
+      return {...t,manualTravelTerms};
+    }));
+    all('[data-away]',n=>saveTeacher(id,t=>{
+      state.awayOpen=id;
+      const [day,period]=n.dataset.away.split(',').map(Number),term=state.term;
+      const match=x=>x.day===day&&x.period===period&&x.term===term;
+      const old=t.away?.find(match),away=(t.away||[]).filter(x=>!match(x));
+      if(!old)away.push({day,period,term,kind:'teach'});
+      else if(old.kind==='teach'&&t.manualTravelTerms?.includes(term))away.push({day,period,term,kind:'travel'});
+      return {...t,away};
+    }));
+    $('tt-visit-day')?.addEventListener('change',e=>saveTeacher(id,t=>({...t,
+      offDays:e.target.value===''?[]:v.periods.map((_,d)=>d).filter(d=>d!==Number(e.target.value))})));
+    all('[data-visit-period]',n=>saveTeacher(id,t=>{
+      const day=Number($('tt-visit-day').value),period=Number(n.dataset.visitPeriod);
+      const rest=(t.off??[]).filter(x=>x.day!==day||x.period!==period);
+      return {...t,off:n.getAttribute('aria-pressed')==='true'?[...rest,{day,period}]:rest};
+    }));
     all('[data-day]', (n) => saveTeacher(id, (t) => {
       const d = Number(n.dataset.day), off = new Set(t.offDays ?? []);
       if (off.has(d)) off.delete(d); else off.add(d);

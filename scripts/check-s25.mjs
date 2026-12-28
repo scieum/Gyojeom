@@ -1,6 +1,7 @@
-// S25 완료 조건 확인: npm run check:s25 — 세로(교과별 소계)·가로(학기 6칸)·학생용 편제표 보기와 PDF 저장
+// S25 완료 조건 확인: npm run check:s25 — 세로·가로·학생용 편제표 보기와 PDF·HWPX 저장
 import assert from 'node:assert';
 import fs from 'node:fs';
+import JSZip from 'jszip';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { launch, newWork, go, ok } from './check-helpers.mjs';
@@ -56,6 +57,55 @@ try {
   assert.ok(fs.statSync(pdf).size > 5000);
   await page.screenshot({ path: path.join(tmp, 's25.png'), fullPage: true });
   ok('5: 지금 보는 편제표(학생용)를 고른 폴더에 PDF로 저장');
+
+  for (const [kind, label, columns] of [['vertical', '세로', 12], ['horizontal', '가로', 7], ['student', '학생용', 4]]) {
+    await page.click(`#view-${kind}-tab`);
+    await page.locator(`#view-${kind}`).waitFor();
+    await queue([out]);
+    await page.click('#view-hwpx');
+    const name = `2025학년도_입학_편제표_${label}.hwpx`;
+    await page.locator('#view-notice').filter({ hasText: name }).waitFor();
+    const zip = await JSZip.loadAsync(fs.readFileSync(path.join(out, name)), { checkCRC32: true });
+    assert.equal(await zip.file('mimetype').async('string'), 'application/hwp+zip');
+    const section = await zip.file('Contents/section0.xml').async('string');
+    assert.ok(section.includes(`colCnt="${columns}"`));
+    for (const text of ['공통국어1', '화학', '택2', '44', '62']) assert.ok(section.includes(text), text);
+  }
+  ok('6: 세로·가로·학생용 한글 편제표의 HWPX 형식과 과목·학점 확인');
+
+  for (const kind of ['vertical', 'horizontal', 'student']) {
+    await go(page, '#/work/export');
+    const row = page.locator(`#x-view-${kind}-row`);
+    assert.equal(await row.locator('.xh-text p').innerText(), 'PDF · HWPX');
+    await row.locator('button').click();
+    assert.equal(await page.locator('.cs-dialog input:checked').getAttribute('value'), kind + '-pdf');
+    await page.locator('.cs-dialog input[value="' + kind + '"]').check();
+    await page.keyboard.press('Escape');
+    await page.locator('.cs-dialog').waitFor({ state: 'detached' });
+  }
+  ok('7: 내보내기 목록 세 곳의 PDF · HWPX 표기와 형식 선택 및 취소 확인');
+
+  const batch = path.join(tmp, 'batch');
+  fs.mkdirSync(batch);
+  await page.click('#x-batch');
+  assert.ok(await page.isDisabled('#cs-confirm'));
+  await page.check('#cs-all');
+  assert.equal(await page.locator('.cs-dialog [name=file]:checked').count(), 9);
+  await page.screenshot({ path: path.join(tmp, 'batch.png') });
+  await page.click('#cs-confirm');
+  await page.locator('.cs-summary').waitFor();
+  await page.screenshot({ path: path.join(tmp, 'review.png') });
+  await queue([batch]);
+  await page.click('#cs-confirm');
+  await page.locator('.xh-good, #export-error').first().waitFor();
+  assert.equal(await page.locator('#export-error').count(), 0, await page.locator('#export-error').allTextContents().then(a => a.join()));
+  const files = fs.readdirSync(batch);
+  for (const ext of ['pdf', 'hwpx', 'xlsx']) assert.equal(files.filter(f => f.endsWith('.' + ext)).length, 3);
+  const book = new (createRequire(import.meta.url)('exceljs').Workbook)();
+  await book.xlsx.readFile(path.join(batch, files.find(f => f.includes('입력참고용'))));
+  assert.match(book.worksheets[0].getCell('A1').text, /참고용/);
+  assert.ok(book.worksheets[0].rowCount >= 16);
+  ok('8: 전체 선택 후 제출 전 확인, 한 폴더에 9개 저장, 나이스 입력 참고용 표시');
 
   console.log(`\nS25 완료 조건 통과. 화면 캡처: ${path.join(tmp, 's25.png')}\nPDF: ${pdf}`);
 } finally {

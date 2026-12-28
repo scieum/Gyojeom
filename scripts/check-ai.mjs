@@ -4,6 +4,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { execFileSync } from 'node:child_process';
 import { launch, newWork, go, ok } from './check-helpers.mjs';
 
 const { makeCurriculumXlsx } = createRequire(import.meta.url)('./fixtures.js');
@@ -155,6 +156,41 @@ try {
       assert.match(await page.locator('#curriculum-table').innerText(), /물리학/);
       ok(`7: 다른 양식 편제표 읽기 — 보낼 내용 확인, 노란 칸 ${await page.locator('.ai-unsure').count()}개 미리 보기, 과목표에 저장`);
     } else ok(`7: AI가 편제표를 읽지 못함 — 오류 안내 "${await page.locator('#curriculum-error').innerText()}"`);
+
+    // 8·9: PDF(Claude만, 파일 그대로)와 예전 엑셀(.xls, 이 PC의 엑셀로 바꿔 읽음)
+    const readOld = async (file, label, re) => {
+      await go(page, '#/curriculum');
+      await page.locator('#curriculum-ai').waitFor();
+      await ctx.queue([file]);
+      await page.click('#curriculum-ai');
+      const sent = await page.locator('#ai-send-dialog').innerText();
+      assert.match(sent, re);
+      await page.click('#ai-send-ok');
+      await page.locator('#curriculum-ai-table, #curriculum-error').first().waitFor({ timeout: 300000 });
+      const table = await page.locator('#curriculum-ai-table').count();
+      if (table) assert.match(await page.locator('#curriculum-ai-table').innerText(), /공통국어1[\s\S]*물리학/);
+      ok(`${label} — ${table ? '과목표 미리 보기까지' : `오류 안내 "${await page.locator('#curriculum-error').innerText()}"`}`);
+      if (table) await page.click('#curriculum-ai-discard');
+    };
+    const html = '<meta charset="utf-8"><table border=1><tr><th>구분</th><th>교과</th><th>과목</th><th>학점</th><th>1-1</th><th>2-1</th></tr>'
+      + '<tr><td>학교지정</td><td>국어</td><td>공통국어1</td><td>4</td><td>4</td><td></td></tr><tr><td>2학년 선택(택1, 4학점)</td><td>과학</td><td>물리학</td><td>4</td><td></td><td>4</td></tr>'
+      + '<tr><td>2학년 선택(택1, 4학점)</td><td>과학</td><td>화학</td><td>4</td><td></td><td>4</td></tr></table>';
+    const pdf = path.join(tmp, '옛 편제표.pdf');
+    fs.writeFileSync(pdf, Buffer.from(await ctx.app.evaluate(async ({ BrowserWindow }, h) => {
+      const w = new BrowserWindow({ show: false });
+      await w.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(h)}`);
+      const buf = await w.webContents.printToPDF({});
+      w.destroy();
+      return buf.toString('base64');
+    }, html), 'base64'));
+    await readOld(pdf, '8: PDF 편제표 읽기', /PDF[\s\S]*그대로 붙여요[\s\S]*PDF 안의 내용은 그대로 가요/);
+    const xls = path.join(tmp, '옛 편제표.xls');
+    try {
+      execFileSync('powershell', ['-NoProfile', '-Command', '$x=New-Object -ComObject Excel.Application; $x.DisplayAlerts=$false; $w=$x.Workbooks.Open($env:S); $w.SaveAs($env:D,56); $w.Close($false); $x.Quit()'],
+        { env: { ...process.env, S: old, D: xls }, windowsHide: true });
+    } catch { /* 엑셀 없음 */ }
+    if (fs.existsSync(xls)) await readOld(xls, '9: 예전 엑셀(.xls) 편제표 읽기', /글 \d[\d,]*자/);
+    else ok('9: 이 PC에 엑셀이 없어 .xls는 건너뜀');
   } else ok('4: AI 연결하기 링크만 확인 (로그인된 AI 프로그램 없음)');
   console.log(`그림: ${tmp}`);
 } finally {

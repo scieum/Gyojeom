@@ -29,6 +29,9 @@ try {
   assert.equal(await page.inputValue('#plan-sem'), '2');
   for (const [i, gap] of [0, 2, 4].entries()) assert.match(await cards.nth(i).innerText(), new RegExp('공강\\s*' + gap + '교시'));
   assert.match(await cards.first().innerText(), /2\+2[\s\S]*23교시[\s\S]*선택과목/);
+  assert.equal(await page.locator('#week-grid td').count(),35);
+  await page.selectOption('#week-rank','1');
+  assert.equal(await page.locator('#week-grid [data-slot]').count(),10);
   await page.click('#plan-rejected summary');
   await page.locator('#plan-rows tbody tr').first().waitFor();
   assert.match(await page.innerText('#plan-rows'), /4교시 넘쳐요/);

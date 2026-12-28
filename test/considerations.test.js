@@ -1,0 +1,47 @@
+﻿const test=require('node:test');
+const assert=require('node:assert/strict');
+const c=require('../lib/considerations');
+const {promotion}=require('../lib/promotion');
+const list=['10101','10102','10103','10104'].map((no,i)=>({no,name:'예시'+i}));
+const doc={student:list.map(s=>({student_no:s.no,name:s.name})),subject:[],enrollment:[],work:{grade:2}};
+test('원본 양식의 예시·중복·메모를 제외하고 불일치 행만 보류',async()=>{
+  const wb=c.template(),sheet=wb.worksheets[0];
+  const rows=[];
+  sheet.eachRow(r=>{if(r.getCell(1).text.startsWith('['))rows.push(r.number+2)});
+  sheet.getCell('A3').value='[배구부]';
+  sheet.getRow(rows[0]).values=[1,'1101','예시0'];
+  sheet.getRow(rows[1]).values=[1,'10101','예시0','10103','예시2'];
+  const r=rows[2];
+  sheet.getRow(r).values=['예시',0,0,0,0];
+  sheet.getRow(r+1).values=[1,'10101','예시0','10102','예시1','저장 금지'];
+  sheet.getRow(r+2).values=[2,'10102','예시1','10101','예시0'];
+  sheet.getRow(r+3).values=[3,'10102','다른 이름','10101','예시0'];
+  sheet.getRow(rows[3]).values=[1,'10101','예시0','10104','예시3'];
+  const book=new (require('exceljs').Workbook)();
+  await book.xlsx.load(await wb.xlsx.writeBuffer());
+  const parsed=c.parse(book,list);
+  assert.deepEqual(parsed.sports,[['10101']]);
+  assert.equal(parsed.twins.length,1);
+  assert.equal(parsed.duplicates,1);
+  assert.equal(parsed.pairs.length,1);
+  assert.equal(parsed.together.length,1);
+  assert.equal(parsed.issues.length,1);
+  assert.ok(!JSON.stringify(parsed).includes('저장 금지'));
+});
+test('같은 반 희망을 반영하고 분리 필수와 학급 인원을 유지',()=>{
+  const rules={count:2,pairs:[['10101','10103']],together:[['10101','10102']]};
+  const state={};
+  const result=promotion(doc,{students:[]},state,'assign',rules);
+  assert.equal(result.unmet.length,0);
+  assert.equal(state.plan['10101'],state.plan['10102']);
+  assert.notEqual(state.plan['10101'],state.plan['10103']);
+  assert.deepEqual(result.summary.rooms.map(r=>r.total),[2,2]);
+  assert.throws(()=>c.expand({...rules,twins:rules.pairs,twinMode:'same'},list),/겹쳐/);
+  assert.equal(c.expand({sports:list.slice(0,3).map(s=>[s.no]),sportMode:'apart'},list).hard.length,3);
+});
+test('성별 가능 반 조건 때문에 못 모은 학생은 미반영으로 표시',()=>{
+  const students=doc.student.map((s,i)=>({...s,gender:i%2?'여':'남'}));
+  const r=promotion({...doc,student:students},{students:[]},{},'assign',{count:2,limits:{남:[1],여:[2]},together:[['10101','10102']]});
+  assert.equal(r.unmet.length,1);
+  assert.equal(r.summary.violations,0);
+});

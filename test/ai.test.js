@@ -78,3 +78,23 @@ test('Codex 사용량: 기록 파일의 마지막 rate_limits', () => {
   assert.equal(codexUsage(line(100, 'primary')).limit, true);
   assert.deepEqual(codexUsage(''), { usage: null, limit: false });
 });
+
+test('PDF 붙이기: Claude만, 그 파일 하나만 든 폴더에서 읽기만', async () => {
+  const file = tmp();
+  const pdf = path.join(path.dirname(file), '원본.pdf');
+  fs.writeFileSync(pdf, '%PDF-1.4 가짜');
+  const seen = [];
+  const ai = createAi({ file, find: async () => 'x.exe', exec: async (_f, args, o) => {
+    if (args.includes('status')) return { code: 0, out: args.includes('--json') ? '{"loggedIn": true}' : 'Logged in using ChatGPT' };
+    seen.push({ args, files: fs.readdirSync(o.cwd) });
+    return { code: 0, stdout: JSON.stringify({ type: 'result', is_error: false, result: '{}' }), out: '' };
+  } });
+  ai.set('chatgpt', { on: true });
+  assert.match((await ai.ask('편제표', { attach: pdf })).error, /PDF는 Claude로만/); // ChatGPT만 켜 두면 보내지 않음
+  assert.equal(seen.length, 0);
+  ai.set('claude', { on: true });
+  await ai.ask('편제표', { attach: pdf });
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].args[seen[0].args.indexOf('--tools') + 1], 'Read');
+  assert.deepEqual(seen[0].files, ['편제표.pdf']);
+});

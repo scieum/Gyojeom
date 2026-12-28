@@ -110,3 +110,5 @@ body.ai-meter-on .gyo-full { height: calc(100vh - 46px); }
 #app .gyo-ytable td { height: 37px; padding-top: 8px; padding-bottom: 8px; font-size: 14px; line-height: 20px; word-break: keep-all; }
 #year-view .overflow-y-auto::-webkit-scrollbar { width: 0; }
 #app select#year-pick { background-color: #f3f3f3; border: 0; height: 36px; }
+#app .gyo-ytable tr { border: 0; }
+#app .gyo-ytable .year-area { font-size: 12px; font-weight: 700; line-height: 16px; }

@@ -1,0 +1,26 @@
+.cs-dialog { margin:auto; width:min(480px,94vw); max-height:90vh; overflow:auto; padding:24px; border:1px solid #e0e0e0; border-radius:16px; color:#141414; background:#fff; box-shadow:0 12px 44px #17213c22 }
+.cs-dialog::backdrop { background:#14192755 }
+.cs-dialog h2 { margin:0 0 16px; font-size:18px; font-weight:700 }
+.cs-dialog label,.cs-all,.cs-list>div,.cs-dialog footer,.cs-heading { display:flex; gap:8px; align-items:center }
+.cs-dialog label { cursor:pointer; min-height:28px }
+.cs-dialog input { accent-color:#4c6ef5; width:16px; height:16px; flex-shrink:0 }
+.cs-dialog .cs-option { border:1px solid #e0e0e0; border-radius:10px; padding:14px; gap:12px; margin-top:10px }
+.cs-dialog .cs-option:has(:checked) { border-color:#4c6ef5; background:#f3f6ff }
+.cs-dialog small,.cs-dialog p,.cs-all { display:block; font-size:13px; line-height:1.55; color:#626773; margin:4px 0 }
+.cs-dialog footer { margin-top:22px; justify-content:flex-end }
+.cs-dialog button,.cs-heading button { border:1px solid #ddd; border-radius:8px; padding:7px 14px; font-weight:600; cursor:pointer; background:white }
+.cs-dialog .cs-primary { background:#4c6ef5; color:white; border-color:#4c6ef5 }
+.cs-dialog button:disabled { opacity:.5; cursor:default }
+.cs-dialog .cs-all,.cs-heading { display:flex; justify-content:space-between; margin-bottom:8px }
+.cs-heading .xh-head { margin:0 }
+.cs-heading button { font-size:12px; padding:4px 10px; color:#3658cb }
+.cs-list>div { border-top:1px solid #eee; padding:8px 0 }
+.cs-list b { flex:1 }
+.cs-list label { min-width:80px }
+.cs-summary { padding:12px; margin:14px 0; border-radius:8px; color:#2548ab; background:#edf2ff; font-weight:600 }
+.cs-checks { max-height:35vh; overflow:auto }
+.cs-checks article { padding:10px 0; border-bottom:1px solid #eee }
+.cs-dialog em { margin-right:8px; font-style:normal; color:#616776 }
+.cs-dialog .cs-fail { color:#c92a2a }
+.cs-dialog .cs-guide { color:#995700 }
+.cs-dialog a { color:#3658cb; display:inline-block; margin:12px 0 6px; font-weight:600 }

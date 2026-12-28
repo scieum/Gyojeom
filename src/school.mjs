@@ -1,3 +1,4 @@
+import { renderExam } from './exam.mjs';
 function graph(values, radar) {
   const point=(i,r)=>{
     const angle=2*Math.PI*i/6;
@@ -50,103 +51,22 @@ export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, ren
     if (location.hash !== hash) return;
     if (action!=='get' && previous!==$('task-error')) return;
     if (data.canceled) return;
+    if(mode==='exam'&&data.saved){
+      const status=$('ex-saved');
+      if(status)status.textContent='엑셀 저장 완료 · '+data.saved;
+      return;
+    }
     if (data.error) {
       if (!$('task-error')) app.replaceChildren(document.createElement('p'));
       ($('task-error') || app.firstChild).textContent = data.error;
+      if (mode==='exam') $('task-error')?.scrollIntoView({block:'nearest'});
       return;
     }
+    if(action==='choose')tab='rooms';
     if (mode==='exam') {
-      const { subjects,students,issues,term,rooms }=data;
-      app.innerHTML=`<section>${workHeader('고사 기간 업무')}<div class="gyo-panel space-y-4 text-sm">
-        <p role="alert" id="task-error" class="text-red-700">${esc(issues.join(' '))}</p>
-        <label>학기 <select id="term"><option value="1">1학기</option><option value="2">2학기</option></select></label>
-        <p>한 줄에 실 이름, 정원을 쉼표로 나눠 적으세요. 두 학기가 같은 실 목록을 씁니다.</p>
-        <div class="flex gap-4">${['고사실','자습실'].map((kind,i)=>`<label>${kind}<br><textarea id="room${i}" rows="4" placeholder="${kind}1, 25">${esc(rooms.filter(r=>r.kind===kind).map(r=>r.name+', '+r.capacity).join('\n'))}</textarea></label>`).join('')}</div>
-        ${button('save-rooms','학기와 실 저장',true)}
-        <h2 class="font-semibold">${term}학기 이동반 · 전체 ${students.length}명</h2>
-        ${table('선택 묶음 · 과목|신청|배정 확인 필요|응시 명단',subjects.map(c=>[esc(c.key),c.members.length,esc(c.missing.join(', ')||'없음'),
-          '<details><summary>보기</summary>'+esc(c.members.map(s=>s.no+' '+s.name).join(', '))+'</details>']))}
-        <div id="schedule" class="space-y-3"></div></div></section>`;
-      $('term').value=term;
-      on('save-rooms',()=>run('rooms',{term:+$('term').value,rooms:['고사실','자습실'].flatMap((kind,i)=>
-        $('room'+i).value.split('\n').filter(l=>l.trim()).map(l=>{
-          const [name,n,...rest]=l.split(',');
-          return {name:name.trim(),capacity:rest.length?null:Number(n),kind};
-        }))}));
-      const {entries,slots}=data;
-      $('schedule').innerHTML=`<h2 class="font-semibold">시험 시간표</h2>
-        <p>한 과목에 한 줄씩 넣으세요. 같은 날 같은 교시에 여러 과목을 넣을 수 있어요.</p>
-        <div id="dates"></div>${button('add-date','시험 추가')} ${button('save-dates','일정 저장')} ${button('allocate','실 배정',true)}
-        <div id="preview">${slots.map(slot=>`<h3 class="mt-4 font-semibold">${esc(slot.id)} · 응시 ${slot.groups.filter(g=>g.kind==='고사실').reduce((n,g)=>n+g.people.length,0)}명 · 자습 ${slot.groups.filter(g=>g.kind==='자습실').reduce((n,g)=>n+g.people.length,0)}명</h3>`+
-          table('실|과목|배정 / 정원',slot.groups.map(g=>[esc(g.name),esc(g.course),g.people.length+' / '+esc(g.capacity)]))).join('')}</div>`;
-      function addDate(entry={}) {
-        const row=document.createElement('div');
-        row.className='flex gap-2 my-2';
-        row.innerHTML='<input type="date" aria-label="시험일"><select aria-label="교시"></select><select aria-label="시험 과목"></select><button type="button">삭제</button>';
-        const [date,period,course,remove]=row.children;
-        date.value=entry.date??'';
-        for(let i=1;i<=12;i++) period.add(new Option(i+'교시',i));
-        period.value=entry.period??1;
-        if (entry.key && !subjects.some(s=>s.key===entry.key)) course.add(new Option('다시 확인 · '+entry.key,entry.key));
-        for(const c of subjects) course.add(new Option(c.key,c.key));
-        if (entry.key) course.value=entry.key;
-        remove.onclick=()=>{row.remove(); $('dates').dispatchEvent(new Event('input'));};
-        $('dates').append(row);
-      }
-      entries.forEach(addDate);
-      on('add-date',()=>{addDate(); $('dates').dispatchEvent(new Event('input'));});
-      const readDates=()=>[...$('dates').children].map(row=>{
-        const [date,period,course]=row.children;
-        return {date:date.value,period:+period.value,key:course.value};
-      });
-      on('save-dates',()=>run('schedule',readDates()));
-      on('allocate',()=>run('allocate',readDates()));
-      for (const id of ['room0','room1','term']) on(id,()=>{
-        $('allocate').disabled=true;
-        $('save-dates').disabled=true;
-        $('task-error').textContent='학기와 실을 먼저 저장해 주세요.';
-      },'input');
-      if (data.stale) $('task-error').textContent='명단이나 일정이 달라졌어요. 다시 확인하고 실을 배정해 주세요.';
-      if (slots.length) {
-        $('preview').insertAdjacentHTML('beforebegin',`<div id="output">${button('exam-book','시험 시간표와 고사실 출석부 저장')} ${button('study-book','자습실 출석부 저장')} ${button('print-all','전체 출석부 인쇄')}</div>`);
-        for (const id of ['dates','room0','room1','term']) on(id,()=>{
-          $('output').hidden=true;
-          $('preview').hidden=true;
-          $('task-error').textContent='변경한 내용을 저장하고 배정을 확인해 주세요.';
-        },'input');
-        on('study-book',()=>run('attendance','자습실'));
-        on('print-all',()=>printPages(slots.flatMap(slot=>slot.groups.map(g=>
-          `<article><h2>${esc(slot.id)} · ${esc(g.kind)} ${esc(g.name)} · ${g.people.length}명</h2><p>감독 확인 __________________　결시 인원 ______명</p>`+
-          table('좌석|학번|이름|과목|출결|비고',g.people.map((s,i)=>[i+1,esc(s.no),esc(s.name),esc(g.course),'','']))+'</article>')).join('')));
-        on('exam-book',()=>run('attendance','고사실'));
-        $('preview').insertAdjacentHTML('afterbegin',`<section class="school-lookup">
-          <h2>학생별 시험과 자습 장소</h2>
-          <label>학번 또는 이름 ${input('exam-search')}</label> <select id="exam-student" aria-label="응시 학생"></select>
-          <div id="exam-plan"></div></section>`);
-        const showPlan=()=>{
-          const s=data.schedules.find(p=>p.id===$('exam-student').value);
-          $('exam-plan').innerHTML=s?table('날짜와 교시|과목|구분|실 이름|좌석',s.periods.map(p=>
-            [esc(p.time),esc(p.course),esc(p.kind),esc(p.room),p.seat])):'해당 학생이 없어요.';
-        };
-        const findStudent=()=>{
-          const matches=data.schedules.filter(p=>(p.no+p.name).includes($('exam-search').value.trim()));
-          $('exam-student').replaceChildren(...matches.map(p=>new Option(p.no+' '+p.name,p.id)));
-          showPlan();
-        };
-        on('exam-search',findStudent,'input');
-        on('exam-student',showPlan,'change');
-        findStudent();
-        for (const slot of slots) for (const g of slot.groups) {
-          const panel=document.createElement('details');
-          panel.innerHTML=`<summary>${esc(slot.id)} · ${esc(g.kind)} ${esc(g.name)} · ${esc(g.course)} · ${g.people.length}명</summary>`+
-            table('좌석|학번|이름|실 이동',g.people.map((s,i)=>[i+1,esc(s.no),esc(s.name),
-              `<select aria-label="실 이동"><option value="">이동할 실</option>${rooms.filter(r=>r.kind===g.kind&&r.name!==g.name).map(r=>'<option>'+esc(r.name)+'</option>').join('')}</select>`]));
-          panel.querySelectorAll('select').forEach((select,i)=>select.onchange=()=>{
-            if(select.value) run('seat',{slot:slot.id,from:g.name,to:select.value,id:g.people[i].id});
-          });
-          $('preview').append(panel);
-        }
-      }
+      if(!data.classes) data.classes=(await api.getSchool()).school?.classes?.[data.grade-1];
+      if(location.hash!==hash) return;
+      renderExam(data,{action,moved:["seat","swap","layout"].includes(action)?payload:null,app,workHeader,esc,button,metrics,table,input,$,on,run,printPages});
       return;
     }
     const { students, courses, selected, weights, conversions, levels, skipped } = data;
@@ -154,6 +74,27 @@ export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, ren
       <div class="flex flex-wrap gap-2">${button('scores','성적과 순위',tab==='scores')} ${button('rules','조건과 배정',tab==='rules')} ${button('rooms','반별 결과',tab==='rooms')} ${button('reports','학생별 성적표',tab==='reports')}</div>
       <p role="alert" class="text-red-700" id="task-error"></p><div id="task-body" class="space-y-4"></div></div></section>`;
     const body = $('task-body');
+    async function compare(rules,current=false) {
+      const trigger=$(current?'trade':'assign');
+      trigger.disabled=true;
+      const error=$('task-error');
+      error.textContent='';
+      try {
+        const preview=await api.schoolTask(path,mode,'compare',{rules,current});
+        if(!body.isConnected)return;
+        if(preview.error){error.textContent=preview.error;error.scrollIntoView({block:'nearest'});return}
+        const {renderComparison}=await import('./promotion-compare.mjs');
+        if(!body.isConnected)return;
+        const panel=document.createElement('div');
+        panel.className='promotion-compare';
+        body.after(panel);
+        body.hidden=true;
+        renderComparison(panel,preview,esc,edit=>run('choose',{...edit,rules,current}),()=>{
+          panel.remove();body.hidden=false;trigger.scrollIntoView({block:'center'});
+        });
+        panel.scrollIntoView({block:'start'});
+      } finally {trigger.disabled=false}
+    }
     if (data.review) $('task-error').textContent='성적이나 신청 자료가 달라졌어요. 기존 배정을 다시 확인한 뒤 진급자료에 반영하세요.';
     on('scores',()=>{tab='scores';run();});
     on('rules',()=>{tab='rules';run();});
@@ -191,7 +132,7 @@ export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, ren
     }
     if (tab==='rooms') {
       body.innerHTML=`<p>${esc(data.warning)} ${data.applied?'진급자료에 반영됨':'배정안을 확인한 뒤 진급자료에 반영하세요.'}</p>
-        ${button('balance','성별·등급 균형 조정')} ${button('apply','진급자료에 반영',true)} ${button('export','진급 엑셀 저장')}
+        ${button('trade','학생 이동·맞교환')} ${button('balance','성별·등급 균형 조정')} ${button('apply','진급자료에 반영',true)} ${button('export','진급 엑셀 저장')}
         <div><select id="order"><option>이름순</option><option>등급순</option><option>z점수순</option></select>
         <select id="choice"><option value="">전체 과목</option>${subjects.map(c=>`<option>${esc(c.key)}</option>`).join('')}</select></div>
         <div id="room-summary"></div>
@@ -211,14 +152,19 @@ export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, ren
           const group=visible.filter(s=>s.room===n || (n==null&&!classes.includes(s.room))).sort((a,b)=>order===1?(a.grade??10)-(b.grade??10):order===2?(b.z??-99)-(a.z??-99):a.name.localeCompare(b.name,'ko'));
           if (!group.length) return '';
           return `<h2 class="mt-4 font-semibold">${n?n+'반':'미배정·반 확인'} · ${group.length}명 ${key?' · 선택 '+group.filter(s=>s.choices.includes(key)).length+'명':''}</h2>`+
-            table('학번|이름|성별|등급|z점수|점검|옮기기',group.map(s=>[esc(s.no),s.choices.includes(key)?'<mark>'+esc(s.name)+'</mark>':esc(s.name),
+            table('학번|이름|성별|등급|z점수|점검|고정|옮기기',group.map(s=>[esc(s.no),s.choices.includes(key)?'<mark>'+esc(s.name)+'</mark>':esc(s.name),
             `<span class="${s.gender==='남'?'text-blue-700':'text-purple-700'}">${esc(s.gender||'—')}</span>`,fmt(s.grade),fmt(s.z),s.problem+(s.sameName?' 동명이인':''),
-            `<select data-move="${esc(s.no)}"><option value="">반 선택</option>${classes.map(r=>`<option value="${r}">${r}반</option>`).join('')}</select>`]));
+            `<input type="checkbox" aria-label="${esc(s.no)} 반 고정" data-pin="${esc(s.no)}" ${s.pinned?'checked':''} ${s.room?'':'disabled'}>`,
+            `<select data-move="${esc(s.no)}" ${s.pinned?'disabled':''}><option value="">반 선택</option>${classes.map(r=>`<option value="${r}">${r}반</option>`).join('')}</select>`]));
         }).join('')||'<p>해당 학생이 없어요.</p>';
       }
       on('room-search',draw,'input');
       on('room-filter',draw,'change');
-      on('lists',e=>{if(e.target.value) run('move',{no:e.target.dataset.move,room:+e.target.value});},'change');
+      on('trade',()=>compare(data.rules,true));
+      on('lists',e=>{
+        if(e.target.dataset.pin)run('pin',{no:e.target.dataset.pin,lock:e.target.checked});
+        else if(e.target.value)run('move',{no:e.target.dataset.move,room:+e.target.value});
+      },'change');
       on('choice',draw,'change');
       on('order',draw,'change');
       on('balance',()=>run('balance'));
@@ -230,21 +176,49 @@ export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, ren
     if (tab==='rules') {
       const {rules,list,subjects,warning}=data;
       const keys=['남','여',...subjects.map(c=>c.key)];
+      const fields=[['sports','운동부','sportMode'],['twins','쌍둥이','twinMode'],['pairs','분리 필수'],['together','같은 반 희망']];
+      const modeSelect=id=>`<select aria-label="${id==='sportMode'?'운동부':'쌍둥이'} 배정 방법" id="${id}">${[['info','명단만'],['apart','분리 필수'],['same','같은 반 희망']].map(([v,l])=>`<option value="${v}" ${rules[id]===v?'selected':''}>${l}</option>`).join('')}</select>`;
       body.innerHTML=`<p>진급반 수 ${input('count',rules.count,'number')} · 가능 반은 쉼표로 나눠 적어요. 비우면 모든 반이 가능해요.</p>
         <p class="text-red-700">${esc(warning)}</p>
         ${table('조건|선택 인원|평균 등급|가능 반',keys.map((k,i)=>{
           const c=subjects[i-2];
           return [esc(k),c?.count??list.filter(s=>s.gender===k).length,c?.graded?fmt(c.sum/c.graded):'—',input('limit'+i,rules.limits[k]?.join(','))];
         }))}
-        <label>분리할 학번 두 개씩 한 줄에 입력 <textarea id="pairs" rows="3" placeholder="10117 10118">${esc(rules.pairs.map(p=>p.join(' ')).join('\n'))}</textarea></label>
-        <div>${button('save-rules','조건 저장')} ${button('assign','자동 배정',true)}</div>
+        <div class="gyo-panel flex flex-wrap items-center gap-2"><h2 class="mr-auto">반편성 고려 사항</h2>${button('rule-template','양식 내려받기')} ${button('rule-import','엑셀 올리기')}</div>
+        <p>운동부는 한 줄에 한 명, 나머지는 두 학번씩 적어 주세요. 같은 반 희망은 필수 조건이 맞을 때 반영해요.</p>
+        <p id="rule-status" role="status"></p>
+        <div class="grid grid-cols-2 gap-4">${fields.map(([key,label,modeId])=>`<div><div class="flex items-center justify-between h-9"><label for="${key}" class="font-semibold">${label}</label>${modeId?modeSelect(modeId):''}</div>
+          <textarea class="w-full rounded-lg border border-[#dedede] p-2" rows="3" id="${key}" placeholder="${key==='sports'?'20101':'20101 20102'}">${esc((rules[key]||[]).map(p=>p.join(' ')).join('\n'))}</textarea></div>`).join('')}</div>
+        ${data.preferred&&list.some(s=>s.room)?`<p>같은 반 희망 ${data.preferred-data.unmet.length}/${data.preferred}쌍 반영</p>${data.unmet.length?`<details><summary>미반영 명단</summary>${data.unmet.map(pair=>pair.map(no=>esc(no+' '+list.find(s=>s.no===no)?.name)).join(' · ')).join('<br>')}</details>`:''}`:''}
+        <div>${button('save-rules','조건 저장')} ${button('assign','자동 배정안 비교',true)}</div>
         <p>성적과 신청 중 한쪽에만 있어도 배정 대상입니다. 과학 Ⅱ의 이전 학기 Ⅰ 선택 여부는 참고용입니다.</p>
         ${table('학번|이름|자료 대조|선수 과목 확인|진급반|점검',list.map(s=>[esc(s.no),esc(s.name),s.only||'일치',esc(s.science.join(', ')),esc(s.room??'—'),s.problem]))}`;
-      const save=action=>run(action,{count:num('count'),
+      const readRules=()=>({count:num('count'),
         limits:Object.fromEntries(keys.map((k,i)=>[k,$('limit'+i).value.trim().split(/[,\s]+/).filter(Boolean).map(Number)]).filter(([,v])=>v.length)),
-        pairs:$('pairs').value.split('\n').filter(l=>l.trim()).map(l=>l.trim().split(/[,\s]+/))});
-      on('save-rules',()=>save('rules'));
-      on('assign',()=>{if (!list.some(s=>s.room)||confirm('현재 배정안을 새로 계산할까요?')) save('assign');});
+        sportMode:$('sportMode').value,twinMode:$('twinMode').value,
+        ...Object.fromEntries(fields.map(([k])=>[k,$(k).value.split('\n').filter(l=>l.trim()).map(l=>l.trim().split(/[,\s]+/))]))});
+      async function fileAction(action) {
+        const status=$('rule-status');
+        const res=await api.schoolTask(path,mode,action);
+        if(!status.isConnected||res.canceled)return;
+        if(res.error){status.textContent=res.error;return}
+        if(action==='template'){status.textContent='양식을 저장했어요.';return}
+        if(res.issues.length){
+          status.textContent='확인 필요 — '+res.issues.join(' / ');
+          if(!confirm(status.textContent+'\n이 행은 빼고 일치하는 명단만 입력할까요?'))return;
+        }
+        for(const [k] of fields){
+          const lines=$(k).value.split('\n').filter(l=>l.trim());
+          const known=new Set(lines.map(l=>l.trim().split(/[,\s]+/).sort().join()));
+          for(const ids of res[k])if(!known.has(ids.slice().sort().join()))lines.push(ids.join(' '));
+          $(k).value=lines.join('\n');
+        }
+        status.textContent=(res.issues.length?'제외한 항목 — '+res.issues.join(' / ')+' · ':'')+fields.map(([k,l])=>l+' '+res[k].length+(k==='sports'?'명':'쌍')).join(' · ')+(res.duplicates?' · 중복 '+res.duplicates+'건 제외':'')+' — 기존 입력과 합쳤어요. 확인 후 조건을 저장해 주세요.';
+      }
+      on('rule-template',()=>fileAction('template'));
+      on('rule-import',()=>fileAction('considerations'));
+      on('save-rules',()=>run('rules',readRules()));
+      on('assign',()=>compare(readRules()));
       return;
     }
     body.innerHTML = `<p>성적은 이 PC에서만 처리합니다. 동기화되지 않는 로컬 폴더의 작업 파일을 사용하세요.</p>

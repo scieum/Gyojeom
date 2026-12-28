@@ -9,16 +9,17 @@ const schedule = require('./lib/schedule');
 const curriculum = require('./lib/curriculum');
 const blockplan = require('./lib/blockplan');
 const planEnrollment = require('./lib/plan-enrollment');
-const curriculumExport = require('./lib/curriculum-export');
+const mobile = require('./lib/mobile');
+const curriculumSave = require('./lib/curriculum-save');
 const joint = require('./lib/joint');
 const { studentCredits } = require('./lib/credits');
 const exporter = require('./lib/export');
 
 // 자동 확인(scripts/check-s1.mjs)이 실제 최근 작업 목록을 건드리지 않도록 저장 위치를 바꿀 수 있게 한다.
 if (process.env.GYOJEOM_USER_DATA) app.setPath('userData', process.env.GYOJEOM_USER_DATA);
-
 // 시안 맞추기 게이트(scripts/check-match.mjs)는 피그마 그림처럼 회색 글자 다듬기로 찍어 비교한다
 if (process.env.GYOJEOM_MATCH) app.commandLine.appendSwitch('disable-lcd-text');
+
 const recentPath = () => path.join(app.getPath('userData'), 'recent.json');
 const schoolInfo = require('./lib/school-info');
 const schoolPath = () => path.join(app.getPath('userData'), 'school.json');
@@ -79,10 +80,10 @@ handle('school:save', (event, input) => {
   return { ok: true, school: schoolInfo.writeSchool(schoolPath(), input) };
 });
 
-handle('work:create', async (event, input) => {
 // 작업 파일은 폴더를 묻지 않고 문서\Gyojeom에 둔다(사용자 결정). 확인 장치는 GYOJEOM_WORK_DIR로 바꾼다.
 const workDir = () => process.env.GYOJEOM_WORK_DIR || path.join(app.getPath('documents'), 'Gyojeom');
 
+handle('work:create', async (event, input) => {
   const error = w.validateWork(input);
   if (error) return { error };
   const folder = workDir();
@@ -208,6 +209,27 @@ async function pickExcel(win, given, title, extensions) {
   return pick.canceled || !pick.filePaths[0] ? { canceled: true } : { file: pick.filePaths[0] };
 }
 
+handle('enroll:pair',async(event,file)=>{
+  const win=BrowserWindow.fromWebContents(event.sender);
+  const selected=await dialog.showOpenDialog(win,{title:'1학기와 2학기 수강신청 파일을 함께 선택',properties:['openFile','multiSelections'],filters:[{name:'엑셀',extensions:['xlsx']}]});
+  if(selected.canceled)return {canceled:true};
+  const api=require('./lib/annual-enroll');
+  try{
+    const before=w.readDoc(file);
+    w.assertEditable(before);
+    const parsed=await api.readPair(selected.filePaths,before.work.grade);
+    const doc=w.readDoc(file);
+    w.assertEditable(doc);
+    if(JSON.stringify(doc)!==JSON.stringify(before))return {error:'자료가 바뀌었어요. 다시 시도해 주세요.'};
+    api.alignRoster(doc,parsed);
+    enroll.applyEnroll(doc,parsed,selected.filePaths.map(f=>path.basename(f)).join(' · '));
+    if(doc.promote_row.length)promote.matchPromote(doc);
+    doc.work.enroll_at=new Date().toISOString();
+    w.writeDoc(file,doc);
+    return {ok:true};
+  }catch(e){return {error:e instanceof enroll.ParseError?e.message:fileMessage(e,'excel')}}
+});
+
 handle('enroll:upload', async (event, filePath, opts = {}) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const doc = w.readDoc(filePath);
@@ -324,7 +346,8 @@ handle('blocks:place', async (event, filePath) => {
     });
     if (answer.response !== 0) return { canceled: true };
   }
-  w.writeDoc(filePath, schedule.placeBlocks(doc));
+  try { schedule.placeBlocks(doc); } catch (e) { return { error: e.message }; }
+  w.writeDoc(filePath, doc);
   return { ok: true };
 });
 
@@ -445,7 +468,7 @@ handle('work:open', (event, filePath) => {
 });
 
 // S20 편제표: 입학년도마다 작업 파일과 같은 폴더에 하나 (decisions 18)
-function semesterPlans(doc, workFile, sem, weekly, enforceBase) {
+function semesterPlans(doc, workFile, sem, weekly, enforceBase, annual=false) {
   const cur = curriculum.readCurriculum(curriculum.curriculumPath(workFile, doc.work));
   if (!cur) return { empty: true };
   const s = curriculum.curriculumSummary(cur);
@@ -456,7 +479,7 @@ function semesterPlans(doc, workFile, sem, weekly, enforceBase) {
   const groups = s.groups.filter((g) => g.sem === sem);
   const fixed = s.school.filter((x) => x.sems[sem] > 0).map((x) => ({
     name: x.name, classes: x.classes ?? classes, teachers: x.teachers, credit: x.sems[sem],
-    periods: x.sems[sem] / (x.note.includes('교차') ? 2 : 1),
+    periods: x.sems[sem] / (x.note.includes('교차') ? 2 : 1), cross: x.note.includes('교차'), explicit: x.classes,
   }));
   const cca = s.ccaTotals[sem];
   const required = fixed.reduce((sum, x) => sum + x.periods, 0);
@@ -464,8 +487,18 @@ function semesterPlans(doc, workFile, sem, weekly, enforceBase) {
   const info = { sem, classes, cca, required, budget, names: groups.map((g) => g.name) };
   if (!groups.length) return { ...info, message: '이 학기에 배정된 선택 그룹이 없어요.' };
   if (enforceBase && !classes) return { ...info, message: '기준반 규칙을 확인하려면 선택 그룹에서 학급 수를 입력해 주세요.' };
-  if (budget < 0) return { ...info, message: '창체와 학교 지정 수업만으로 주 교시를 초과해요.' };
   const { links, size, note } = planEnrollment.connect(doc, s, sem, groups);
+  const shared = mobile.recommend(groups, fixed, links, info, weekly, enforceBase, doc.student);
+  if (shared) {
+    if (note) shared.notes.push(note);
+    if (!annual && links && shared.update && !shared.blocked) {
+      shared.trial = planEnrollment.previewMobile(doc, shared.update);
+      if (shared.trial.note) shared.notes.push(shared.trial.note);
+      if (shared.trial.missingCaps) shared.notes.push('정원이 없는 ' + shared.trial.missingCaps + '개 분반은 인원 제한 없이 시험했어요.');
+    }
+    return shared;
+  }
+  if (budget < 0) return { ...info, message: '창체와 학교 지정 수업만으로 주 교시를 초과해요.' };
   const inputs = links ? groups.map((g, i) => ({ ...g, actual: links[i].actual })) : groups;
   const r = blockplan.recommend(inputs, { budget, fixed, baseClasses: enforceBase ? classes : null });
   if (r.error) return { ...info, message: r.error };
@@ -488,9 +521,80 @@ function semesterPlans(doc, workFile, sem, weekly, enforceBase) {
   return { ...info, picks: r.picks, notes: r.notes, missing: r.missing, rejected, links };
 }
 
+handle('curriculum:annual', (event,file,opts={})=>{
+  try{
+    const doc=w.readDoc(file),first=(Number(doc.work.grade)-1)*2;
+    const annual=require('./lib/annual'),tf=require('./lib/timetable-file');
+    const dir=path.dirname(file),counts=schoolInfo.readSchool(schoolPath())?.classes??[];
+    const weekly=opts.weekly;
+    if(!Number.isInteger(weekly)||weekly<1||weekly>50)return {error:'주당 교시를 확인해 주세요.'};
+    const updates=[];
+    for(const sem of [first,first+1]){
+      const r=semesterPlans(doc,file,sem,weekly,!!opts.base,true);
+      const prefix=(sem%2+1)+'학기 · ';
+      if(!r.update||!r.links||r.blocked)return {error:prefix+(r.message||r.notes?.find(x=>x.includes('연결')||x.includes('신청 결과'))||
+        (r.blocked?'신청 개수를 확인할 학생이 '+r.blocked+'명 있어요.':'음악·미술 교차가 포함된 통합 이동반 편제와 수강신청을 확인해 주세요.'))};
+      updates.push(r.update);
+    }
+    const year=tf.openYear(dir,doc.work.school_year);
+    const {doc:trial,summary}=annual.optimize(doc,updates);
+    const checks=annual.teacherChecks(dir,year,counts,trial);
+    const inputs=[1,2].map(t=>tf.inputKey(tf.buildInput(dir,year,t,counts,trial)));
+    const token=require('node:crypto').createHash('sha256').update(JSON.stringify([doc,updates,weekly,opts.base,inputs,year.terms[1].locks,year.terms[2].locks,trial.assignment])).digest('hex');
+    if(!opts.apply)return {summary,checks,token};
+    w.assertEditable(doc);
+    if(opts.token!==token)return {error:'원본 또는 교사 조건이 바뀌었어요. 연간 계산을 다시 실행해 주세요.'};
+    if(!summary.ready||checks.some(c=>c.blocked))return {error:'두 학기의 미배정 또는 시간표 충돌을 먼저 확인해 주세요.'};
+    if(doc.section.length||doc.block_group.length){
+      const versions=require('./lib/plan-versions');
+      const state=versions(file,{mode:'mobile'},counts);
+      versions(file,{mode:'mobile',action:'save',token:state.token,name:'연간 적용 전 '+new Date().toISOString()},counts);
+      trial.planVersions=w.readDoc(file).planVersions;
+    }
+    w.writeDoc(file,trial);
+    return {ok:true};
+  }catch(e){return {error:e.code?fileMessage(e):e.message}}
+});
+
 handle('curriculum:plans', (event, file, ...args) => {
-  const { links, ...view } = semesterPlans(w.readDoc(file), file, ...args);
+  const doc = w.readDoc(file);
+  const { links, update, ...view } = semesterPlans(doc, file, ...args);
+  const week = require('./lib/week');
+  const fixed = doc.weekFixed?.[view.sem];
+  view.weekFixed = week.validFixed(fixed) ? fixed : {};
+  if (view.picks?.length) {
+    const cur = curriculum.readCurriculum(curriculum.curriculumPath(file,doc.work));
+    const groups = curriculum.curriculumSummary(cur).groups.filter(g=>g.sem===view.sem);
+    for (const plan of view.picks) plan.week = view.trial || week.preview(doc,groups,plan,links,update);
+  }
   return view;
+});
+
+handle('curriculum:week-fixed', (event,file,sem,fixed) => {
+  const doc=w.readDoc(file);
+  w.assertEditable(doc);
+  if (!Number.isInteger(sem)||sem<0||sem>5||!require('./lib/week').validFixed(fixed))
+    return { error:'학기와 고정 시간을 확인해 주세요.' };
+  (doc.weekFixed ??= {})[sem]=fixed;
+  w.writeDoc(file,doc);
+  return {ok:true};
+});
+
+handle('curriculum:release-plan', async (event, file, sem) => {
+  const doc = w.readDoc(file);
+  w.assertEditable(doc);
+  const bg = doc.block_group.find((g) => g.mobile?.sem === sem);
+  if (!bg?.mobile) return { error: '통합 이동반을 찾을 수 없어요.' };
+  const answer = await dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender), {
+    type: 'warning', buttons: ['통합 해제', '취소'], defaultId: 1, cancelId: 1,
+    message: bg.group + '을 해제할까요?',
+    detail: '이 학기 학교 지정 이동반과 통합 배치·배정을 지워요. 원래 선택 묶음과 선택 과목 분반 수는 유지해요.',
+  });
+  if (answer.response !== 0) return { canceled: true };
+  if (JSON.stringify(w.readDoc(file)) !== JSON.stringify(doc)) return { error: '작업이 바뀌었어요. 다시 열어 주세요.' };
+  mobile.release(doc, bg);
+  w.writeDoc(file, doc);
+  return { ok: true };
 });
 
 handle('curriculum:apply-plan', async (event, file, sem, weekly, base, rank, labels) => {
@@ -500,9 +604,12 @@ handle('curriculum:apply-plan', async (event, file, sem, weekly, base, rank, lab
   const plan = result.picks?.find((p) => p.rank === rank);
   if (!result.links || !plan || plan.students || JSON.stringify(plan.groups.map((g) => g.label)) !== JSON.stringify(labels))
     return { error: '신청이나 추천 결과가 달라졌어요. 다시 계산한 뒤 골라 주세요.' };
-  const updates = planEnrollment.changes(doc, result.links, plan);
+  const existing = doc.block_group.find((g) => g.mobile?.sem === sem);
+  if (existing && !result.update) return { error: '이미 통합 이동반을 적용한 학기예요. 먼저 분반 화면에서 통합을 해제해 주세요.' };
+  if (existing && JSON.stringify(existing.mobile) === JSON.stringify(result.update.mobile)) return { ok: true };
+  const updates = result.update ? [result.update] : planEnrollment.changes(doc, result.links, plan);
   if (!updates.length) return { ok: true };
-  const ids = new Set(doc.subject.filter((s) => updates.some((g) => g.group === s.group)).map((s) => s.id));
+  const ids = new Set(mobile.view(doc).subject.filter((s) => updates.some((g) => g.group === s.group || g.mobile?.sources.includes(s.group))).map((s) => s.id));
   if (doc.section.some((x) => ids.has(x.subject_id) && x.block != null) || doc.assignment.some((a) => ids.has(a.subject_id))) {
     const answer = await dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender), {
       type: 'warning', buttons: ['적용하고 다시 편성', '취소'], defaultId: 1, cancelId: 1,
@@ -597,46 +704,16 @@ handle('curriculum:save-standards', (event, workFile, input) => {
   return { ok: true };
 });
 
-// S25 지금 보고 있는 편제표(세로·가로·학생용)를 PDF로. 인쇄용 CSS가 메뉴·버튼을 뺀다 (src/input.css)
-handle('curriculum:pdf', async (event, workFile, kind) => {
-  const names = { vertical: '세로', horizontal: '가로', student: '학생용' };
-  if (!names[kind]) return { error: '세로·가로·학생용 중 하나를 골라 주세요.' };
-  const win = BrowserWindow.fromWebContents(event.sender);
-  const doc = w.readDoc(workFile);
-  const pick = await dialog.showOpenDialog(win, { title: '편제표 PDF를 저장할 폴더 고르기', properties: ['openDirectory', 'createDirectory'] });
-  if (pick.canceled || !pick.filePaths[0]) return { canceled: true };
-  const file = path.join(pick.filePaths[0], `${curriculum.entryYearOf(doc.work)}학년도_입학_편제표_${names[kind]}.pdf`);
-  if (fs.existsSync(file)) {
-    const answer = await dialog.showMessageBox(win, {
-      type: 'warning', buttons: ['덮어쓰기', '취소'], defaultId: 1, cancelId: 1, message: '같은 이름의 PDF가 이미 있어요. 덮어쓸까요?', detail: file,
-    });
-    if (answer.response !== 0) return { canceled: true };
-  }
-  const pdf = await event.sender.printToPDF({ landscape: kind !== 'vertical', printBackground: true, pageSize: 'A4' });
-  fs.writeFileSync(file, pdf);
-  return { ok: true, file };
-});
-
-// S26 교육청 제출 파일(세로·가로·점검표)과 시수취합용 파일
-handle('curriculum:export', async (event, workFile, kind) => {
-  const kinds = { submit: ['교육청제출', curriculumExport.writeSubmission], hours: ['시수취합', curriculumExport.writeHours] };
-  if (!kinds[kind]) return { error: '내보낼 파일 종류를 골라 주세요.' };
+// 단건·일괄 저장 모두 같은 편제표 스냅샷과 출력 서식을 사용한다.
+async function saveCurriculumFiles(event, workFile, kinds) {
   const win = BrowserWindow.fromWebContents(event.sender);
   const doc = w.readDoc(workFile);
   const cur = curriculum.readCurriculum(curriculum.curriculumPath(workFile, doc.work));
   if (!cur) return { error: '먼저 편제표를 시작해 주세요.' };
-  const pick = await dialog.showOpenDialog(win, { title: '엑셀 파일을 저장할 폴더 고르기', properties: ['openDirectory', 'createDirectory'] });
-  if (pick.canceled || !pick.filePaths[0]) return { canceled: true };
-  const file = path.join(pick.filePaths[0], `${cur.entry_year}학년도_입학_편제표_${kinds[kind][0]}.xlsx`);
-  if (fs.existsSync(file)) {
-    const answer = await dialog.showMessageBox(win, {
-      type: 'warning', buttons: ['덮어쓰기', '취소'], defaultId: 1, cancelId: 1, message: '같은 이름의 엑셀 파일이 이미 있어요. 덮어쓸까요?', detail: file,
-    });
-    if (answer.response !== 0) return { canceled: true };
-  }
-  await kinds[kind][1](cur, file, new Date(), schoolInfo.readSchool(schoolPath())?.name);
-  return { ok: true, file };
-});
+  return curriculumSave.save(cur, kinds, schoolInfo.readSchool(schoolPath())?.name, win, dialog);
+}
+handle('curriculum:pdf', (event, file, kind) => saveCurriculumFiles(event, file, kind + '-pdf'));
+handle('curriculum:export', saveCurriculumFiles);
 
 handle('curriculum:import', async (event, workFile) => {
   const win = BrowserWindow.fromWebContents(event.sender);
@@ -697,6 +774,10 @@ app.on('window-all-closed', () => app.quit());
 handle('school:task', (event, ...args) =>
   require('./lib/school')(dialog, BrowserWindow.fromWebContents(event.sender), ...args));
 // 시간표는 학년도 시간표 파일과 같은 폴더의 학년 자료로 처리한다 (decisions 34).
+handle('work:plan-versions', (event,file,request) => {
+  try { return require('./lib/plan-versions')(file,request,schoolInfo.readSchool(schoolPath())?.classes??[]); }
+  catch(e) { return {error:e.message}; }
+});
 handle('timetable:task', (event, ...args) => require('./lib/timetable-task')({ dialog, win: BrowserWindow.fromWebContents(event.sender), classCounts: schoolInfo.readSchool(schoolPath())?.classes ?? [] }, ...args));
 handle('timetable:extra', (event, ...args) => require('./lib/timetable-extra')({ dialog, win: BrowserWindow.fromWebContents(event.sender), classCounts: schoolInfo.readSchool(schoolPath())?.classes ?? [] }, ...args));
 handle('timetable:pdf', (event, opts) => require('./lib/timetable-print')(dialog, BrowserWindow.fromWebContents(event.sender), event.sender, opts));

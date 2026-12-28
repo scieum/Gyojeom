@@ -25,6 +25,7 @@ try {
   fs.mkdirSync(out);
   await queue([out]);
   await page.click('#export-submit');
+  await page.click('#cs-confirm');
   await page.locator('#view-notice').waitFor();
   const submit = path.join(out, '2025학년도_입학_편제표_교육청제출.xlsx');
   const wb = new ExcelJS.Workbook();
@@ -46,6 +47,7 @@ try {
   const before = fs.statSync(submit).mtimeMs;
   await queue([out], [1]);
   await page.click('#export-submit');
+  await page.click('#cs-confirm');
   await page.waitForFunction(() => !document.getElementById('view-notice'));
   assert.match((await asked()).join(), /이미 있어요/);
   assert.equal(fs.statSync(submit).mtimeMs, before);

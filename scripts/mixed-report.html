@@ -1,0 +1,36 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>교점 · 혼합 이동반 실험</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.6 "Malgun Gothic",sans-serif;color:#19283a;margin:0;background:#f7f9fc}main{max-width:1150px;margin:auto;padding:36px 22px}h1{letter-spacing:-1px;font-size:28px;margin:5px 0}small{color:#385ec3;font-weight:bold}p{margin:7px 0 16px;color:#55667b}section{background:white;border:1px solid #dce3ee;border-radius:14px;padding:20px;margin:20px 0}.filters{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px}button,input,select{background:white;color:inherit;padding:9px 13px;border:1px solid #d6dfed;border-radius:9px;font:inherit}button{cursor:pointer}button[aria-pressed=true]{background:#254fc3;color:white}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:12px 9px;border-bottom:1px solid #e5ebf3}th{position:sticky;top:0;background:#edf2fa;white-space:nowrap}td:nth-child(1){min-width:200px}td:last-child{min-width:240px}td:nth-child(5){white-space:nowrap;font-weight:bold;color:#126953}td.warn:nth-child(5){color:#a04413}.scroll{overflow:auto;max-height:65vh}b{color:#254fc3}summary{cursor:pointer}a{color:#254fc3}#count{margin-left:auto;align-self:center}details{margin:12px 0}h2{font-size:18px;margin:0 0 9px}
+</style><main><small>교점　 /　 가상 학교 검증</small><h1>29교시를 모두 채울 수 있을까?</h1>
+<p>기본 편제는 4학점 택4, 3학점 택2, 2학점 택2, 체육 1학점과 음악 또는 미술 2학점입니다. 모든 사례는 합성 자료이며 실제 학교의 수강신청 결과와 무관합니다.</p>
+<section><h2>8학급에서 G타임을 나누는 방법</h2>
+<div style="overflow:auto"><table><tr><th>동시 운영</th><th>G-1</th><th>G-2</th><th>G-3</th></tr>
+<tr><td>4분반</td><td colspan="3" style="background:#e1ecff;text-align:center">3학점 선택 · 3교시</td></tr>
+<tr><td>2분반</td><td colspan="2" style="background:#eee7fb;text-align:center">음악 1반 + 미술 1반</td><td style="background:#ffeed2">체육 2반</td></tr>
+<tr><td>2분반</td><td style="background:#ffeed2">체육 2반</td><td colspan="2" style="background:#dcf4ec;text-align:center">2학점 선택 · 2교시</td></tr></table></div>
+<details><summary>판정 기준과 한계</summary>
+<p>학생 배정 통과는 신청 과목 일치, 시수, 교시 중복, 분반 정원을 확인한 결과입니다. 주간표 검사는 위쪽 5개 사례에서만 가상 교사를 연결해 추가로 실시했습니다. ‘배정 미완료’는 현재 탐색 결과이며 모든 가능한 조합에 대한 불가능 증명은 아닙니다. 구성 보류는 이 타임 구조에 필요한 조건이 부족한 경우입니다. 기준반 수 규칙은 다섯 과목의 모든 쌍 사례에서만 껐습니다.</p>
+<p>동일 선택은 모든 학생이 같은 과목을 선택합니다. 단일 분반은 4학점 과목별 분반이 하나입니다. 선택 조합 분산은 선택 자리별 두 과목 중 하나를 고릅니다. 자유 조합은 과목별 신청 인원을 균등하게 맞추면서 8개 중 4개, 4개 중 2개씩을 선택합니다. 이 표의 빈 교시는 29교시 내부에서만 계산합니다.</p></details></section>
+<div class="filters" id="chips"></div><div class="filters"><input id="search" placeholder="예시 검색 · 음악, 단일, 출강" aria-label="사례 검색"><select id="classes" aria-label="학급 수"><option value="">전체 학급 규모</option></select><b id="count"></b></div>
+<div class="scroll"><table><thead><tr><th>사례</th><th>학급</th><th>정원/반</th><th>이수/전체</th><th>결과</th><th>검사 내용</th></tr></thead><tbody id="list"></tbody></table></div>
+<p>참고 연구　<a href="https://backend.orbit.dtu.dk/ws/portalfiles/portal/128525206/Elective_Course_Student.pdf">덴마크 선택과목 분반</a> · <a href="https://www.researchgate.net/publication/382526568_Introducing_Individuality_into_Students%27_High_School_Timetables">학생별 선택과 학급 균형</a></p></main>
+<script>
+const rows=/*ROWS*/[],get=id=>document.getElementById(id);
+let statusFilter='';
+for(const n of [...new Set(rows.map(x=>x.n))].sort((a,b)=>a-b))get('classes').add(new Option(n+'학급',n));
+for(const status of ['',...new Set(rows.map(x=>x.status))]){
+ const b=document.createElement('button');b.textContent=(status||'전체')+' '+rows.filter(x=>!status||x.status===status).length;
+ b.dataset.status=status;b.onclick=()=>{statusFilter=status;render()};get('chips').append(b);
+}
+function render(){
+ for(const b of get('chips').children)b.setAttribute('aria-pressed',b.dataset.status===statusFilter);
+ const shown=rows.filter(x=>(!statusFilter||x.status===statusFilter)&&(!get('classes').value||x.n===Number(get('classes').value))&&(x.name+x.note+x.kind).includes(get('search').value.trim()));
+ get('count').textContent=shown.length+'건';get('list').replaceChildren();
+ for(const x of shown){
+ const r=get('list').insertRow();
+ for(const v of [x.name,x.n,x.cap,(x.full??'—')+' / '+x.size,x.status,x.note]){
+ const c=r.insertCell();c.textContent=v;if(!x.status.endsWith('통과'))c.className='warn'}
+ }
+}
+get('classes').onchange=get('search').oninput=render;render();
+</script></html>

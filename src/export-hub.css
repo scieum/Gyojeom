@@ -1,14 +1,14 @@
 /* D7 내보내기 (피그마 /work/export): 왼쪽 이동반·진급반·고사, 오른쪽 편제표. 색은 design.md 토큰 값 */
 .xh-count { font-size: 12px; font-weight: 400; color: #707070; }
-.xh-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
-.xh-head { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
+.xh-cols { padding-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.xh-head { margin: 0 0 8px; font-size: 15px; line-height: 21px; font-weight: 700; }
 .xh-card { border: 1px solid #e0e0e0; border-radius: 12px; margin-bottom: 24px; background: #fff; }
 .xh-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #f0f0f0; }
 .xh-row:last-child { border-bottom: 0; }
 .xh-text { flex: 1; min-width: 0; }
-.xh-text b { display: block; font-size: 13px; font-weight: 600; }
-.xh-text p { margin: 2px 0 0; font-size: 12px; color: #707070; }
-.xh-state { font-size: 12px; white-space: nowrap; }
+.xh-text b { display: block; font-size: 13px; line-height: 18px; font-weight: 600; }
+.xh-text p { margin: 2px 0 0; font-size: 12px; line-height: 17px; color: #707070; }
+.xh-state { font-size: 12px; line-height: 17px; white-space: nowrap; }
 .xh-ok { color: #2f9e44; }
 .xh-warn { color: #f59f00; }
 .xh-off { color: #adadad; }
@@ -22,3 +22,6 @@
 .xh-hold { background: #fff9db; } .xh-hold b::before { background: #f59f00; }
 .xh-bad { background: #fff0f0; } .xh-bad b::before { background: #e03131; }
 .xh-bad b { color: #e03131; }
+.xh-dialog { width: 520px; max-width: 90vw; border: 0; border-radius: 12px; padding: 20px 24px; box-shadow: 0 8px 32px rgb(0 0 0 / 18%); }
+.xh-dialog::backdrop { background: rgb(0 0 0 / 30%); }
+.xh-dialog .save-line { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
