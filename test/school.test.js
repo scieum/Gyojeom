@@ -114,3 +114,27 @@ test('S41 정원과 실 중복',()=>{
   assert.throws(()=>validateRooms([{...rooms[0],capacity:0}]));
   assert.equal(exam(exams(),'rooms',{rooms,term:2}).term,2);
 });
+
+const { periods,splitRooms,allocate }=require('../lib/exam');
+const entry={date:'2027-10-01',period:1,key:'2학기 · 화학Ⅱ'};
+test('S42 날짜와 교시 저장',()=>{
+  const doc=exams();
+  exam(doc,'rooms',{term:2,rooms});
+  exam(doc,'schedule',[entry]);
+  assert.deepEqual(exam(doc,'get').entries,[entry]);
+  assert.throws(()=>exam(doc,'schedule',[{...entry,date:'2027-02-30'}]));
+});
+test('S43 중복·동시 응시',()=>{
+  const d=examRoster(exams(),2);
+  d.subjects.push({...d.subjects[0],key:'과학'});
+  assert.throws(()=>periods(d,[entry,entry]),/중복/);
+  assert.throws(()=>periods(d,[entry,{...entry,key:'과학'}]),/겹쳐/);
+});
+test('S44 과목 분리, 정원 부족, 여러 방 조합',()=>{
+  const d=examRoster(exams(),2);
+  assert.equal(allocate(d,rooms,[entry])[0].groups[0].people.length,1);
+  const courses=[8,7].map(n=>({members:Array(n).fill(1)}));
+  assert.throws(()=>splitRooms(courses,rooms),/부족/);
+  const groups=splitRooms(courses,[7,5,3].map(capacity=>({capacity})));
+  assert.deepEqual(groups.map(g=>g.people.length),[5,3,7]);
+});

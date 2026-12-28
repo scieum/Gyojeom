@@ -70,6 +70,34 @@ export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, ren
           const [name,n,...rest]=l.split(',');
           return {name:name.trim(),capacity:rest.length?null:Number(n),kind};
         }))}));
+      const {entries,slots}=data;
+      $('schedule').innerHTML=`<h2 class="font-semibold">시험 시간표</h2>
+        <p>한 과목에 한 줄씩 넣으세요. 같은 날 같은 교시에 여러 과목을 넣을 수 있어요.</p>
+        <div id="dates"></div>${button('add-date','시험 추가')} ${button('save-dates','일정 저장')} ${button('allocate','실 배정',true)}
+        <div id="preview">${slots.map(slot=>`<h3 class="mt-4 font-semibold">${esc(slot.id)}</h3>`+
+          table('실|과목|배정 / 정원',slot.groups.map(g=>[esc(g.name),esc(g.course),g.people.length+' / '+g.capacity]))).join('')}</div>`;
+      function addDate(entry={}) {
+        const row=document.createElement('div');
+        row.className='flex gap-2 my-2';
+        row.innerHTML='<input type="date" aria-label="시험일"><select aria-label="교시"></select><select aria-label="시험 과목"></select><button type="button">삭제</button>';
+        const [date,period,course,remove]=row.children;
+        date.value=entry.date??'';
+        for(let i=1;i<=12;i++) period.add(new Option(i+'교시',i));
+        period.value=entry.period??1;
+        if (entry.key && !subjects.some(s=>s.key===entry.key)) course.add(new Option('다시 확인 · '+entry.key,entry.key));
+        for(const c of subjects) course.add(new Option(c.key,c.key));
+        if (entry.key) course.value=entry.key;
+        remove.onclick=()=>row.remove();
+        $('dates').append(row);
+      }
+      entries.forEach(addDate);
+      on('add-date',()=>addDate());
+      const readDates=()=>[...$('dates').children].map(row=>{
+        const [date,period,course]=row.children;
+        return {date:date.value,period:+period.value,key:course.value};
+      });
+      on('save-dates',()=>run('schedule',readDates()));
+      on('allocate',()=>run('allocate',readDates()));
       return;
     }
     const { students, courses, selected, weights, conversions, levels, skipped } = data;
