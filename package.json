@@ -48,6 +48,9 @@
     "check:s45": "node --test --test-name-pattern=S45 test/school.test.js",
     "check:s46": "node --test --test-name-pattern=S46 test/school.test.js",
     "check:s47": "node --test --test-name-pattern=S47 test/school.test.js",
+    "check:s48": "node --test --test-name-pattern=S48 test/school.test.js",
+    "check:s49": "node --test --test-name-pattern=S49 test/school.test.js",
+    "check:school": "npm run css && node scripts/check-school.mjs",
     "check:design": "node scripts/check-design.mjs"
   },
   "devDependencies": {

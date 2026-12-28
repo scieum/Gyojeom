@@ -44,8 +44,10 @@ export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, ren
   }
   let tab = 'scores';
   async function run(action='get', payload) {
+    const previous=$('task-error');
     const data = await api.schoolTask(path, mode, action, payload);
     if (location.hash !== hash) return;
+    if (action!=='get' && previous!==$('task-error')) return;
     if (data.canceled) return;
     if (data.error) {
       if (!$('task-error')) app.replaceChildren(document.createElement('p'));
@@ -75,7 +77,7 @@ export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, ren
         <p>한 과목에 한 줄씩 넣으세요. 같은 날 같은 교시에 여러 과목을 넣을 수 있어요.</p>
         <div id="dates"></div>${button('add-date','시험 추가')} ${button('save-dates','일정 저장')} ${button('allocate','실 배정',true)}
         <div id="preview">${slots.map(slot=>`<h3 class="mt-4 font-semibold">${esc(slot.id)}</h3>`+
-          table('실|과목|배정 / 정원',slot.groups.map(g=>[esc(g.name),esc(g.course),g.people.length+' / '+g.capacity]))).join('')}</div>`;
+          table('실|과목|배정 / 정원',slot.groups.map(g=>[esc(g.name),esc(g.course),g.people.length+' / '+esc(g.capacity)]))).join('')}</div>`;
       function addDate(entry={}) {
         const row=document.createElement('div');
         row.className='flex gap-2 my-2';
@@ -87,24 +89,38 @@ export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, ren
         if (entry.key && !subjects.some(s=>s.key===entry.key)) course.add(new Option('다시 확인 · '+entry.key,entry.key));
         for(const c of subjects) course.add(new Option(c.key,c.key));
         if (entry.key) course.value=entry.key;
-        remove.onclick=()=>row.remove();
+        remove.onclick=()=>{row.remove(); $('dates').dispatchEvent(new Event('input'));};
         $('dates').append(row);
       }
       entries.forEach(addDate);
-      on('add-date',()=>addDate());
+      on('add-date',()=>{addDate(); $('dates').dispatchEvent(new Event('input'));});
       const readDates=()=>[...$('dates').children].map(row=>{
         const [date,period,course]=row.children;
         return {date:date.value,period:+period.value,key:course.value};
       });
       on('save-dates',()=>run('schedule',readDates()));
       on('allocate',()=>run('allocate',readDates()));
+      for (const id of ['room0','room1','term']) on(id,()=>{
+        $('allocate').disabled=true;
+        $('save-dates').disabled=true;
+        $('task-error').textContent='학기와 실을 먼저 저장해 주세요.';
+      },'input');
       if (data.stale) $('task-error').textContent='명단이나 일정이 달라졌어요. 다시 확인하고 실을 배정해 주세요.';
       if (slots.length) {
-        $('preview').insertAdjacentHTML('beforebegin',`<div id="output">${button('exam-book','시험 시간표와 고사실 출석부 저장')}</div>`);
+        $('preview').insertAdjacentHTML('beforebegin',`<div id="output">${button('exam-book','시험 시간표와 고사실 출석부 저장')} ${button('study-book','자습실 출석부 저장')} ${button('print-all','전체 출석부 인쇄')}</div>`);
+        for (const id of ['dates','room0','room1','term']) on(id,()=>{
+          $('output').hidden=true;
+          $('preview').hidden=true;
+          $('task-error').textContent='변경한 내용을 저장하고 배정을 확인해 주세요.';
+        },'input');
+        on('study-book',()=>run('attendance','자습실'));
+        on('print-all',()=>printPages(slots.flatMap(slot=>slot.groups.map(g=>
+          `<article><h2>${esc(slot.id)} · ${esc(g.kind)} ${esc(g.name)} · ${g.people.length}명</h2><p>감독 확인 __________________　결시 인원 ______명</p>`+
+          table('좌석|학번|이름|과목|출결|비고',g.people.map((s,i)=>[i+1,esc(s.no),esc(s.name),esc(g.course),'','']))+'</article>')).join('')));
         on('exam-book',()=>run('attendance','고사실'));
         for (const slot of slots) for (const g of slot.groups) {
           const panel=document.createElement('details');
-          panel.innerHTML=`<summary>${esc(slot.id)} · ${g.kind} ${esc(g.name)} · ${esc(g.course)} · ${g.people.length}명</summary>`+
+          panel.innerHTML=`<summary>${esc(slot.id)} · ${esc(g.kind)} ${esc(g.name)} · ${esc(g.course)} · ${g.people.length}명</summary>`+
             table('좌석|학번|이름|실 이동',g.people.map((s,i)=>[i+1,esc(s.no),esc(s.name),
               `<select aria-label="실 이동"><option value="">이동할 실</option>${rooms.filter(r=>r.kind===g.kind&&r.name!==g.name).map(r=>'<option>'+esc(r.name)+'</option>').join('')}</select>`]));
           panel.querySelectorAll('select').forEach((select,i)=>select.onchange=()=>{
@@ -120,13 +136,14 @@ export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, ren
       <div class="flex flex-wrap gap-2">${button('scores','성적과 순위',tab==='scores')} ${button('rules','조건과 배정',tab==='rules')} ${button('rooms','반별 결과',tab==='rooms')} ${button('reports','학생별 성적표',tab==='reports')}</div>
       <p role="alert" class="text-red-700" id="task-error"></p><div id="task-body" class="space-y-4"></div></div></section>`;
     const body = $('task-body');
+    if (data.review) $('task-error').textContent='성적이나 신청 자료가 달라졌어요. 기존 배정을 다시 확인한 뒤 진급자료에 반영하세요.';
     on('scores',()=>{tab='scores';run();});
     on('rules',()=>{tab='rules';run();});
     for (const key of ['rooms','reports']) on(key,()=>{tab=key;run();});
     const {list,classes,subjects}=data;
     const reportCard=s=>{
       const peers=list.filter(p=>p.room===s.room && p.grade!=null);
-      return `<article class="gyo-panel"><h2 class="font-semibold">${s.room??'미배정'}반 · ${esc(s.no)} ${esc(s.name)}</h2>
+      return `<article class="gyo-panel"><h2 class="font-semibold">${esc(s.room??'미배정')}반 · ${esc(s.no)} ${esc(s.name)}</h2>
         <p>평균 등급 ${fmt(s.grade)} · 평균 z ${fmt(s.z)} · 같은 반 산출 ${peers.length}명 · 평균 등급 ${fmt(peers.length?peers.reduce((n,p)=>n+p.grade,0)/peers.length:null)}</p>
         <p>교과군별 등급(중심에서 바깥으로 1~9) · 학기별 등급</p>
         <div class="flex flex-wrap">${graph(s.report.groups,true)}${graph(s.report.terms,false)}</div></article>`;
@@ -188,7 +205,7 @@ export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, ren
         <label>분리할 학번 두 개씩 한 줄에 입력 <textarea id="pairs" rows="3" placeholder="10117 10118">${esc(rules.pairs.map(p=>p.join(' ')).join('\n'))}</textarea></label>
         <div>${button('save-rules','조건 저장')} ${button('assign','자동 배정',true)}</div>
         <p>성적과 신청 중 한쪽에만 있어도 배정 대상입니다. 과학 Ⅱ의 이전 학기 Ⅰ 선택 여부는 참고용입니다.</p>
-        ${table('학번|이름|자료 대조|선수 과목 확인|진급반|점검',list.map(s=>[esc(s.no),esc(s.name),s.only||'일치',esc(s.science.join(', ')),s.room??'—',s.problem]))}`;
+        ${table('학번|이름|자료 대조|선수 과목 확인|진급반|점검',list.map(s=>[esc(s.no),esc(s.name),s.only||'일치',esc(s.science.join(', ')),esc(s.room??'—'),s.problem]))}`;
       const save=action=>run(action,{count:num('count'),
         limits:Object.fromEntries(keys.map((k,i)=>[k,$('limit'+i).value.trim().split(/[,\s]+/).filter(Boolean).map(Number)]).filter(([,v])=>v.length)),
         pairs:$('pairs').value.split('\n').filter(l=>l.trim()).map(l=>l.trim().split(/[,\s]+/))});
@@ -205,7 +222,7 @@ export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, ren
     body.insertAdjacentHTML('beforeend', `<details><summary>반영 과목과 환산 설정 · ${courses.length}과목</summary>
       <div class="my-3 flex flex-wrap gap-2">${filters.map((t,i)=>button('filter'+i,t)).join('')}</div>
       ${table('반영|학년 · 학기 · 교과 · 과목|단위|평균|표준편차|인원',courses.map((r,i)=>[
-        `<input type="checkbox" id="course${i}" aria-label="${esc(r.key)}" ${!selected || selected.includes(r.key)?'checked':''}>`,esc(r.key),r.units,r.mean??'—',r.sd??'—',r.size??'—']))}
+        `<input type="checkbox" id="course${i}" aria-label="${esc(r.key)}" ${!selected || selected.includes(r.key)?'checked':''}>`,esc(r.key),esc(r.units),esc(r.mean??'—'),esc(r.sd??'—'),esc(r.size??'—')]))}
       <p>학년별 상대 비율 ${weights.map((n,i)=> (i+1)+'학년 '+input('weight'+i,n,'number')).join(' ')}</p>
       ${levels.length ? table('성취도|환산 등급|환산 원점수|환산 z점수',levels.map((level,i)=>[esc(level),...['grade','raw','z'].map(k=>input(k+i,conversions.find(c=>c.level===level)?.[k]))])) : ''}
       ${button('recalculate','저장하고 순위 계산',true)}</details>

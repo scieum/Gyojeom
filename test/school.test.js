@@ -160,3 +160,40 @@ test('S47 고사실 출석부 엑셀 다시 읽기',async()=>{
   assert.equal(book.worksheets[1].getCell('C4').text,'학생017');
   assert.equal(book.worksheets.length,2);
 });
+
+test('S48 자습실 출석부에 응시자 제외',()=>{
+  const ws=attendance(slots(),'자습실').worksheets[1];
+  assert.deepEqual(ws.getColumn(2).values.slice(4),['10118','10119','10120']);
+});
+test('S49 다시 열기와 변경된 명단 출력 차단',t=>{
+  const doc=exams(),file=saved(t);
+  exam(doc,'rooms',{term:2,rooms});
+  exam(doc,'allocate',[entry]);
+  work.writeDoc(file,{...work.readDoc(file),...doc});
+  const loaded=work.readDoc(file);
+  assert.equal(exam(loaded,'get').slots.length,1);
+  loaded.student[1].name='학생099';
+  assert.equal(exam(loaded,'get').stale,true);
+  assert.throws(()=>exam(loaded,'attendance','고사실'),/다시 배정/);
+});
+
+test('S49 기존 네 자리 학번과 성적 대조 및 변경 안내',()=>{
+  const doc=fake(),state={};
+  doc.student=doc.student.map(s=>({...s,student_no:s.student_no.replace('10','1')}));
+  doc.enrollment[0].student_no='1117';
+  const r=promotion(doc,ranked(),state,'assign',{count:2,limits:{},pairs:[]});
+  assert.equal(r.list.length,4);
+  assert.equal(r.list[0].only,'');
+  promotion(doc,ranked(),state,'apply');
+  assert.equal(doc.student[0].new_student_no,'2101');
+  doc.student[1].gender='남';
+  assert.equal(promotion(doc,ranked(),state,'get').review,true);
+});
+test('S49 동기화 위치 성적 가져오기 차단',async t=>{
+  const file=saved(t),dir=path.join(path.dirname(file),'OneDrive');
+  fs.mkdirSync(dir);
+  const dest=path.join(dir,'fake.gyojeom');
+  fs.copyFileSync(file,dest);
+  const result=await require('../lib/school')({},null,dest,'promote','import');
+  assert.match(result.error,/동기화/);
+});
