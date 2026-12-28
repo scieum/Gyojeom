@@ -184,7 +184,7 @@ const MENU = [
   { key: 'promote', name: '진급반', href: '#/promote' },
   { key: 'sections', name: '분반', tabs: [['#/work/sections', '분반 수'], ['#/work/blocks', '시간 묶음'], ['#/work/headcount', '인원표']] },
   { key: 'assign', name: '배정', tabs: [['#/work/assign', '학생 배정'], ['#/work/unassigned', '미배정'], ['#/work/confirm', '확정']] },
-  { key: 'timetable', name: '시간표', href: '#/timetable' },
+  { key: 'timetable', name: '시간표', tabs: [['#/timetable', '교과 담당'], ['#/timetable/teachers', '교사·시수'], ['#/timetable/rules', '조건'], ['#/timetable/classes', '학급별'], ['#/timetable/teacher', '교사별']] },
   { key: 'exam', name: '고사', href: '#/exam' },
   { key: 'export', name: '내보내기', href: '#/work/export' },
 ];
@@ -211,7 +211,7 @@ async function renderSide(snapshot) {
   const hash = location.hash || '#/';
   // D2: 처음 화면·새 작업, 작업을 열기 전의 설정 화면은 처음 화면 사이드바
   if (hash === '#/' || hash === '#/work/new' || (!current && hash.startsWith('#/settings/'))) { renderHomeSide(side, hash); return; }
-  if (!current || !(hash.startsWith('#/work/') && hash !== '#/work/new' || hash === '#/work' || hash === '#/settings/profile' || hash === '#/settings/school' || hash.startsWith('#/curriculum') || hash in SOON)) { side.hidden = true; return; }
+  if (!current || !(hash.startsWith('#/work/') && hash !== '#/work/new' || hash === '#/work' || hash === '#/settings/profile' || hash === '#/settings/school' || hash.startsWith('#/curriculum') || hash.startsWith('#/timetable') || hash in SOON)) { side.hidden = true; return; }
   const d = snapshot ?? await window.gyojeom.getWork(current.filePath);
   if ((location.hash || '#/') !== hash) return;
   if (d.error) { side.hidden = true; return; }
@@ -1841,6 +1841,11 @@ function route() {
   else if (h === '#/work/headcount') showHeadcount();
   else if (h === '#/settings/profile') showProfile();
   else if (h === '#/settings/school') showSchool();
+  else if (h.startsWith('#/timetable') && current) {
+    import('./timetable.mjs').then(({ openTimetable }) => {
+      if (location.hash === h && current) openTimetable({ app, path: current.filePath, esc, btn, btnGhost, workHeader }, h);
+    });
+  }
   else if (h === '#/curriculum') { const p = pendingSubject; pendingSubject = null; showCurriculum(null, p ? { id: null, preset: p } : undefined); }
   else if (h === '#/curriculum/groups') showCurriculumGroups();
   else if (h === '#/curriculum/plans') showPlans();

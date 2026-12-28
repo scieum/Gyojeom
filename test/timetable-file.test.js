@@ -1,0 +1,70 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const tf = require('../lib/timetable-file');
+const timetable = require('../lib/timetable');
+
+// 2027학년도 2학년(2026 입학): 학교 지정 문학·대수 + A타임(물리학·화학, 4교시), 금 7교시 동아리
+function folder() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gyojeom-tt-'));
+  const sems = (credit) => [0, 0, credit, 0, 0, 0];
+  fs.writeFileSync(path.join(dir, '2026학년도_입학_편제표.gyojeom'), JSON.stringify({
+    format: 'gyojeom-curriculum', version: 1, entry_year: 2026, classes: 2, groups: [], cca: [],
+    subjects: [
+      { id: 1, area: '학교지정', category: '국어', type: '공통과목', name: '문학', note: '', credit: 4, sems: sems(4), dept: '국어' },
+      { id: 2, area: '학교지정', category: '수학', type: '공통과목', name: '대수', note: '', credit: 4, sems: sems(4), dept: '수학' },
+    ],
+  }));
+  fs.writeFileSync(path.join(dir, '2027학년도_2학년.gyojeom'), JSON.stringify({
+    format: 'gyojeom-work', version: 1, work: { school_year: 2027, grade: 2 },
+    subject: [{ id: 11, name: '물리학', group: 'A', semester: 1, dept: '과학' }, { id: 12, name: '화학', group: 'A', semester: 1, dept: '과학' }],
+    block_group: [{ group: 'A', blocks: 1, layout: [{ width: 4 }] }],
+    section: [{ id: 21, subject_id: 11, index: 1, block: 1 }, { id: 22, subject_id: 12, index: 1, block: 1 }],
+    weekFixed: { 2: { 34: 0 } },
+  }));
+  return dir;
+}
+
+test('학년도 시간표 파일: 새로 열고, 저장했다 다시 열면 남는다', () => {
+  const dir = folder();
+  const data = tf.openYear(dir, 2027);
+  assert.equal(data.teachers.length, 0);
+  data.teachers.push({ id: 'kim', name: '국어 김○○' });
+  tf.writeYear(dir, data);
+  assert.ok(fs.existsSync(path.join(dir, '2027학년도_시간표.gyojeom')));
+  assert.equal(tf.openYear(dir, 2027).teachers[0].name, '국어 김○○');
+});
+
+test('편제표·학년 파일에서 수업을 만들고, 담임 반 먼저 붙이고, 동아리 칸을 비운다', () => {
+  const dir = folder();
+  const data = tf.newYear(2027);
+  data.teachers = [
+    { id: 'kim', name: '국어 김○○', dept: '국어' }, { id: 'park', name: '국어 박○○', dept: '국어' },
+    { id: 'lee', name: '수학 이○○', dept: '수학' }, { id: 'yoon', name: '과학 윤○○', dept: '과학' }, { id: 'jang', name: '과학 장○○', dept: '과학' },
+  ];
+  data.homerooms = { '2-2': 'kim' };
+  data.terms[1].takes = { '2:문학': { kim: 1, park: 1 }, '2:대수': { lee: 2 }, '2:물리학': { yoon: 1 }, '2:화학': { jang: 1 } };
+  const { input, problems } = tf.buildInput(dir, data, 1);
+  assert.deepEqual(problems, []);
+  const byId = Object.fromEntries(input.lessons.map((l) => [l.id, l]));
+  assert.deepEqual(byId['2:문학:2-2'].teachers, ['kim'], '담임 김○○은 자기 반 2-2');
+  assert.deepEqual(byId['2:문학:2-1'].teachers, ['park']);
+  assert.deepEqual(byId['2:대수:2-1'].teachers, ['lee']);
+  assert.deepEqual(byId['2:1'], { id: '2:1', name: '2학년 A타임', teachers: ['yoon', 'jang'], groups: ['2-1', '2-2'], hours: 4 });
+  assert.deepEqual(input.fixed, [{ day: 4, period: 6, name: '동아리', groups: ['2-1', '2-2'] }]);
+  const r = timetable.solve(input);
+  assert.deepEqual(r.hard, []);
+  assert.ok(!r.placed.some((x) => x.day === 4 && x.period === 6), '금 7교시 동아리 칸은 비움');
+});
+
+test('학급 수를 모르면 알려 준다', () => {
+  const dir = folder();
+  const file = path.join(dir, '2026학년도_입학_편제표.gyojeom');
+  const cur = JSON.parse(fs.readFileSync(file, 'utf8'));
+  delete cur.classes;
+  fs.writeFileSync(file, JSON.stringify(cur));
+  assert.match(tf.buildInput(dir, tf.newYear(2027), 1).problems[0], /2학년 학급 수를 몰라요/);
+  assert.equal(tf.buildInput(dir, tf.newYear(2027), 1, [null, 2, null]).grades[0].classes.length, 2);
+});

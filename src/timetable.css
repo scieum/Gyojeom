@@ -1,0 +1,67 @@
+/* 시간표 화면 (S68~S72). 색은 design.md 토큰 값을 그대로 쓴다. */
+.tt-body { display: flex; flex: 1; min-height: 0; overflow: auto; }
+.tt-side { width: 176px; flex: none; padding: 12px 8px; border-right: 1px solid #e0e0e0; }
+.tt-side .tt-head { padding: 16px 10px 6px; font-size: 12px; color: #707070; }
+.tt-item { display: flex; width: 100%; height: 36px; align-items: center; padding: 0 10px; border-radius: 8px; font-size: 13px; text-align: left; }
+.tt-item:hover { background: #f3f3f3; }
+.tt-item.on { background: #edf2ff; font-weight: 600; }
+.tt-item .n { margin-left: auto; font-size: 12px; font-weight: 600; }
+.tt-main { flex: 1; min-width: 0; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+.tt-top { display: flex; align-items: center; gap: 8px; }
+.tt-top h2 { font-size: 18px; font-weight: 700; }
+.tt-sub { font-size: 12px; color: #707070; }
+.tt-grow { flex: 1; }
+.tt-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tt-table th { background: #f3f3f3; height: 32px; padding: 0 12px; font-size: 12px; font-weight: 400; color: #707070; text-align: left; }
+.tt-table td { height: 40px; padding: 0 12px; border-bottom: 1px solid #f0f0f0; }
+.tt-table .c { text-align: center; }
+.tt-table tr.on td { background: #edf2ff; }
+.tt-table tr[data-teacher] { cursor: pointer; }
+.tt-num { width: 44px; height: 28px; border-radius: 8px; background: #f0f0f0; text-align: center; font-weight: 600; }
+.tt-num:placeholder-shown { background: transparent; }
+.tt-num:hover, .tt-num:focus { background: #f0f0f0; outline: 2px solid #141414; }
+.tt-input, .tt-select { height: 32px; border-radius: 8px; background: #f0f0f0; padding: 0 10px; font-size: 13px; }
+.tt-plain { background: transparent; }
+.tt-warn { color: #f59f00; font-weight: 600; }
+.tt-bad { color: #e03131; font-weight: 600; }
+.tt-error { margin: 12px 16px 0; padding: 10px 12px; border-radius: 8px; background: #fff0f0; color: #e03131; white-space: pre-line; font-size: 13px; }
+.tt-problems { font-size: 12px; color: #e03131; display: grid; gap: 2px; }
+.tt-foot { display: flex; justify-content: flex-end; margin-top: auto; }
+.tt-bar { height: 3px; width: 100%; background: #f0f0f0; margin-top: 4px; }
+.tt-bar > i { display: block; height: 3px; background: #707070; }
+.tt-bar.full > i { background: #f59f00; }
+.tt-bar.over > i { background: #e03131; }
+.tt-detail { width: 280px; flex: none; border-left: 1px solid #e0e0e0; padding: 16px; display: flex; flex-direction: column; gap: 14px; font-size: 13px; }
+.tt-detail h2 { font-size: 18px; font-weight: 700; }
+.tt-label { font-size: 12px; font-weight: 600; color: #707070; margin-bottom: 6px; }
+.tt-seg { display: inline-flex; border-radius: 8px; background: #f3f3f3; padding: 4px; }
+.tt-seg button { padding: 4px 12px; border-radius: 8px; color: #707070; }
+.tt-seg button.on { background: #fff; color: #141414; font-weight: 600; }
+.tt-days { display: flex; gap: 6px; }
+.tt-days button { width: 40px; height: 28px; border-radius: 8px; border: 1px solid #e0e0e0; color: #adadad; }
+.tt-days button.on { border-color: #f0f0f0; background: #f0f0f0; color: #141414; font-weight: 600; }
+.tt-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tt-chip { height: 28px; padding: 0 10px; border-radius: 8px; background: #f0f0f0; font-weight: 600; }
+.tt-chip:hover { text-decoration: line-through; }
+.tt-filters { display: flex; gap: 8px; align-items: center; }
+.tt-filter { height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid #e0e0e0; }
+.tt-filter.on { background: #f3f3f3; border-color: #f3f3f3; font-weight: 600; }
+.tt-filter span { color: #707070; font-weight: 400; margin-left: 4px; }
+.tt-ellipsis { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-grid { border-collapse: collapse; font-size: 13px; width: 100%; table-layout: fixed; }
+.tt-grid th { height: 28px; background: #f3f3f3; font-weight: 400; color: #707070; font-size: 12px; border: 1px solid #e0e0e0; }
+.tt-grid th:first-child { width: 40px; }
+.tt-grid td { height: 52px; border: 1px solid #e0e0e0; padding: 6px 8px; vertical-align: top; }
+.tt-grid td b { display: block; font-weight: 600; }
+.tt-grid td span { color: #707070; font-size: 12px; }
+.tt-grid td.tt-mobile { background: #edf2ff; }
+.tt-grid td.tt-fixed { background: #f6f6f6; color: #707070; }
+.tt-grid td.tt-clash { outline: 1px solid #e03131; outline-offset: -1px; }
+.tt-cells { border-collapse: collapse; }
+.tt-cells td, .tt-cells th { width: 44px; height: 32px; border: 1px solid #e0e0e0; text-align: center; font-size: 11px; }
+.tt-cells th { border: 0; font-weight: 400; color: #707070; }
+.tt-cells td { cursor: pointer; }
+.tt-cells td.on { background: #edf2ff; font-weight: 600; }
+.tt-section { display: grid; gap: 8px; padding-bottom: 16px; border-bottom: 1px solid #f0f0f0; }
+.tt-section h3 { font-size: 14px; font-weight: 600; }
+.tt-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

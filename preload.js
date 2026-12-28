@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('gyojeom', {
   schoolTask: (...args) => ipcRenderer.invoke('school:task', ...args),
   uploadPromote: (filePath, opts) => ipcRenderer.invoke('promote:upload', filePath, opts),
   addJoint: (filePath, input) => ipcRenderer.invoke('joint:add', filePath, input),
+  timetableTask: (...args) => ipcRenderer.invoke('timetable:task', ...args),
   readJoint: (filePath, opts) => ipcRenderer.invoke('joint:read', filePath, opts),
   applyJoint: (filePath, rows) => ipcRenderer.invoke('joint:apply', filePath, rows),
   setJointCategory: (filePath, id, category) => ipcRenderer.invoke('joint:category', filePath, id, category),

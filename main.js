@@ -695,3 +695,5 @@ app.on('window-all-closed', () => app.quit());
 // 진급반과 고사 자료는 작업 파일에서만 처리한다.
 handle('school:task', (event, ...args) =>
   require('./lib/school')(dialog, BrowserWindow.fromWebContents(event.sender), ...args));
+// 시간표는 학년도 시간표 파일과 같은 폴더의 학년 자료로 처리한다 (decisions 34).
+handle('timetable:task', (event, ...args) => require('./lib/timetable-task')({ dialog, win: BrowserWindow.fromWebContents(event.sender), classCounts: schoolInfo.readSchool(schoolPath())?.classes ?? [] }, ...args));

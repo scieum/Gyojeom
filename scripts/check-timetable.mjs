@@ -1,0 +1,99 @@
+// S67~S72 완료 조건 확인: npm run check:timetable — 교과 담당·담임·교사 조건·조건 탭을 넣고 시간표를 만들어 학급별·교사별로 보고 엑셀로 저장한다.
+import assert from 'node:assert';
+import fs from 'node:fs';
+import path from 'node:path';
+import { launch, newWork, go, ok } from './check-helpers.mjs';
+
+const ctx = await launch('timetable');
+const { app, page, tmp } = ctx;
+const year = () => JSON.parse(fs.readFileSync(path.join(tmp, 'works', '2027학년도_시간표.gyojeom'), 'utf8'));
+try {
+  const workFile = await newWork(ctx, '2027', '2');
+  // 2026 입학 편제표: 2학년 1학기 문학·대수 4학점, 2학급 (편제표 화면을 거치지 않고 파일로 넣는다)
+  const sems = (n) => [0, 0, n, 0, 0, 0];
+  fs.writeFileSync(path.join(path.dirname(workFile), '2026학년도_입학_편제표.gyojeom'), JSON.stringify({
+    format: 'gyojeom-curriculum', version: 1, entry_year: 2026, classes: 2, groups: [], cca: [],
+    subjects: [
+      { id: 1, area: '학교지정', category: '국어', type: '공통과목', name: '문학', note: '', credit: 4, sems: sems(4) },
+      { id: 2, area: '학교지정', category: '수학', type: '공통과목', name: '대수', note: '', credit: 4, sems: sems(4) },
+    ],
+  }));
+  const addTeacher = async (name, std) => {
+    await page.click('#tt-add');
+    await page.fill('#tt-new-name', name);
+    await page.fill('#tt-new-standard', std);
+    await page.click('#tt-new-ok');
+    await page.locator('#tt-takes th', { hasText: name.split(' ')[1] }).waitFor();
+  };
+  const take = async (subject, who, n) => {
+    const box = page.locator(`#tt-takes input[aria-label="${subject} ${who} 분반 수"]`);
+    await box.fill(n);
+    await box.press('Tab');
+    await page.waitForFunction(([s, w, v]) => document.querySelector(`#tt-takes input[aria-label="${s} ${w} 분반 수"]`)?.value === v, [subject, who, n]);
+  };
+
+  await go(page, '#/timetable');
+  await page.locator('.tt-item[data-pick="국어"]').click();
+  await addTeacher('국어 김○○', '18');
+  await addTeacher('국어 박○○', '18');
+  await take('문학', '국어 김○○', '1');
+  await take('문학', '국어 박○○', '1');
+  await page.locator('.tt-item[data-pick="수학"]').click();
+  await addTeacher('수학 이○○', '18');
+  await take('대수', '수학 이○○', '2');
+  assert.equal(await page.locator('.tt-item[data-pick="수학"] .n').count(), 0);
+  await page.screenshot({ path: path.join(tmp, 'timetable-subjects.png') });
+  ok('1: 교과마다 교사를 더하고 분반 수를 넣으면 남은 분반이 0');
+
+  await page.locator('.tt-item[data-pick="담임"]').click();
+  const kim = year().teachers.find((t) => t.name === '국어 김○○').id;
+  await page.selectOption('select[data-home="2-2"]', kim);
+  await page.locator('#tt-homerooms tr', { hasText: '2-2' }).locator('text=문학 4시간').waitFor();
+  assert.equal(year().homerooms['2-2'], kim);
+  ok('2: 2-2 담임 김○○ → 김○○이 2-2 문학을 먼저 맡음');
+
+  await go(page, '#/timetable/teachers');
+  await page.locator('#tt-teachers tr', { hasText: '국어 박○○' }).click();
+  await page.locator('#tt-detail h2', { hasText: '국어 박○○' }).waitFor();
+  await page.click('[data-care="2"]');
+  await page.locator('#tt-care-hours').waitFor();
+  await page.click('[data-day="2"]');
+  await page.locator('[data-day="2"][aria-pressed="false"]').waitFor();
+  const park = year().teachers.find((t) => t.name === '국어 박○○');
+  assert.deepEqual(park.childcare, { hours: 2, at: 'end' });
+  assert.deepEqual(park.offDays, [2]);
+  await page.screenshot({ path: path.join(tmp, 'timetable-teachers.png') });
+  ok('3: 박○○ 육아시간(끝 2시간)·수요일 안 옴 저장');
+
+  await go(page, '#/timetable/rules');
+  await page.click('td[data-fix="4,6"]');
+  await page.locator('td[data-fix="4,6"]', { hasText: '창체' }).waitFor();
+  assert.deepEqual(year().fixed, [{ day: 4, period: 6, name: '창체' }]);
+  ok('4: 금 7교시 전교 공통 창체');
+
+  await page.click('#tt-solve');
+  await page.locator('#tt-grid').waitFor();
+  assert.match(await page.locator('.tt-main .tt-top').innerText(), /꼭 지킬 조건을 모두 지켰어요/);
+  const result = year().terms[1].result;
+  assert.equal(result.placed.length, 16);
+  assert.ok(!result.placed.some((x) => x.day === 4 && x.period === 6), '금 7교시 비움');
+  const parkLessons = result.placed.filter((x) => x.lesson.endsWith('2-1') && x.lesson.includes('문학'));
+  assert.ok(parkLessons.every((x) => x.period < 5 && x.day !== 2), '박○○: 6·7교시와 수요일 없음');
+  assert.match(await page.locator('#tt-grid').innerText(), /창체/);
+  await page.screenshot({ path: path.join(tmp, 'timetable-classes.png'), fullPage: true });
+  ok('5: 시간표 만들기 → 학급별 시간표, 조건을 모두 지킴');
+
+  await go(page, '#/timetable/teacher');
+  await page.selectOption('#tt-pick', kim);
+  await page.locator('#tt-grid', { hasText: '문학' }).waitFor();
+  const out = path.join(tmp, '교사 시간표.xlsx');
+  await app.evaluate(({ dialog }, p) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: p }); }, out);
+  await page.click('#tt-export');
+  await page.locator('#tt-error', { hasText: '저장했어요' }).waitFor();
+  assert.ok(fs.statSync(out).size > 0);
+  ok('6: 교사별 시간표와 교사 시간표 엑셀 저장');
+
+  console.log(`\n시간표 화면 확인 통과. 화면 캡처: ${path.join(tmp, 'timetable-classes.png')}`);
+} finally {
+  await app.close();
+}
