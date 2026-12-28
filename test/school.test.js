@@ -62,3 +62,25 @@ test('S35 분리와 불가능 조건',()=>{
   const r=promotion(fake(),ranked(),{},'assign',{...rules,limits:{...rules.limits,남:[2]}});
   assert.equal(r.list[0].problem,'미배정');
 });
+
+const { rowsFor, promoteBook, report } = require('../lib/promotion');
+test('S36 이동 조건과 성별 교환',()=>{
+  const state={rules,plan:{10117:1,10118:2,10119:1,10120:2}};
+  assert.throws(()=>promotion(fake(),ranked(),state,'move',{no:'10118',room:1}));
+  promotion(fake(),ranked(),state,'balance');
+  assert.notEqual(state.plan[10117],state.plan[10119]);
+  assert.notEqual(state.plan[10117],state.plan[10118]);
+});
+test('S37 기존 진급자료와 엑셀 호환',()=>{
+  const doc=fake(), state={};
+  promotion(doc,ranked(),state,'assign',rules);
+  const r=promotion(doc,ranked(),state,'apply');
+  assert.equal(doc.student[0].new_student_no,'20101');
+  assert.deepEqual(require('../lib/promote').parsePromoteSheet(promoteBook(rowsFor(doc,r.list)).worksheets[0]),doc.promote_row);
+});
+test('S38 교과군·학기별 등급',()=>{
+  const r=report(ranked().students[0]);
+  assert.deepEqual(r.terms,[['1-1',2]]);
+  assert.deepEqual(r.groups[1],['수학',2]);
+  assert.equal(r.groups[0][1],null);
+});

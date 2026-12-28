@@ -1,3 +1,23 @@
+function graph(values, radar) {
+  const point=(i,r)=>{
+    const angle=2*Math.PI*i/6;
+    return radar?[140+Math.sin(angle)*r,112-Math.cos(angle)*r]:[40+190*i/Math.max(1,values.length-1),24+2*r];
+  };
+  const coords=r=>values.map((_,i)=>point(i,r).join(',')).join(' ');
+  const frame=[1,3,5,7,9].map(n=>radar?
+    `<polygon points="${coords(9*n)}" fill="none" stroke="#ced4da"/>`:
+    `<path d="M30 ${24+18*n}h220" stroke="#ced4da"/><text x="12" y="${28+18*n}">${n}</text>`).join('');
+  const points=values.map(([,n],i)=>n==null?null:point(i,n*9));
+  const edges=points.map((p,i)=>{
+    const q=points[i+1]??(radar&&i===5?points[0]:null);
+    return p&&q?`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="#4c6ef5" stroke-width="2"/>`:'';
+  }).join('');
+  return `<svg width="280" height="230" font-size="11" role="img" aria-label="${radar?'교과군':'학기'}별 평균 등급">${frame}${edges}${values.map(([label,n],i)=>{
+    const [x,y]=point(i,99);
+    const p=points[i];
+    return `<text text-anchor="middle" x="${x}" y="${y+4}">${label}</text>`+(p?`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="#4c6ef5"/><text x="${p[0]+5}" y="${p[1]-4}">${n.toFixed(1)}</text>`:'');
+  }).join('')}</svg>`;
+}
 export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, renderSide }, mode) {
   const api = window.gyojeom;
   const hash = location.hash;
@@ -20,11 +40,60 @@ export async function openPanel({ app, path, esc, btn, btnGhost, workHeader, ren
     }
     const { students, courses, selected, weights, conversions, levels, skipped } = data;
     app.innerHTML = `<section>${workHeader('진급반 편성')}<div class="gyo-panel space-y-4 text-sm">
-      <div class="flex flex-wrap gap-2">${button('scores','성적과 순위',tab==='scores')} ${button('rules','조건과 배정',tab==='rules')}</div>
+      <div class="flex flex-wrap gap-2">${button('scores','성적과 순위',tab==='scores')} ${button('rules','조건과 배정',tab==='rules')} ${button('rooms','반별 결과',tab==='rooms')} ${button('reports','학생별 성적표',tab==='reports')}</div>
       <p role="alert" class="text-red-700" id="task-error"></p><div id="task-body" class="space-y-4"></div></div></section>`;
     const body = $('task-body');
     on('scores',()=>{tab='scores';run();});
     on('rules',()=>{tab='rules';run();});
+    for (const key of ['rooms','reports']) on(key,()=>{tab=key;run();});
+    const {list,classes,subjects}=data;
+    const reportCard=s=>{
+      const peers=list.filter(p=>p.room===s.room && p.grade!=null);
+      return `<article class="gyo-panel"><h2 class="font-semibold">${s.room??'미배정'}반 · ${esc(s.no)} ${esc(s.name)}</h2>
+        <p>평균 등급 ${fmt(s.grade)} · 평균 z ${fmt(s.z)} · 같은 반 산출 ${peers.length}명 · 평균 등급 ${fmt(peers.length?peers.reduce((n,p)=>n+p.grade,0)/peers.length:null)}</p>
+        <p>교과군별 등급(중심에서 바깥으로 1~9) · 학기별 등급</p>
+        <div class="flex flex-wrap">${graph(s.report.groups,true)}${graph(s.report.terms,false)}</div></article>`;
+    };
+    if (tab==='reports') {
+      body.innerHTML=`<label>학번이나 이름 ${input('search')}</label> <select id="person"></select><div id="card"></div>`;
+      function show() {
+        const s=list.find(p=>p.no===$('person').value);
+        $('card').innerHTML=s?reportCard(s):'해당 학생이 없어요.';
+      }
+      function search() {
+        $('person').replaceChildren(...list.filter(s=>(s.no+s.name).includes($('search').value)).map(s=>new Option(s.no+' '+s.name,s.no)));
+        show();
+      }
+      on('search',search,'input');
+      on('person',show,'change');
+      search();
+      return;
+    }
+    if (tab==='rooms') {
+      body.innerHTML=`<p>${esc(data.warning)} ${data.applied?'진급자료에 반영됨':'배정안을 확인한 뒤 진급자료에 반영하세요.'}</p>
+        ${button('balance','남녀 고르게')} ${button('apply','진급자료에 반영',true)} ${button('export','진급 엑셀 저장')}
+        <div><select id="order"><option>이름순</option><option>등급순</option><option>z점수순</option></select>
+        <select id="choice"><option value="">전체 과목</option>${subjects.map(c=>`<option>${esc(c.key)}</option>`).join('')}</select></div>
+        <div id="lists"></div>`;
+      function draw() {
+        const key=$('choice').value, order=$('order').selectedIndex;
+        $('lists').innerHTML=[...classes,undefined].map(n=>{
+          const group=list.filter(s=>s.room===n || (n==null&&!classes.includes(s.room))).sort((a,b)=>order===1?(a.grade??10)-(b.grade??10):order===2?(b.z??-99)-(a.z??-99):a.name.localeCompare(b.name,'ko'));
+          return `<h2 class="mt-4 font-semibold">${n?n+'반':'미배정·반 확인'} · ${group.length}명 ${key?' · 선택 '+group.filter(s=>s.choices.includes(key)).length+'명':''}</h2>`+
+            table('학번|이름|성별|등급|z점수|점검|옮기기',group.map(s=>[esc(s.no),s.choices.includes(key)?'<mark>'+esc(s.name)+'</mark>':esc(s.name),
+            `<span class="${s.gender==='남'?'text-blue-700':'text-purple-700'}">${esc(s.gender||'—')}</span>`,fmt(s.grade),fmt(s.z),s.problem+(s.sameName?' 동명이인':''),
+            `<select data-move="${esc(s.no)}"><option value="">반 선택</option>${classes.map(r=>`<option value="${r}">${r}반</option>`).join('')}</select>`]));
+        }).join('');
+      }
+      on('lists',e=>{if(e.target.value) run('move',{no:e.target.dataset.move,room:+e.target.value});},'change');
+      on('choice',draw,'change');
+      on('order',draw,'change');
+      on('balance',()=>run('balance'));
+      on('apply',async()=>{if(confirm('기존 진급자료를 현재 배정안으로 바꿀까요?')) {await run('apply');renderSide();}});
+      on('export',()=>run('export'));
+      draw();
+      return;
+    }
     if (tab==='rules') {
       const {rules,list,subjects,warning}=data;
       const keys=['남','여',...subjects.map(c=>c.key)];
