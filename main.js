@@ -63,6 +63,7 @@ ipcMain.handle('work:get', (event, filePath) => {
     blocks: schedule.blocksSummary(doc),
     assign: schedule.assignSummary(doc),
     unassigned: schedule.unassignedDetails(doc),
+    headcount: schedule.headcountTable(doc),
     blockers: w.confirmBlockers({ assign: schedule.assignSummary(doc), promote: promote.promoteSummary(doc) }),
   };
 });

@@ -141,3 +141,30 @@ test('S13: 다시 올려도 분반·배정은 남고, 신청이 바뀐 학생만
   assert.equal(u.length, 1);
   assert.match(u[0].reason, /다시 확인 필요/);
 });
+
+test('S15: 인원표 — 배정 전엔 예상, 배정 뒤엔 칸 합이 묶음 신청 수와 같음', async () => {
+  const doc = await fixtureDoc(['7', '6']);
+  s.placeBlocks(doc);
+  const before = s.headcountTable(doc);
+  assert.ok(before.every((g) => g.placed && g.rows.every((r) => r.cells.flat().length > 0)));
+  s.assignStudents(doc);
+  assert.equal(s.assignSummary(doc).unassigned, 0);
+  for (const g of s.headcountTable(doc)) {
+    assert.equal(g.totals.reduce((a, t) => a + t, 0), g.asked, g.group);
+    assert.ok(g.rows.every((r) => r.total === r.asked), g.group);
+  }
+});
+
+test('S16: 바꾼 분반별 정원(예: 16·14)대로 배정', async () => {
+  const doc = await fixtureDoc(['7', '6']);
+  const c = doc.enrollment.filter((e) => e.subject_id === 1).length;
+  const a = Math.ceil(c / 2) + 3;
+  applySections(doc, {
+    groups: [{ group: '1학기 [택6]', blocks: '7' }, { group: '2학기 [택6]', blocks: '6' }],
+    subjects: doc.subject.map((x) => ({ id: x.id, sections: '2', max: x.id === 1 ? `${a}, ${c - a}` : '' })),
+  });
+  s.placeBlocks(doc);
+  s.assignStudents(doc);
+  const loads = s.assignSummary(doc).sections.filter((x) => x.subject_id === 1).map((x) => x.load);
+  assert.deepEqual(loads, [a, c - a]);
+});

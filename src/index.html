@@ -10,7 +10,10 @@
   <link rel="stylesheet" href="brand/appearance.css">
 </head>
 <body class="bg-gray-50 text-gray-900">
-  <main id="app" class="mx-auto max-w-2xl p-8"></main>
+  <div class="flex min-h-screen">
+    <nav id="side" hidden class="sticky top-0 flex h-screen w-[180px] shrink-0 flex-col gap-0.5 bg-[#f3f3f3] p-2 text-[13px]" aria-label="메뉴"></nav>
+    <main id="app" class="mx-auto w-full max-w-2xl p-8"></main>
+  </div>
   <script src="brand/characters.js"></script>
   <script src="brand/appearance.js"></script>
   <script src="renderer.js"></script>

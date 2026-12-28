@@ -1,0 +1,52 @@
+// S14 완료 조건 확인: npm run check:s14
+import assert from 'node:assert';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { launch, prepare, go, ok } from './check-helpers.mjs';
+
+const { makeEnrollXlsx, makePromoteXlsx } = createRequire(import.meta.url)('./fixtures.js');
+const ctx = await launch('s14');
+const { page, tmp } = ctx;
+const MENU = ['편제표', '학생 자료', '진급반', '분반', '배정', '시간표', '고사', '내보내기'];
+const navNames = () => page.locator('#side a[id^="nav-"]:not(#nav-work):not(#nav-next) > span:first-child').allInnerTexts();
+try {
+  const enrollFile = path.join(tmp, '수강신청-미배정.xlsx');
+  // 학생001(2101)이 1학기에 7과목을 골라 미배정이 생기는 파일 (S7과 같음)
+  await makeEnrollXlsx(enrollFile, { edit: (p) => { p.get('2101').add('0:0'); p.get('2101').add('0:1'); } });
+  const promoteFile = path.join(tmp, '진급자료.xlsx');
+  await makePromoteXlsx(promoteFile);
+  await prepare(ctx, 'assign', { enrollFile, promoteFile, blocks: ['6', '6'] });
+
+  // 어느 작업 화면을 열어도 주제별 메뉴 8개
+  for (const hash of ['#/work', '#/work/upload/enroll', '#/work/sections', '#/work/assign', '#/work/export']) {
+    await go(page, hash);
+    await page.locator('#side:not([hidden]) #nav-assign').waitFor();
+    const names = await navNames();
+    assert.deepEqual(names.slice(0, 8), MENU, `${hash} 메뉴`);
+  }
+  ok('1: 어느 작업 화면이든 왼쪽에 주제별 메뉴 8개');
+
+  // 아무 메뉴나 바로 열림 (아직 없는 기능은 '준비 중')
+  await page.click('#nav-curriculum');
+  await page.locator('#soon').waitFor();
+  await page.click('#nav-sections');
+  await page.locator('#sections-form').waitFor();
+  await page.click('#nav-export');
+  await page.waitForFunction(() => location.hash === '#/work/export');
+  ok('2: 편제표(준비 중) → 분반 → 내보내기를 순서 없이 바로 엶');
+
+  // 미배정이 있으면 배정 옆 빨간 숫자 + 맨 아래 '다음: 미배정 N명 배정'
+  await page.locator('#nav-count-assign').waitFor();
+  const n = await page.locator('#nav-count-assign').innerText();
+  assert.match(n, /^\d+$/);
+  assert.equal(await page.locator('#nav-next').innerText(), `다음: 미배정 ${n}명 배정 →`);
+  await go(page, '#/work/unassigned');
+  await page.locator('#unassigned-count').waitFor();
+  assert.match(await page.locator('#unassigned-count').innerText(), new RegExp(`미배정 ${n}명`));
+  await page.screenshot({ path: path.join(tmp, 's14.png') });
+  ok(`3: 배정 옆 숫자 ${n}, "다음: 미배정 ${n}명 배정"`);
+
+  console.log(`\nS14 완료 조건 통과. 화면 캡처: ${path.join(tmp, 's14.png')}`);
+} finally {
+  await ctx.app.close();
+}

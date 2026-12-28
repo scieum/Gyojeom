@@ -37,3 +37,18 @@ test('저장하면 분반이 생기고 이전 배정은 지움', () => {
   assert.equal(d.block_group[0].blocks, 3);
   assert.deepEqual(d.assignment, []);
 });
+
+test('S16: 분반별 정원 — 고르게 나눈 값, 하나 또는 분반 수만큼, 고르게면 묶지 않음', () => {
+  const { evenSplit } = require('../lib/sections');
+  assert.deepEqual(evenSplit(31, 2), [16, 15]);
+  assert.deepEqual(evenSplit(30, 3), [10, 10, 10]);
+  assert.match(validateSections(doc(), input('3', ['2', '1', '0'], ['1, 2, 3', '', ''])).join(), /분반 수\(2\)만큼/);
+  assert.match(validateSections(doc(), input('3', ['2', '1', '0'], ['1, 0', '', ''])).join(), /1 이상의 숫자/);
+  const d = doc(); // 물리학Ⅱ 신청 2명
+  applySections(d, input('3', ['2', '1', '0'], ['1, 1', '', '']));
+  assert.deepEqual(d.section.filter((x) => x.subject_id === 1).map((x) => x.max_size), [null, null]); // 고르게 나눈 값 그대로
+  applySections(d, { ...input('3', ['2', '1', '0'], ['2, 1', '', '']), classSize: '25' });
+  assert.deepEqual(d.section.filter((x) => x.subject_id === 1).map((x) => x.max_size), [2, 1]);
+  assert.equal(d.work.class_size, 25);
+  assert.equal(sectionsSummary(d).subjects[0].max, '2, 1');
+});
