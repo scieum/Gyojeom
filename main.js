@@ -8,6 +8,7 @@ const sections = require('./lib/sections');
 const schedule = require('./lib/schedule');
 const curriculum = require('./lib/curriculum');
 const blockplan = require('./lib/blockplan');
+const intensive = require('./lib/intensive');
 const planEnrollment = require('./lib/plan-enrollment');
 const mobile = require('./lib/mobile');
 const curriculumSave = require('./lib/curriculum-save');
@@ -468,8 +469,9 @@ handle('work:open', (event, filePath) => {
 });
 
 // S20 편제표: 입학년도마다 작업 파일과 같은 폴더에 하나 (decisions 18)
-function semesterPlans(doc, workFile, sem, weekly, enforceBase, annual=false) {
-  const cur = curriculum.readCurriculum(curriculum.curriculumPath(workFile, doc.work));
+// edited: S56 학기 집중이수 비교처럼 저장하지 않은 편제표 사본으로 계산할 때
+function semesterPlans(doc, workFile, sem, weekly, enforceBase, annual=false, edited=null) {
+  const cur = edited ?? curriculum.readCurriculum(curriculum.curriculumPath(workFile, doc.work));
   if (!cur) return { empty: true };
   const s = curriculum.curriculumSummary(cur);
   const first = (Number(doc.work.grade) - 1) * 2;
@@ -568,6 +570,35 @@ handle('curriculum:plans', (event, file, ...args) => {
     for (const plan of view.picks) plan.week = view.trial || week.preview(doc,groups,plan,links,update);
   }
   return view;
+});
+
+// S56 학기 집중이수: 두 학기에 나눠 듣는 학교 지정 과목을 한 학기로 몰면 두 학기 A안이 어떻게 바뀌는지
+handle('curriculum:intensive', (event, file, sem, weekly, base) => {
+  const doc = w.readDoc(file);
+  const cur = curriculum.readCurriculum(curriculum.curriculumPath(file, doc.work));
+  if (!cur) return { empty: true };
+  if (!Number.isInteger(sem) || sem < 0 || sem > 5 || !Number.isSafeInteger(weekly) || weekly < 1) return { error: '학기와 주 교시를 확인해 주세요.' };
+  const first = sem - (sem % 2);
+  const names = [first, first + 1].map((x) => `${Math.floor(x / 2) + 1}학년 ${(x % 2) + 1}학기`);
+  return { first, names, ...intensive.compare(cur, first, (c, x) => semesterPlans(doc, file, x, weekly, !!base, true, c), names) };
+});
+
+handle('curriculum:intensive-apply', async (event, file, id, to) => {
+  const doc = w.readDoc(file);
+  const path_ = curriculum.curriculumPath(file, doc.work);
+  const cur = curriculum.readCurriculum(path_);
+  const s = cur?.subjects.find((x) => x.id === id);
+  if (!Number.isInteger(to) || to < 0 || to > 5 || !s || !intensive.spread(cur, to - (to % 2)).includes(s)) return { error: '그 과목을 찾지 못했어요. 화면을 다시 열어 주세요.' };
+  const first = to - (to % 2);
+  const name = (x) => `${Math.floor(x / 2) + 1}학년 ${(x % 2) + 1}학기`;
+  const answer = await dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender), {
+    type: 'question', buttons: ['편제표에 반영', '취소'], defaultId: 0, cancelId: 1,
+    message: `${s.name}을 ${name(to)}에 몰아 들을까요?`,
+    detail: `편제표에서 ${name(first)} ${s.sems[first]}학점 · ${name(first + 1)} ${s.sems[first + 1]}학점을 ${name(to)} ${s.sems[first] + s.sems[first + 1]}학점으로 바꿔요. 과목표에서 언제든 다시 나눌 수 있어요.`,
+  });
+  if (answer.response !== 0) return { canceled: true };
+  curriculum.writeCurriculum(path_, intensive.move(cur, id, to));
+  return { ok: true };
 });
 
 handle('curriculum:week-fixed', (event,file,sem,fixed) => {

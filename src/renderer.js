@@ -787,7 +787,36 @@ async function showPlans() {
           <tbody>${r.preview.map((row, i) => `<tr class="border-b"><td>${i + 1}반</td><td>${esc(row.course)} · ${esc(row.left)}</td><td>${esc(row.right)}</td></tr>`).join('')}</tbody></table></details>` : ''}
         ${r.notes.map((n) => `<p class="mt-2 text-amber-800">${esc(n)}</p>`).join('')}
         <details id="plan-rejected" class="gyo-panel mt-5"><summary class="cursor-pointer font-semibold">제외한 구성과 이유 · ${r.rejected.length}건</summary>
-          <div id="plan-rows"></div></details>`}`;
+          <div id="plan-rows"></div></details>`}
+      <details id="plan-intensive" class="gyo-panel mt-5"><summary class="cursor-pointer font-semibold">학기 집중이수로 바꿔 보기</summary>
+        <p class="mt-2 text-[#707070]">두 학기에 나눠 듣는 학교 지정 과목을 한 학기에 몰아 들으면 두 학기 A안이 어떻게 달라지는지 비교해요. 체육은 매 학기 편성이라 빼요.</p>
+        <div id="intensive-rows" class="mt-2"></div><p role="alert" class="text-red-700" id="intensive-error"></p></details>`;
+    const intensiveBox = result.querySelector('#plan-intensive');
+    intensiveBox.ontoggle = async () => {
+      const rows = intensiveBox.querySelector('#intensive-rows');
+      if (!intensiveBox.open || rows.dataset.done) return;
+      rows.dataset.done = '1';
+      rows.textContent = '두 학기를 다시 계산하고 있어요.';
+      const x = await window.gyojeom.intensivePlans(file, r.sem, weekly, base.checked);
+      if (!rows.isConnected) return;
+      if (x.error || x.empty) { rows.textContent = x.error ?? '편제표가 아직 없어요.'; return; }
+      const term = (t) => t.ok ? `공강 평균 ${Number(t.gap.toFixed(1))}교시${t.count ? ' · 조합 제한 ' + t.count + '개' : ''}${t.students ? ' · 막힘 ' + t.students + '명' : ''}` : '안 없음';
+      if (!x.options.length) { rows.textContent = '두 학기에 나눠 듣는 학교 지정 과목이 없어요.'; return; }
+      rows.innerHTML = `<table class="w-full text-left"><thead><tr><th>과목</th><th>바꾸면</th>${x.names.map((n) => `<th>${esc(n)}</th>`).join('')}<th>결과</th><th></th></tr></thead>
+        <tbody><tr class="border-b text-[#707070]"><td class="pr-3">지금</td><td class="pr-3"></td>${x.before.map((t) => `<td class="pr-3">${esc(term(t))}</td>`).join('')}<td></td><td></td></tr>
+        ${x.options.map((o, i) => `<tr class="intensive-row border-b"><td class="pr-3">${esc(o.name)} ${o.from.join('+')}</td><td class="pr-3">${esc(x.names[o.to - x.first])} ${o.credit}학점</td>
+          ${o.terms.map((t) => `<td class="pr-3">${esc(term(t))}</td>`).join('')}<td class="pr-3 ${o.better ? 'font-semibold text-[#2b8a3e]' : 'text-[#707070]'}">${esc(o.text)}</td>
+          <td><button type="button" class="${btnGhost}" data-intensive="${i}">편제표에 반영</button></td></tr>`).join('')}</tbody></table>`;
+      for (const b of rows.querySelectorAll('[data-intensive]')) b.onclick = async () => {
+        const o = x.options[Number(b.dataset.intensive)];
+        b.disabled = true;
+        const res = await window.gyojeom.applyIntensive(file, o.id, o.to);
+        if (!b.isConnected) return;
+        b.disabled = false;
+        if (res.error) intensiveBox.querySelector('#intensive-error').textContent = res.error;
+        if (res.ok) render();
+      };
+    };
     if (r.picks?.length) window.mountWeek(result.querySelector('#plan-weekly'), r, weekly, file);
     import('./ai.mjs').then((m) => m.plansAi({ file, result, r, weekly, base: base.checked, semName: `${SEM_NAMES[r.sem][0]}학년 ${SEM_NAMES[r.sem][2]}학기`, esc, btn, btnGhost }));
     for (const button of result.querySelectorAll('[data-plan]')) button.onclick = async () => {

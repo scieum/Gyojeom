@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('gyojeom', {
   getCurriculum: (workFile) => ipcRenderer.invoke('curriculum:get', workFile),
   saveWeekFixed: (...args) => ipcRenderer.invoke('curriculum:week-fixed', ...args),
   getPlans: (workFile, sem, weekly, base) => ipcRenderer.invoke('curriculum:plans', workFile, sem, weekly, base),
+  intensivePlans: (file, sem, weekly, base) => ipcRenderer.invoke('curriculum:intensive', file, sem, weekly, base),
+  applyIntensive: (file, id, to) => ipcRenderer.invoke('curriculum:intensive-apply', file, id, to),
   releasePlan: (file, sem) => ipcRenderer.invoke('curriculum:release-plan', file, sem),
   applyPlan: (workFile, sem, weekly, base, rank, labels) => ipcRenderer.invoke('curriculum:apply-plan', workFile, sem, weekly, base, rank, labels),
   importCurriculum: (workFile) => ipcRenderer.invoke('curriculum:import', workFile),
