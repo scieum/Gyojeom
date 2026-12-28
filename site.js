@@ -1,19 +1,5 @@
 const $ = selector => document.querySelector(selector);
 const menu = $('#menu');
-const toggle = $('#toggle');
-function setMenu(open) {
-  menu.classList.toggle('open',open);
-  toggle.setAttribute('aria-expanded',String(open));
-  toggle.setAttribute('aria-label',open?'메뉴 닫기':'메뉴 열기');
-}
-toggle.onclick=()=>setMenu(!menu.classList.contains('open'));
-document.addEventListener('click',e=>{if(!toggle.contains(e.target)) setMenu(false);});
-document.addEventListener('keydown',e=>{
-  if(e.key==='Escape' && menu.classList.contains('open')) {
-    setMenu(false);
-    toggle.focus();
-  }
-});
 const links=[...menu.querySelectorAll('a')].sort((a,b)=>$(a.hash).offsetTop-$(b.hash).offsetTop);
 function updateNav() {
   const current=links.filter(a=>$(a.hash).getBoundingClientRect().top<130).pop();
@@ -24,11 +10,11 @@ function updateNav() {
 }
 window.addEventListener('scroll',updateNav,{passive:true});
 updateNav();
-if(window.gyoRelease) $('#size').textContent='약 '+Math.round(window.gyoRelease.bytes/1000000)+'MB';
+if(window.gyoRelease) $('#version').textContent=window.gyoRelease.version;
 const demos=[
   ['편제표','curriculum','과목의 학점을 수정하고 학기순으로 정렬해 보세요.'],
   ['진급반','rooms','진급반 수를 입력하고 자동 배정한 뒤 반별 인원과 성비를 비교하세요.'],
-  ['이동반','assignment','학생 배정을 실행하고 학번으로 학생의 이동반을 찾아보세요.'],
+  ['배정','assignment','학생 배정을 실행하고 학번으로 학생의 이동반을 찾아보세요.'],
   ['인원표','headcount','시간별로 어느 과목에 몇 명이 배정됐는지 한눈에 살펴보세요.']
 ];
 function selectDemo(index) {
@@ -92,4 +78,4 @@ modal.onclose=()=>{
   playback();
 };
 modal.onclick=e=>{if(e.target===modal) modal.close();};
-selectDemo(0);
+selectDemo(2);
