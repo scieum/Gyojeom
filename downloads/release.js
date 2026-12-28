@@ -1,0 +1,1 @@
+window.gyoRelease = {"product":"Gyojeom-win32-x64","version":"0.4.0","bytes":120406670,"sha256":"28aa39650c3b1afd3d473c856acc7c7d2d757fccf2a601b81347c1f9df0c9eab","notes":"시간표 계산·인쇄, 다른 양식 편제표(.xls·PDF) 읽기, 입학생 3개년 편성표와 저장 전 엑셀 미리보기, AI에게 묻기를 추가했습니다."};

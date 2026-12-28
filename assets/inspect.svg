@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 168" aria-hidden="true">
+      <defs><radialGradient id="gyo4" cx=".32" cy=".24" r=".81">
+      <stop stop-color="#93c2ff"/><stop offset=".52" stop-color="#668fff"/><stop offset=".82" stop-color="#4c6ef5"/><stop offset="1" stop-color="#384cd7"/>
+      </radialGradient></defs>
+      <ellipse cx="101" cy="153" rx="60" ry="5" fill="#192451" opacity=".07"/>
+        <g class="gj-body"><g transform="translate(36 18)"><path fill="url(#gyo4)" d="M58 28C67 28 73 4 94 4C110 4 122 17 119 34C117 46 104 53 104 60C104 69 125 74 125 91C125 107 113 119 96 118C82 117 75 104 68 104C59 104 52 124 32 124C15 124 4 110 7 93C9 80 23 73 23 66C23 58 3 52 3 35C3 19 17 9 32 11C46 12 51 28 58 28Z"/><g transform="rotate(-8 64 64)">
+      <rect class="gj-eye" fill="#10132c" x="40" y="49" width="14" height="29" rx="7"/>
+      <path d="M75 55L89 64L75 73" fill="none" stroke="#10132c" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    </g></g></g><g class="gj-search"><g transform="rotate(-10 82 88)">
+        <path d="M63 106L39 130" stroke="#10132c" stroke-width="12" stroke-linecap="round"/>
+        <circle cx="82" cy="88" r="26" fill="#eaf8ff" fill-opacity=".23" stroke="#10132c" stroke-width="7"/>
+        <path d="M65 86Q66 76 75 72" stroke="white" fill="none" stroke-width="4" stroke-linecap="round"/></g><ellipse cx="54" cy="119" rx="11" ry="14" fill="url(#gyo4)" transform="rotate(36 54 119)"/></g><g transform="translate(164 49) scale(0.85)"><path class="gj-spark" fill="#ffbe35" d="M0-12Q2-2 10 0Q2 2 0 12Q-2 2-10 0Q-2-2 0-12"/></g></svg>

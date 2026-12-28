@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 168" aria-hidden="true">
+      <defs><radialGradient id="gyo1" cx=".32" cy=".24" r=".81">
+      <stop stop-color="#93c2ff"/><stop offset=".52" stop-color="#668fff"/><stop offset=".82" stop-color="#4c6ef5"/><stop offset="1" stop-color="#384cd7"/>
+      </radialGradient></defs>
+      <ellipse cx="101" cy="153" rx="60" ry="5" fill="#192451" opacity=".07"/>
+        <g class="gj-body"><g transform="translate(25 18)"><path fill="url(#gyo1)" d="M58 28C67 28 73 4 94 4C110 4 122 17 119 34C117 46 104 53 104 60C104 69 125 74 125 91C125 107 113 119 96 118C82 117 75 104 68 104C59 104 52 124 32 124C15 124 4 110 7 93C9 80 23 73 23 66C23 58 3 52 3 35C3 19 17 9 32 11C46 12 51 28 58 28Z"/><g transform="rotate(-8 64 64)">
+      <rect class="gj-eye" fill="#10132c" x="40" y="49" width="14" height="29" rx="7"/>
+      <path d="M75 55L89 64L75 73" fill="none" stroke="#10132c" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    </g></g></g><g transform="translate(20 53) scale(0.9)"><path class="gj-spark" fill="#ffbe35" d="M0-12Q2-2 10 0Q2 2 0 12Q-2 2-10 0Q-2-2 0-12"/></g><g transform="translate(33 35) scale(0.45)"><path class="gj-spark" fill="#668fff" d="M0-12Q2-2 10 0Q2 2 0 12Q-2 2-10 0Q-2-2 0-12"/></g>
+        <g class="gj-arm"><path d="M125 83Q169 87 171 54" fill="none" stroke="#4c6ef5" stroke-width="12" stroke-linecap="round"/>
+        <g class="gj-wave"><g transform="rotate(19 171 49)" fill="url(#gyo1)"><path d="M155 48Q151 38 156 37Q160 36 163 42V31Q164 25 169 28L171 40L175 29Q179 25 182 31L179 44Q186 36 189 42C190 48 181 64 170 64Q160 64 155 48Z"/></g>
+        <path d="M146 36L141 29M155 23L153 16" fill="none" stroke="#668fff" stroke-width="4" stroke-linecap="round"/></g></g></svg>

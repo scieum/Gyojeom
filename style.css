@@ -1,0 +1,118 @@
+@font-face{font-family:Pretendard;font-weight:45 920;font-display:swap;src:url("assets/PretendardVariable.woff2") format("woff2")}
+*{box-sizing:border-box}
+:root{--blue:#415fe7;--pale:#eef3ff;--ink:#101a36;--gray:#52617e;scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;color:var(--ink);font:16px/1.43 Pretendard,"Malgun Gothic",sans-serif;letter-spacing:-.03em;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,h3,p,figure,ol{margin:0}
+a{color:inherit;text-decoration:none}
+button{cursor:pointer;border:none;padding:0;background:none;font:inherit;color:inherit}
+img,video{display:block;max-width:100%;height:auto}
+.wrap{width:min(1120px,88%);margin:auto}
+.skip{position:fixed;top:-80px;left:1rem;background:white;padding:12px;z-index:5}
+.skip:focus{top:10px}
+header{position:sticky;top:0;z-index:3;background:white}
+.bar,nav,footer .wrap{display:flex;align-items:center;gap:3rem;height:84px}
+.logo{width:146px}
+nav{margin-left:auto;font-weight:500;color:var(--gray)}
+nav a:hover,nav [aria-current],footer a:hover,#guide a,em,.eyebrow{color:var(--blue);font-style:normal}
+.button{display:inline-flex;align-items:center;justify-content:center;width:min(279px,100%);height:58px;border-radius:12px;background:var(--blue);color:white;font-weight:700}
+.button:hover,.tabs button:hover{filter:brightness(.94)}
+.small{width:144px;height:44px}
+section{text-align:center}
+#download,.end{background:var(--pale);overflow:hidden}
+.hero{display:grid;grid-template-columns:55% 45%;align-content:center;text-align:left;min-height:586px}
+.eyebrow{font-size:18px;font-weight:700}
+h1{font-size:clamp(42px,4.2vw,59px);line-height:1.36;margin:23px 0 31px}
+.lead,.copy,#guide p,.meta,footer{color:var(--gray)}
+.lead{font-size:20px}
+.action{margin-top:42px}
+.meta{margin-top:16px;font-size:14px}
+.orbit{position:relative;grid-area:1/2/3/3;display:grid;place-items:center;isolation:isolate}
+.orbit img{width:min(432px,92%);z-index:1}
+.orbit:before,.orbit:after{content:"";position:absolute;width:115%;aspect-ratio:2.61;border:1px solid #b9cafa;border-radius:50%;transform:rotate(-22deg)}
+.orbit:after{transform:rotate(12deg)}
+.orbit i,.orbit i:before,.orbit i:after{position:absolute;width:14px;height:14px;border-radius:50%;background:#96b1ff}
+.orbit i{top:14%;right:14%}
+.orbit i:before,.orbit i:after{content:"";top:268px;right:min(37vw,423px)}
+.orbit i:after{top:155px;right:-64px;background:#ffbd3f}
+h2{font-size:39px;line-height:1.35}
+#about{padding:73px 0 80px}
+#about h2,.end h2{font-size:36px}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);margin-top:32px}
+figure{position:relative;font-weight:700;font-size:20px}
+figure img{width:154px;margin:0 auto 12px}
+figure+figure:before{position:absolute;content:"→";left:0;top:44px;transform:translateX(-50%);color:#94a7da;font-size:26px}
+#features{background:#f5f7fc;padding:72px 0 38px}
+.copy{font-size:19px;margin:22px 0 36px}
+.tabs{display:flex;gap:6px;justify-content:center;margin-bottom:43px}
+.tabs button{background:white;color:var(--gray);width:126px;height:46px;border-radius:24px;font-size:17px;font-weight:bold}
+.tabs [aria-selected=true]{background:var(--blue);color:white}
+#demo{position:relative;max-width:940px;margin:auto}
+#zoom{display:block;border-radius:14px;overflow:hidden;box-shadow:0 10px 32px #172b6b21;width:100%}
+#zoom span,#play,dialog button{position:absolute;padding:8px 14px;font-size:14px;color:white;background:#101a36e6;border-radius:10px;bottom:12px;right:12px}
+#play{right:auto;left:12px}
+dialog{border:none;border-radius:16px;padding:0;width:min(94vw,1250px);background:#101a36}
+dialog::backdrop{background:#101a36bb}
+dialog button{top:6px;bottom:auto;z-index:1}
+dialog video{width:100%;max-height:85vh}
+#guide{display:grid;grid-template-columns:48% 52%;text-align:left;padding:86px 0 60px}
+#guide p{margin-top:24px;font-size:19px}
+#guide img{margin-top:42px}
+ol{padding:0;list-style:none;counter-reset:step}
+li{position:relative;counter-increment:step;padding-left:50px;min-height:131px}
+li:before{content:counter(step);position:absolute;left:0;display:grid;place-items:center;background:var(--pale);color:var(--blue);font-weight:bold;width:36px;height:36px;border-radius:50%}
+h3{font-size:22px}
+#guide li p{max-width:363px;font-size:17px;margin-top:10px}
+#faq{padding:69px 0 80px;background:#f7f9fd}
+.questions{max-width:896px;margin:36px auto 0;text-align:left}
+details{border-bottom:1px solid #dbe1ef;padding:22px 0}
+summary{list-style:none;cursor:pointer;font-size:19px;font-weight:500;display:flex;justify-content:space-between;gap:12px}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";color:var(--blue)}
+[open] summary:after{content:"−"}
+details p{color:var(--gray);margin-top:12px;line-height:1.65}
+.end{padding:21px 0 71px}
+.end img{margin:auto auto 7px}
+.end h2{margin-bottom:38px}
+footer .wrap{font-size:14px;gap:24px}
+footer a:first-child{margin-right:auto}
+@media(max-width:850px){
+ :root{scroll-padding-top:68px}
+ .bar{height:68px;justify-content:space-between;gap:12px}
+ nav,figure+figure:before,#guide img,footer a:not(:first-child){display:none}
+ .logo,footer img{width:110px}
+ .small{width:105px;height:40px}
+ .hero{display:block;text-align:center;padding:41px 0 54px;min-height:0}
+ .eyebrow,.copy,summary{font-size:15px}
+ h1{font-size:clamp(27px,8.72vw,40px);margin:19px 0 20px;line-height:1.42}
+ .lead,#guide p,figure{font-size:16px}
+ .orbit{height:261px;width:min(100%,342px);margin:auto}
+ .orbit img{width:244px}
+ .orbit:before,.orbit:after{width:96%}
+ .orbit i{top:20%;right:19%;transform:scale(.55)}
+ .action{margin:0}
+ .action a{width:min(302px,100%)}
+ #about{padding:48px 0 59px}
+ #about h2{font-size:25px}
+ .steps{grid-template-columns:1fr 1fr;row-gap:40px}
+ figure img{width:106px;margin-bottom:5px}
+ #features{padding:46px 0 42px}
+ #features .wrap{width:92%}
+ h2{font-size:27px}
+ .copy{margin:16px 0 24px;min-height:43px}
+ .tabs{margin-bottom:25px}
+ .tabs button{width:80px;font-size:14px;height:39px}
+ #zoom{border-radius:6px}
+ #zoom span,#play{font-size:12px;padding:5px 8px;bottom:6px}
+ #features .meta{font-size:12px}
+ #guide{display:block;padding:45px 0 32px}
+ #guide p{margin-top:18px}
+ ol{margin-top:48px}
+ h3{font-size:18px}
+ #guide li p,details p{font-size:14px}
+ #faq{padding:44px 0 58px}
+ .questions{margin-top:21px}
+ details{padding:19px 0}
+ .end h2{font-size:clamp(20px,6.15vw,28px);margin-bottom:34px}
+ .end{padding-bottom:55px}
+}
+@media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}}
