@@ -44,9 +44,13 @@ Section
   StrCmp $VerifyOnly "1" done
   WriteUninstaller "$INSTDIR\app-${VERSION}\Uninstall.exe"
   IfErrors failed
-  CreateShortCut "$SMPROGRAMS\교점.lnk" "$INSTDIR\app-${VERSION}\Gyojeom.exe" "" "$INSTDIR\app-${VERSION}\resources\app\src\brand\favicon.ico"
+  ; 예전 이름(교점) 바로가기는 지우고 "교점(Gyojeom)"으로 만든다
+  Delete "$SMPROGRAMS\교점.lnk"
+  Delete "$DESKTOP\교점.lnk"
+  ClearErrors ; 예전 바로가기가 없어도 설치 실패로 보지 않게
+  CreateShortCut "$SMPROGRAMS\교점(Gyojeom).lnk" "$INSTDIR\app-${VERSION}\Gyojeom.exe" "" "$INSTDIR\app-${VERSION}\resources\app\src\brand\favicon.ico"
   IfErrors failed
-  CreateShortCut "$DESKTOP\교점.lnk" "$INSTDIR\app-${VERSION}\Gyojeom.exe" "" "$INSTDIR\app-${VERSION}\resources\app\src\brand\favicon.ico"
+  CreateShortCut "$DESKTOP\교점(Gyojeom).lnk" "$INSTDIR\app-${VERSION}\Gyojeom.exe" "" "$INSTDIR\app-${VERSION}\resources\app\src\brand\favicon.ico"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Gyojeom" "DisplayName" "교점 Gyojeom"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Gyojeom" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Gyojeom" "UninstallString" '"$INSTDIR\app-${VERSION}\Uninstall.exe"'
@@ -61,6 +65,8 @@ Section "Uninstall"
   SetShellVarContext current
   ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Gyojeom" "DisplayVersion"
   StrCmp $0 "${VERSION}" 0 keepLinks
+    Delete "$DESKTOP\교점(Gyojeom).lnk"
+    Delete "$SMPROGRAMS\교점(Gyojeom).lnk"
     Delete "$DESKTOP\교점.lnk"
     Delete "$SMPROGRAMS\교점.lnk"
     DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Gyojeom"
