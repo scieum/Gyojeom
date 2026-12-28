@@ -407,7 +407,7 @@ async function showCurriculum(error, edit) {
         const editing = edit && x.id === edit.id;
         const tr = editing ? 'bg-[#edf2ff]' : ''; // 그룹 색은 줄 전체가 아니라 그 학기 칸에만 (사용자 결정)
         const last = i === part.length - 1 || part[i + 1].category !== x.category; // 교과(군) 끝 줄은 피그마처럼 1px 더 (구분선)
-        out += `<tr class="${tr} ${last ? 'gyo-last' : ''}">${pi === 0 && i === 0 ? lead : ''}${first ? `<td rowspan="${span}" class="${line} gyo-top pl-2"><div class="gyo-stick">${esc(x.category)}</div></td>` : ''}
+        out += `<tr class="${tr} ${last ? 'gyo-last' : ''}">${pi === 0 && i === 0 ? lead : ''}${first ? `<td rowspan="${span}" class="${line} gyo-top whitespace-normal break-keep pl-2 pr-1"><div class="gyo-stick">${esc(x.category)}</div></td>` : ''}
           <td class="${line}">${typeTag(x.type)}</td>
           <td class="${line} pl-2">${editing ? `<div class="flex items-center gap-1">${cellIn('f-name', v.name, 'text-left')}<button type="button" id="subject-remove" class="shrink-0 rounded-lg px-2 text-[12px] text-[#e03131] hover:bg-white">지우기</button></div>` : `<button type="button" class="subject-edit text-left hover:text-[#4c6ef5]" data-id="${x.id}">${esc(x.name)}</button>`}${marks(x)}</td>
           <td class="${line} text-center tabular-nums">${editing ? cellIn('f-credit', v.credit) : x.credit}</td>
@@ -451,7 +451,7 @@ async function showCurriculum(error, edit) {
     </div>
     <div id="curriculum-scroll" class="min-h-0 flex-1 overflow-y-auto">
       <table id="curriculum-table" class="gyo-grid w-full table-fixed whitespace-nowrap">
-        <colgroup><col class="w-[72px]"><col class="w-[80px]"><col class="w-[88px]"><col class="w-[36px]"><col><col class="w-[48px]">${'<col class="w-[48px]">'.repeat(6)}<col class="w-[12px]"></colgroup>
+        <colgroup><col class="w-[72px]"><col class="w-[80px]"><col class="w-[88px]"><col class="w-[36px]"><col class="cur-subj"><col class="w-[48px]">${'<col class="w-[48px]">'.repeat(6)}<col class="cur-tail w-[12px]"></colgroup>
         <thead><tr><th class="pl-4 text-left">구분</th><th class="pl-2 text-left">그룹</th>
           <th class="pl-2 text-left"><button type="button" id="sort-category" aria-pressed="${curriculumSort === 'category'}" class="${curriculumSort === 'category' ? 'text-[#141414]' : ''}">교과(군)</button></th>
           <th class="text-left">유형</th><th class="pl-2 text-left">과목</th><th>학점</th>
@@ -476,9 +476,9 @@ async function showCurriculum(error, edit) {
         <span class="ml-auto max-w-[320px] truncate text-[12px] text-[#707070]" title="${esc(s.file)}">${esc(s.file)}</span></div>
       ${s.fileTotals && s.fileTotals.join() !== s.totals.join() ? `<p id="curriculum-mismatch" class="px-4 pb-3 text-[#e03131]">나이스 파일의 학기별 합계(${s.fileTotals.join('·')})와 계산한 합계가 달라요. 교차·무학기 과목을 확인해 주세요.</p>` : ''}
     </div>
-    <a href="#/curriculum/standards" id="curriculum-cca" title="창체 시수는 학점 기준 탭에서 고쳐요" class="flex h-10 shrink-0 items-center border-t border-[#e0e0e0] pr-3 hover:bg-[#f9f9f9]">
+    <a href="#/curriculum/standards" id="curriculum-cca" title="창체 시수는 학점 기준 탭에서 고쳐요" class="cur-foot flex h-10 shrink-0 items-center border-t border-[#e0e0e0] pr-3 hover:bg-[#f9f9f9]">
       <span class="flex-1 pl-4 text-[12px] text-[#707070]">창체 · 학기마다 1~9</span>${s.ccaTotals.map((n) => `<span class="mx-1 flex h-7 w-10 items-center justify-center rounded-lg bg-[#f0f0f0] text-[13px] tabular-nums">${n}</span>`).join('')}</a>
-    <div id="curriculum-total" class="flex h-10 shrink-0 items-center border-t border-[#e0e0e0] pr-3 text-[13px] font-bold">
+    <div id="curriculum-total" class="cur-foot flex h-10 shrink-0 items-center border-t border-[#e0e0e0] pr-3 text-[13px] font-bold">
       <span class="flex-1 pl-4">교과 ${s.total} · 창체 ${s.ccaTotals.reduce((a, n) => a + n, 0)} · 총 ${s.total + s.ccaTotals.reduce((a, n) => a + n, 0)}</span>${s.totals.map((n) => `<span class="sem-total mx-1 w-10 text-center tabular-nums">${n}</span>`).join('')}</div>`;
   const empty = `<div id="curriculum-empty" class="gyo-note m-6 py-6">${appearance.art('upload')}<div><p class="mb-1 font-semibold">${c.entryYear}학년도 입학 편제표가 아직 없어요.</p>
       <p class="mb-4 text-[#707070]">시작 방법을 하나 골라 주세요.</p>
@@ -572,7 +572,7 @@ async function showCurriculumGroups(notice) {
   const schoolSum = `${school.length}과목 · ${school.reduce((a, x) => a + x.sems[sem], 0)}학점`;
   const chips = `<div id="groups-sems" class="flex h-7 gap-2">${SEM_NAMES.map((n, i) => `<button type="button" data-sem="${i}" aria-pressed="${i === sem}" class="groups-sem h-7 rounded-lg px-[10px] text-[13px] ${i === sem ? 'bg-[#f3f3f3] font-semibold' : 'border border-[#e0e0e0]'}">${n}${perSem[i] ? ` <span class="font-normal text-[#707070]">${perSem[i]}</span>` : ''}</button>`).join('')}</div>`;
   const box = (v) => `<span class="gyo-gbox">${esc(v)}</span>`;
-  const head = `<thead><tr><th class="pl-4 text-left">과목</th><th class="w-12">학점</th><th class="w-16">개설반수</th><th class="w-[92px] pl-1 pr-4">담당교과</th></tr></thead>`;
+  const head = `<thead><tr><th class="pl-4 text-left">과목</th><th class="w-12">학점</th><th class="w-16">개설반수</th><th class="g-dept w-[92px] pl-1 pr-4">담당교과</th></tr></thead>`;
   const viewRow = (x, credit, classes) => `<tr><td class="pl-4">${esc(x.name)}</td><td class="text-center">${credit}</td><td class="text-center">${classes ?? ''}</td><td class="pl-1 pr-4 text-center text-[#707070]">${esc(dept(x))}</td></tr>`;
   // 기본(보기) 카드
   const schoolView = `<div id="groups-school" class="gyo-gcard" data-open="school">

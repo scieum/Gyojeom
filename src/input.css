@@ -83,6 +83,13 @@ body.ai-meter-on .gyo-full { height: calc(100vh - 46px); }
 /* 선택 그룹 (피그마 /curriculum/groups): 판 안쪽 16, 카드 381×2 · 둥글기 12, 표 머리 36 · 줄 44 */
 .gyo-groups { margin: 0 -8px; }
 .gyo-gcard { border: 1px solid #e0e0e0; border-radius: 12px; background: #fff; overflow: hidden; }
+/* 넓은 창 (사용자 2026-12-29): 과목 칸만 한없이 늘지 않게. 시안 크기(1000)에서는 그대로 */
+#curriculum-scroll { container-type: inline-size; }
+@container (min-width: 900px) { #curriculum-table col.cur-subj { width: 280px; } #curriculum-table col.cur-tail { width: auto; } }
+.cur-foot { container-type: inline-size; }
+@container (min-width: 900px) { .cur-foot > span:first-child { flex: 0 0 604px; } } /* 아래 두 줄 숫자를 표의 학기 칸 아래에 (구분~학점 칸 합 604) */
+.gyo-gcard { container-type: inline-size; }
+@container (min-width: 480px) { .gyo-gtable th.g-dept { width: 136px; } } /* '제2외국어/한문'이 한 줄에 */
 .gyo-gcard[data-open] { cursor: pointer; }
 .gyo-gcard[data-open]:hover { border-color: #adadad; }
 #app .gyo-gtable th { height: 36px; padding-top: 0; padding-bottom: 0; background: #f3f3f3; font-size: 12px; font-weight: 400; color: #707070; }
