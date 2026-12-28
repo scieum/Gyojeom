@@ -18,6 +18,10 @@ try {
       { id: 2, area: '학교지정', category: '수학', type: '공통과목', name: '대수', note: '', credit: 4, sems: sems(4) },
     ],
   }));
+  // 학생 2명: 진급반 2-1·2-2 (학생별 시간표 확인용 가짜 자료)
+  const work = JSON.parse(fs.readFileSync(workFile, 'utf8'));
+  work.student = [{ student_no: '10101', name: '가나다', new_class: 1, new_student_no: '20101' }, { student_no: '10102', name: '라마바', new_class: 2, new_student_no: '20201' }];
+  fs.writeFileSync(workFile, JSON.stringify(work));
   const addTeacher = async (name, std) => {
     await page.click('#tt-add');
     await page.fill('#tt-new-name', name);
@@ -69,7 +73,13 @@ try {
   await page.click('td[data-fix="4,6"]');
   await page.locator('td[data-fix="4,6"]', { hasText: '창체' }).waitFor();
   assert.deepEqual(year().fixed, [{ day: 4, period: 6, name: '창체' }]);
-  ok('4: 금 7교시 전교 공통 창체');
+  await page.fill('#tt-room-name', '수학실');
+  await page.click('#tt-room-add');
+  await page.locator('select[data-roomof="2:대수"] option', { hasText: '수학실' }).waitFor({ state: 'attached' });
+  await page.selectOption('select[data-roomof="2:대수"]', '수학실');
+  await page.waitForFunction(() => document.querySelector('select[data-roomof="2:대수"]')?.value === '수학실');
+  assert.deepEqual(year().rooms, { 수학실: 1 });
+  ok('4: 금 7교시 전교 공통 창체, 특별실 수학실 1개에 대수');
 
   await page.click('#tt-solve');
   await page.locator('#tt-grid').waitFor();
@@ -113,6 +123,29 @@ try {
   await page.locator('.tt-paper h2', { hasText: '국어' }).waitFor();
   await page.screenshot({ path: path.join(tmp, 'timetable-print-teacher.png') });
   ok('7: 학급·교사·전체 교사 시간표 인쇄 화면, 모든 반 한 번에 2장, PDF 저장');
+
+  await go(page, '#/timetable/student');
+  await page.click('[data-stu="20201"]');
+  await page.locator('.tt-main h2', { hasText: '라마바 · 20201 · 2-2반' }).waitFor();
+  assert.match(await page.locator('#tt-grid').innerText(), /문학/);
+  await page.screenshot({ path: path.join(tmp, 'timetable-student.png') });
+  await go(page, '#/timetable/print/student');
+  await page.locator('.tt-paper h2', { hasText: '라마바 (20201)' }).waitFor();
+  ok('8: 학생별 시간표(진급반 2-2 라마바)와 학생별 인쇄');
+
+  await go(page, '#/timetable/rooms');
+  await page.locator('#tt-room').waitFor();
+  assert.match(await page.locator('#tt-grid').innerText(), /대수 2-1/);
+  assert.match(await page.locator('.tt-main .tt-top').innerText(), /겹침 없음/);
+  await page.screenshot({ path: path.join(tmp, 'timetable-rooms.png') });
+  await go(page, '#/timetable/export');
+  await page.locator('#tt-exports').waitFor();
+  const xlsx = path.join(tmp, '학급 시간표.xlsx');
+  await app.evaluate(({ dialog }, p) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: p }); }, xlsx);
+  await page.click('#tt-x-class');
+  await page.locator('#tt-x-status', { hasText: '저장했어요' }).waitFor();
+  assert.ok(fs.statSync(xlsx).size > 0);
+  ok('9: 교실별(수학실, 겹침 없음), 내보내기 화면에서 학급 시간표 엑셀 저장');
 
   console.log(`\n시간표 화면 확인 통과. 화면 캡처: ${path.join(tmp, 'timetable-classes.png')}`);
 } finally {

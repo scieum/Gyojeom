@@ -697,6 +697,7 @@ handle('school:task', (event, ...args) =>
   require('./lib/school')(dialog, BrowserWindow.fromWebContents(event.sender), ...args));
 // 시간표는 학년도 시간표 파일과 같은 폴더의 학년 자료로 처리한다 (decisions 34).
 handle('timetable:task', (event, ...args) => require('./lib/timetable-task')({ dialog, win: BrowserWindow.fromWebContents(event.sender), classCounts: schoolInfo.readSchool(schoolPath())?.classes ?? [] }, ...args));
+handle('timetable:extra', (event, ...args) => require('./lib/timetable-extra')({ dialog, win: BrowserWindow.fromWebContents(event.sender), classCounts: schoolInfo.readSchool(schoolPath())?.classes ?? [] }, ...args));
 handle('timetable:pdf', (event, opts) => require('./lib/timetable-print')(dialog, BrowserWindow.fromWebContents(event.sender), event.sender, opts));
 // AI 연결 (decisions 29): 구독 프로그램의 로그인 상태만 보고, 쓸지 말지는 이 PC의 ai.json에 둔다
 let aiLink;

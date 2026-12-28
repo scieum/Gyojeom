@@ -101,3 +101,15 @@
 .tt-print-all thead tr:first-child th:last-child { width: 32px; }
 .tt-print-all th, .tt-print-all td { white-space: nowrap; overflow: hidden; }
 #app .tt-print-all td { font-size: 9px; padding: 0; letter-spacing: -0.4px; }
+
+/* 학생별·교실별·내보내기 (S75~S77) */
+.tt-students { display: flex; flex-direction: column; gap: 6px; overflow: auto; }
+.tt-students .tt-input { margin: 0 2px 4px; }
+.tt-grid td.tt-over { background: #fff5f5; }
+.tt-grid td.tt-over b, .tt-grid td.tt-over span { color: #e03131; }
+.tt-card { border: 1px solid #e0e0e0; border-radius: 8px; }
+.tt-card-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #f0f0f0; font-size: 13px; }
+.tt-card-row:last-child { border-bottom: 0; }
+.tt-ready, .tt-wait { height: 24px; padding: 0 8px; border-radius: 8px; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; }
+.tt-ready { background: #ebfbee; color: #2f9e44; }
+.tt-wait { background: #f3f3f3; color: #707070; }
