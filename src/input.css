@@ -28,6 +28,9 @@ body { background: #f3f3f3; color: #141414; font-size: 13px;
 /* 판을 꽉 채우는 화면 (편제표 과목표): 판 안쪽 여백을 없애고 위에서 아래까지 세로로 쌓는다 */
 .gyo-full { display: flex; flex-direction: column; margin: -16px -24px -24px; height: calc(100vh - 18px); }
 .gyo-full > .gyo-title { margin: 0; }
+/* AI 사용량이 보이면 작업 판 아래 회색 띠에 두어 표를 가리지 않는다 */
+body.ai-meter-on #app { margin-bottom: 36px; min-height: calc(100vh - 44px); }
+body.ai-meter-on .gyo-full { height: calc(100vh - 46px); }
 #app .gyo-grid th { height: 32px; padding-top: 0; padding-bottom: 0; background: #f3f3f3; font-size: 12px; font-weight: 400; line-height: 17px; color: #707070; position: sticky; top: 0; z-index: 1; }
 #app .gyo-grid td { height: 36px; padding-top: 0; padding-bottom: 0; font-size: 13px; line-height: 20px; }
 #app .gyo-grid td.gyo-top { padding-top: 8px; vertical-align: top; }

@@ -1,5 +1,6 @@
 // 도움말 (피그마 '/help'): 왼쪽 주제 목록, 오른쪽 번호 단계 + 회색 안내 + 관련 바로 가기. 맨 끝은 교점 업데이트 (decisions 28)
 import { releaseSearch, showUpdates } from './updates.mjs';
+import { helpAsk } from './ai.mjs';
 
 const TOPICS = [
   { id: 'start', title: '처음 시작하기', steps: [
@@ -9,7 +10,7 @@ const TOPICS = [
     note: '작업은 이 PC의 작업 파일에만 저장돼요. 고칠 때마다 바로 저장돼요.', links: [['학교 정보', '#/settings/school'], ['새 작업', '#/work/new']] },
   { id: 'curriculum', title: '편제표', steps: [
     '편제표 > 과목표에서 나이스에서 내려받은 편제 파일을 올리거나, 빈 표나 지난해 편제표로 시작해요.',
-    '선택 그룹에서 그룹마다 학기, 고를 과목 수(택 n), 학점을 정해요.',
+    '선택 그룹에서 그룹마다 학기, 고를 과목 수(택 n), 학점을 정해요. 비고에 "교차"라고 적은 과목은 그 학기 학점을 반으로 세요.',
     '점검에서 총 192학점, 교과(군) 필수 학점 같은 기준을 지켰는지 봐요.',
     '보기에서 세로·가로·학생용 편제표를 PDF나 교육청 제출 엑셀로 저장해요.'],
     note: '편제표는 입학년도마다 하나예요. 같은 입학년도의 학년 작업들이 함께 써요.', links: [['과목표', '#/curriculum'], ['점검', '#/curriculum/check']] },
@@ -66,7 +67,7 @@ const TOPICS = [
     note: '', links: [] },
 ];
 
-export function openHelp({ app, esc, workHeader, checkUpdate }) {
+export function openHelp({ app, esc, btn, btnGhost, workHeader, checkUpdate }) {
   let pick = TOPICS[0].id;
   const flat = (s) => s.replace(/\s+/g, '').toLowerCase();
   app.innerHTML = `<section class="gyo-full">${workHeader('도움말', { action: '<input id="help-search" type="search" aria-label="도움말 찾기" placeholder="도움말 찾기" class="h-8 w-[240px]">' })}
@@ -86,6 +87,7 @@ export function openHelp({ app, esc, workHeader, checkUpdate }) {
       <ol class="flex flex-col gap-3">${t.steps.map((s, i) => `<li class="flex gap-3"><span class="flex h-7 w-7 flex-none items-center justify-center rounded-md bg-[#f3f3f3] text-[13px] font-semibold">${i + 1}</span><span class="pt-0.5 text-[15px]">${esc(s)}</span></li>`).join('')}</ol>
       ${t.note ? `<p class="mt-5 rounded-lg bg-[#f3f3f3] px-4 py-3 text-[#505768]">${esc(t.note)}</p>` : ''}
       ${t.links.length ? `<p class="mt-5 flex gap-4 text-[13px]"><span class="text-[#707070]">관련:</span>${t.links.map(([n, h]) => `<a href="${h}" class="font-semibold">${n}</a>`).join('')}</p>` : ''}`;
+    helpAsk(body, { esc, btn, btnGhost, context: TOPICS.filter((x) => x.steps.length).map((x) => `${x.title}: ${x.steps.join(' ')} ${x.note}`).join('\n') });
   }
   function list() {
     const q = flat(search.value);

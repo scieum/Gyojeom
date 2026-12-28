@@ -710,6 +710,36 @@ handle('ai:cancel', () => ai().cancel());
 handle('ai:ask', (event, text) => ai().ask(String(text)));
 handle('ai:ping', (event, key) => ai().ping(key));
 handle('ai:usage', () => ai().usage());
+// 다른 양식 편제표 읽기: 파일 고르기 → 보낼 글 → (화면이 AI에 보냄) → 초안 → 과목표에 저장. 초안은 저장 전까지 여기에만 둔다
+const drafts = new Map();
+handle('curriculum:ai-file', async (event) => {
+  const pick = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), { title: '예전 양식 편제표 고르기', properties: ['openFile'], filters: [{ name: '엑셀', extensions: ['xlsx'] }] });
+  if (pick.canceled || !pick.filePaths[0]) return { canceled: true };
+  const cd = require('./lib/curriculum-draft');
+  return { name: path.basename(pick.filePaths[0]), text: await cd.workbookText(pick.filePaths[0]) };
+});
+handle('curriculum:ai-prompt', (event, workFile) => require('./lib/curriculum-draft').PROMPT(curriculum.entryYearOf(w.readDoc(workFile).work)));
+handle('curriculum:ai-draft', (event, workFile, answer, name) => {
+  const result = require('./lib/curriculum-draft').draftFromAi(answer, curriculum.entryYearOf(w.readDoc(workFile).work), String(name));
+  drafts.set(workFile, result.draft);
+  return { summary: curriculum.curriculumSummary(result.draft), unsure: result.unsure, skipped: result.skipped };
+});
+handle('curriculum:ai-discard', (event, workFile) => { drafts.delete(workFile); return { ok: true }; });
+handle('curriculum:ai-save', async (event, workFile) => {
+  const draft = drafts.get(workFile);
+  if (!draft) return { error: '저장할 초안이 없어요. 다시 읽어 주세요.' };
+  const file = curriculum.curriculumPath(workFile, w.readDoc(workFile).work);
+  if (fs.existsSync(file)) {
+    const answer = await dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender), {
+      type: 'warning', buttons: ['바꾸기', '취소'], defaultId: 1, cancelId: 1,
+      message: '이미 만든 편제표가 있어요. AI가 읽은 편제표로 바꿀까요?', detail: '지금 편제표는 이 내용으로 바뀌어요.',
+    });
+    if (answer.response !== 0) return { canceled: true };
+  }
+  curriculum.writeCurriculum(file, draft);
+  drafts.delete(workFile);
+  return { ok: true };
+});
 handle('ai:install', (event, key) => { const url = ai().installUrl(key); if (url) shell.openExternal(url); });
 handle('app:version', () => app.getVersion());
 // The renderer cannot supply an arbitrary URL or protocol.

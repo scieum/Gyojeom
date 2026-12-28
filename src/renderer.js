@@ -472,6 +472,7 @@ async function showCurriculum(error, edit) {
       <div class="flex items-center gap-2 px-4 py-3">
         ${edit ? '' : `<button type="button" id="subject-add" class="${btnGhost}">과목 더하기</button>`}
         <button id="curriculum-import" class="${btnGhost}">나이스 파일 다시 읽기</button>
+        <button id="curriculum-ai" class="${btnGhost}">다른 양식 편제표 읽기 (AI)</button>
         <span class="ml-auto max-w-[320px] truncate text-[12px] text-[#707070]" title="${esc(s.file)}">${esc(s.file)}</span></div>
       ${s.fileTotals && s.fileTotals.join() !== s.totals.join() ? `<p id="curriculum-mismatch" class="px-4 pb-3 text-[#e03131]">나이스 파일의 학기별 합계(${s.fileTotals.join('·')})와 계산한 합계가 달라요. 교차·무학기 과목을 확인해 주세요.</p>` : ''}
     </div>
@@ -483,13 +484,15 @@ async function showCurriculum(error, edit) {
       <p class="mb-4 text-[#707070]">시작 방법을 하나 골라 주세요.</p>
       <div class="flex flex-wrap gap-2"><button id="curriculum-import" class="${btn}">나이스 파일로 시작</button>
         <button id="curriculum-copy" class="${btnGhost}">지난해 편제표 복사</button>
-        <button id="curriculum-start-empty" class="${btnGhost}">빈 표로 시작</button></div></div></div>`;
+        <button id="curriculum-start-empty" class="${btnGhost}">빈 표로 시작</button>
+        <button id="curriculum-ai" class="${btnGhost}">다른 양식 편제표 읽기 (AI)</button></div></div></div>`;
   app.replaceChildren(el(`<section class="gyo-full">${workHeader('편제표', { action: s ? `<a href="#/curriculum/view" id="curriculum-export" class="${btnGhost}">내보내기</a>` : '' })}
     ${error ? `<p id="curriculum-error" class="mx-4 mt-3 rounded-lg bg-[#fff0f0] p-3 text-[#e03131]" role="alert">${esc(error)}</p>` : ''}
     ${s ? (edit ? `<form id="subject-form" class="flex min-h-0 flex-1 flex-col">${view}</form>` : view) : empty}</section>`));
   const on = (id, fn) => document.getElementById(id)?.addEventListener('click', fn);
   on('curriculum-import', async (e) => { e.preventDefault(); e.target.disabled = true; const res = await window.gyojeom.importCurriculum(current.filePath); showCurriculum(res.error); });
   on('curriculum-copy', async () => { const res = await window.gyojeom.startCurriculum(current.filePath, 'copy'); showCurriculum(res.error); });
+  on('curriculum-ai', (e) => { e.preventDefault(); import('./ai.mjs').then((m) => m.curriculumAiRead({ app, file: current.filePath, esc, btn, btnGhost, workHeader, done: (err) => showCurriculum(err) })); });
   on('curriculum-start-empty', async () => { const res = await window.gyojeom.startCurriculum(current.filePath, 'empty'); showCurriculum(res.error, res.ok ? { id: null } : undefined); });
   on('sort-category', () => { curriculumSort = 'category'; showCurriculum(null, edit); });
   on('sort-semester', () => { curriculumSort = 'semester'; showCurriculum(null, edit); });
@@ -773,6 +776,7 @@ async function showPlans() {
         ${r.notes.map((n) => `<p class="mt-2 text-amber-800">${esc(n)}</p>`).join('')}
         <details id="plan-rejected" class="gyo-panel mt-5"><summary class="cursor-pointer font-semibold">제외한 구성과 이유 · ${r.rejected.length}건</summary>
           <div id="plan-rows"></div></details>`}`;
+    import('./ai.mjs').then((m) => m.plansAi({ file, result, r, weekly, base: base.checked, semName: `${SEM_NAMES[r.sem][0]}학년 ${SEM_NAMES[r.sem][2]}학기`, esc, btn, btnGhost }));
     for (const button of result.querySelectorAll('[data-plan]')) button.onclick = async () => {
       const plan = r.picks.find((x) => x.rank === button.dataset.plan);
       button.disabled = true;
@@ -925,6 +929,7 @@ async function showCurriculumCheck() {
         <span class="ml-auto text-[#707070] group-open:rotate-180">${chevron}</span></summary><div class="bg-white">${[...done, ...refs].map(listRow).join('')}</div></details>
     </div><p class="mt-4 text-[12px] text-[#707070]">기준 숫자는 학점 기준 탭에서 고쳐요. 편제표를 고치면 점검도 바로 다시 해요.</p></section>`));
   document.getElementById('check-again').addEventListener('click', () => showCurriculumCheck());
+  import('./ai.mjs').then((m) => m.checkAi({ file: current.filePath, summary: c.summary, check: items, esc, btn, btnGhost }));
   document.querySelectorAll('.check-card').forEach((cd) => cd.addEventListener('click', (e) => {
     if (e.target.closest('a')) return;
     checkOpen = checkOpen === cd.dataset.key ? null : cd.dataset.key;
@@ -2001,7 +2006,7 @@ function route() {
     document.getElementById('check-update').onclick=checkUpdate;
   }
   else if (h === '#/settings/ai') import('./ai.mjs').then(({ openAi }) => { if (location.hash === h) openAi({ app, esc, btn, btnGhost, workHeader, banner, confirmBox }); });
-  else if (h === '#/settings/help') import('./help.mjs').then(({ openHelp }) => { if (location.hash === h) openHelp({ app, esc, btnGhost, workHeader, checkUpdate }); });
+  else if (h === '#/settings/help') import('./help.mjs').then(({ openHelp }) => { if (location.hash === h) openHelp({ app, esc, btn, btnGhost, workHeader, checkUpdate }); });
   else if (h in SOON) showSoon(SOON[h]);
   else showHome();
   pendingStudent = undefined;

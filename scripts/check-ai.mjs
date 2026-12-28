@@ -3,7 +3,10 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { launch, newWork, go, ok } from './check-helpers.mjs';
+
+const { makeCurriculumXlsx } = createRequire(import.meta.url)('./fixtures.js');
 
 const ctx = await launch('ai');
 const { page, tmp } = ctx;
@@ -38,7 +41,7 @@ try {
     await shot('meter');
     ok(`2a: 오른쪽 아래 사용량 "${(await page.locator('#ai-meter').innerText()).replace(/\s+/g, ' ')}" — 다른 화면에서도 보임`);
     await go(page, '#/settings/ai');
-    await page.locator(`#ai-model-${key}`).waitFor();
+    await page.locator(`#ai-model-${key}`).waitFor({ timeout: 60000 }); // 화면을 열 때 두 프로그램의 로그인 상태를 묻느라 늦을 수 있음
     await shot('ai-on');
     await page.click(`#ai-off-${key}`);
     await page.locator('#ai-off-dialog').waitFor();
@@ -72,6 +75,87 @@ try {
   await page.click('[data-topic="update"]');
   await page.locator('#help-version').filter({ hasText: /\d+\.\d+\.\d+/ }).waitFor();
   ok('3: 찾기(Ctrl K)로 도움말, 주제 12개, 도움말 찾기로 걸러 보기, 교점 업데이트에 지금 버전');
+
+  // 4: 편제표 점검 + AI로 풀어 보기 (시안 1·2번)
+  const xlsx = path.join(tmp, '편제표.xlsx');
+  await makeCurriculumXlsx(xlsx);
+  await go(page, '#/curriculum');
+  await ctx.queue([xlsx]);
+  await page.click('#curriculum-import');
+  await page.locator('#curriculum-table').waitFor();
+  await go(page, '#/curriculum/check');
+  await page.locator('#check-ai-link').waitFor(); // AI가 없으면 버튼 대신 'AI 연결하기 →'
+  if (key) {
+    fs.writeFileSync(path.join(tmp, 'userdata', 'ai.json'), JSON.stringify({ [key]: { on: true } }));
+    await go(page, '#/curriculum/standards');
+    await go(page, '#/curriculum/check');
+    await page.click('#check-ai');
+    const sent = await page.locator('#ai-send-text').innerText();
+    assert.match(sent, /\[학교 지정\][\s\S]*\[점검\] (미충족|지도 필요)/);
+    assert.doesNotMatch(sent, /\d{5,}/); // 학번처럼 보이는 숫자 없음
+    assert.match(await page.locator('#ai-send-dialog').innerText(), /학생 이름·학번·성적은 들어 있지 않아요/);
+    await shot('ai-send');
+    await page.click('#ai-send-cancel');
+    assert.equal(await page.locator('#check-ai-panel').count(), 0); // 취소하면 보내지 않음
+    await page.click('#check-ai');
+    await page.click('#ai-send-ok');
+    await page.locator('#check-ai-panel').waitFor();
+    await page.locator('#check-ai-panel').filter({ hasText: /으로 답했어요|한도|답하지 못했어요/ }).waitFor({ timeout: 180000 });
+    await shot('check-ai');
+    const items = await page.locator('#check-ai-body > div').count();
+    ok(`4: 점검 AI로 풀어 보기 — 보낼 내용 확인 창(취소하면 안 보냄), 오른쪽 AI 설명 ${items}개`);
+
+    // 5: 도움말 + AI에게 묻기 (시안 3번)
+    await go(page, '#/settings/help');
+    await page.locator('#help-ask-input').waitFor();
+    await page.fill('#help-ask-input', '교차 과목은 학점을 어떻게 세요?');
+    await page.click('#help-ask-form button[type=submit]');
+    assert.match(await page.locator('#ai-send-text').innerText(), /\[교점 도움말\][\s\S]*\[질문\]\s*교차 과목은 학점을 어떻게 세요\?/);
+    await page.click('#ai-send-ok');
+    await page.locator('#help-ask-answer').filter({ hasText: /으로 답했어요|한도|답하지 못했어요/ }).waitFor({ timeout: 180000 });
+    await shot('help-ask');
+    await page.click('[data-topic="start"]');
+    await page.locator('#help-ask-answer').waitFor(); // 주제를 바꿔도 마지막 답이 남음
+    ok('5: 도움말 AI에게 묻기 — 보낼 내용 확인 후 답, 주제를 바꿔도 남음');
+
+    // 6: 타임 추천 + AI 의견 (시안 5번)
+    await go(page, '#/curriculum/plans');
+    await page.locator('#plan-result .plan-card, #plan-result p').first().waitFor({ timeout: 60000 });
+    if (await page.locator('.plan-card').count()) {
+      await page.click('#plans-ai');
+      assert.match(await page.locator('#ai-send-text').innerText(), /\[A안\][\s\S]*학생 공강/);
+      await page.click('#ai-send-ok');
+      await page.locator('#plans-ai-panel').filter({ hasText: /으로 답했어요|한도|답하지 못했어요/ }).waitFor({ timeout: 180000 });
+      await shot('plans-ai');
+      ok('6: 타임 추천 AI 의견 — A·B·C안 숫자만 보내고 카드 아래 의견');
+    } else ok('6: 시험 편제표에 타임 구성안이 없어 AI 의견은 건너뜀');
+
+    // 7: 다른 양식 편제표 읽기 (시안 4번) — 가짜 예전 양식 엑셀
+    const old = path.join(tmp, '예전 편제표.xlsx');
+    const ExcelJS = createRequire(import.meta.url)('exceljs');
+    const book = new ExcelJS.Workbook();
+    const sh = book.addWorksheet('편제');
+    sh.addRow(['구분', '교과', '과목', '학점', '1-1', '1-2', '2-1', '2-2', '3-1', '3-2', '비고']);
+    for (const r of [['학교지정', '국어', '공통국어1', 4, 4], ['학교지정', '국어', '공통국어2', 4, '', 4], ['학교지정', '수학', '공통수학1', 4, 4], ['학교지정', '영어', '공통영어1', 4, 4],
+      ['2학년 선택(2과목, 8학점)', '과학', '물리학', 4, '', '', 4], ['2학년 선택(2과목, 8학점)', '과학', '화학', 4, '', '', 4], ['2학년 선택(2과목, 8학점)', '과학', '생명과학', 4, '', '', 4]]) sh.addRow(r);
+    await book.xlsx.writeFile(old);
+    await go(page, '#/curriculum');
+    await page.locator('#curriculum-ai').waitFor();
+    await ctx.queue([old]);
+    await page.click('#curriculum-ai');
+    assert.match(await page.locator('#ai-send-text').innerText(), /교점 편제표 JSON[\s\S]*\[파일 내용\][\s\S]*물리학/);
+    await page.click('#ai-send-ok');
+    await page.locator('#curriculum-ai-table, #curriculum-error').first().waitFor({ timeout: 300000 });
+    if (await page.locator('#curriculum-ai-table').count()) {
+      assert.match(await page.locator('#curriculum-ai-banner').innerText(), /아직 저장 안 됨/);
+      assert.match(await page.locator('#curriculum-ai-table').innerText(), /공통국어1[\s\S]*물리학/);
+      await shot('curriculum-ai');
+      await page.click('#curriculum-ai-save'); // 이미 편제표가 있어 묻는 창에는 '바꾸기'
+      await page.locator('#curriculum-table').waitFor();
+      assert.match(await page.locator('#curriculum-table').innerText(), /물리학/);
+      ok(`7: 다른 양식 편제표 읽기 — 보낼 내용 확인, 노란 칸 ${await page.locator('.ai-unsure').count()}개 미리 보기, 과목표에 저장`);
+    } else ok(`7: AI가 편제표를 읽지 못함 — 오류 안내 "${await page.locator('#curriculum-error').innerText()}"`);
+  } else ok('4: AI 연결하기 링크만 확인 (로그인된 AI 프로그램 없음)');
   console.log(`그림: ${tmp}`);
 } finally {
   await ctx.app.close();
