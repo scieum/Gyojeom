@@ -1,5 +1,7 @@
 ﻿// Public releases, newest first. Dates use Korea Standard Time. Keep history available offline.
 export const releases = [
+  { version: '0.6.4', date: '2026-12-29', title: '수강신청 학기별 올리기와 학교 유형별 기준 학점',
+    detail: '수강신청 결과를 1학기·2학기로 나눠 올리고 두 학기를 나란히 볼 수 있어요. 학생과목선택 내역 양식도 파일 하나로 읽어요. 자율고·특목고·특성화고·마이스터고 필수 이수 학점으로 점검하고, 2022 개정 전문 교과 과목을 쓸 수 있어요.' },
   { version: '0.6.3', date: '2026-12-29', title: '새 업데이트 안내 창과 성취도 환산 기본값',
     detail: '업데이트 안내를 교점 화면 안의 창으로 바꾸고 주요 내용을 목록으로 보여 줘요. 진급반 성취도 환산표에 기본값이 들어가고, 편제표가 없을 때 앞뒤 입학년도 편제표를 복사할 수 있어요.' },
   { version: '0.6.2', date: '2026-12-29', title: '학교 유형과 학생 쌍 한 번에 올리기',
