@@ -23,6 +23,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
   const loadText = (l) => `${l.total??l.hours} / ${l.standard ?? '—'}`;
   const loadClass = (l) => (l.standard == null ? '' : l.over > 0 ? 'over' : l.over === 0 ? 'full' : '');
   const newId = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const count = (s) => s.sections.length || s.planned || 0; // 분반 만들기 전이면 편제표 개설반수
 
   function showFailure(res){
     const box=$('tt-error');
@@ -77,7 +78,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
   }
 
   // ---------- 교과 담당 · 담임 (S68) ----------
-  function remain(s) { return s.sections.length - Object.values(takes()[s.key] ?? {}).reduce((a, b) => a + b, 0); }
+  function remain(s) { return count(s) - Object.values(takes()[s.key] ?? {}).reduce((a, b) => a + b, 0); }
   function ownLessons(cls, id) { return v.lessons.filter((l) => l.groups.length === 1 && l.groups[0] === cls && l.teachers.includes(id)); }
   function subjectsTab() {
     if (!v.subjects.length) return `<div class="tt-main"><p class="tt-sub">시간표에 넣을 과목이 없어요. 편제표를 넣고, 학년마다 분반을 먼저 만들어 주세요.</p>${problems(v.problems)}</div>`;
@@ -113,7 +114,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
   function categoryMain(cat, cats) {
     const subs = v.subjects.filter((s) => catOf(s) === cat).sort((a, b) => a.grade - b.grade);
     const ts = v.data.teachers.filter((t) => t.category === cat);
-    const total = subs.reduce((a, s) => a + s.sections.length, 0);
+    const total = subs.reduce((a, s) => a + count(s), 0);
     const left = subs.reduce((a, s) => a + Math.max(0, remain(s)), 0);
     const depts = [...new Set(subs.map((s) => s.dept).filter(Boolean))];
     const next = cats[cats.indexOf(cat) + 1];
@@ -123,16 +124,25 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
       <button type="button" id="tt-new-ok" class="${btnGhost}">더하기</button><button type="button" id="tt-new-cancel" class="${btnGhost}">취소</button></div>` : '';
     const mine = (p) => (subs.some((s) => p.includes(s.name)) || ts.some((t) => p.includes(t.name))) && !p.includes('맡을 교사가 없어요');
     return `<div class="tt-main"><div class="tt-top"><div class="tt-grow"><h2>${esc(short(cat))}</h2><p class="tt-sub">분반 ${total}개 · 남은 분반 ${left}개</p></div>
+      <label class="tt-sub" for="tt-count">교사 수</label><input id="tt-count" class="tt-input tt-count" inputmode="numeric" value="${ts.length || ''}"><span>명</span>
+      <button type="button" id="tt-auto" class="${btnGhost}">자동 채우기</button>
       <button type="button" id="tt-add" class="${btnGhost}">교사 더하기</button></div>${form}
+      ${ts.length ? '' : `<p class="tt-note">교사 수를 넣고 '자동 채우기'를 누르면 '${esc(short(cat))} 1·2·3' 교사를 만들고 분반을 시수가 고르게 나눠요. 이름과 기준 시수는 '교사·시수' 탭에서 고쳐요.</p>`}
       <table class="tt-table" id="tt-takes"><thead><tr><th>과목</th>${ts.map((t) => `<th class="c">${esc(t.name.replace(cat, '').trim() || t.name)}</th>`).join('')}<th class="c" style="width:56px">남음</th></tr></thead><tbody>
       ${subs.map((s) => {
         const r = remain(s);
-        return `<tr><td><b>${esc(s.name)}</b> <span class="tt-sub">${s.grade}학년 · ${s.sections.length}반</span></td>
+        return `<tr><td><b>${esc(s.name)}</b> <span class="tt-sub">${s.grade}학년 · ${count(s)}반</span>${s.sections.length ? '' : ' <span class="tt-tag">분반 만들기 전</span>'}</td>
           ${ts.map((t) => `<td class="c"><input class="tt-num" data-take="${esc(s.key)}" data-t="${esc(t.id)}" inputmode="numeric" placeholder=" " aria-label="${esc(s.name)} ${esc(t.name)} 분반 수" value="${takes()[s.key]?.[t.id] || ''}"></td>`).join('')}
           <td class="c ${r > 0 ? 'tt-warn' : r < 0 ? 'tt-bad' : ''}">${r || ''}</td></tr>`;
       }).join('')}
-      <tr><td class="tt-sub">주 시수 / 기준</td>${ts.map((t) => { const l = loadOf(t.id); return `<td class="c ${l.over > 0 ? 'tt-bad' : ''}">${loadText(l)}</td>`; }).join('')}<td></td></tr></tbody></table>
-      ${ts.length ? '' : '<p class="tt-sub">이 교과 교사가 아직 없어요. \'교사 더하기\'로 넣어 주세요.</p>'}
+      <tr><td class="tt-sub">주 시수 / 기준</td>${ts.map((t) => {
+        const l = loadOf(t.id);
+        // shortcut: 분반 만들기 전 과목에 미리 나눈 시수는 이 표에서만 더한다 (교사·시수 탭은 분반이 생긴 뒤 반영)
+        const early = v.subjects.filter((s) => !s.sections.length).reduce((a, s) => a + (takes()[s.key]?.[t.id] ?? 0) * (s.hours ?? 0), 0);
+        const hours = (l.total ?? l.hours) + early;
+        const over = l.standard != null && hours > l.standard;
+        return `<td class="c ${over ? 'tt-bad' : ''}">${hours} / ${l.standard ?? '—'}</td>`;
+      }).join('')}<td></td></tr></tbody></table>
       ${problems(v.problems.filter(mine))}
       ${next ? `<div class="tt-foot"><button type="button" class="${btnGhost}" data-pick-next="${esc(next)}">다음: ${esc(short(next))}</button></div>` : ''}</div>`;
   }
@@ -414,6 +424,16 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
       save({ takes: t });
     }, 'change');
     $('tt-add')?.addEventListener('click', () => { state.adding = true; draw(); $('tt-new-name')?.focus(); });
+    // 교사 수로 자동 채우기 (사용자 2026-12-29): 모자란 만큼 '사회 1'처럼 교사를 만들고, 이 교과 분반을 시수가 고르게 나눈다. 있던 교사는 지우지 않는다
+    $('tt-auto')?.addEventListener('click', () => {
+      const n = Number($('tt-count').value);
+      if (!Number.isInteger(n) || n < 1 || n > 50) { $('tt-error').hidden = false; $('tt-error').textContent = '교사 수는 1~50 사이 숫자로 넣어 주세요.'; $('tt-count').focus(); return; }
+      const cat = state.pick, have = v.data.teachers.filter((t) => t.category === cat);
+      const subs = v.subjects.filter((s) => catOf(s) === cat);
+      const depts = [...new Set(subs.map((s) => s.dept).filter(Boolean))];
+      const added = Array.from({ length: Math.max(0, n - have.length) }, (_, i) => ({ id: newId() + i, name: `${short(cat)} ${have.length + i + 1}`, category: cat, ...(depts.length === 1 ? { dept: depts[0] } : {}), standard: null }));
+      save({ teachers: [...v.data.teachers, ...added], autoFill: { ids: [...have, ...added].map((t) => t.id), subjects: subs.map((s) => ({ id: s.key, hours: s.hours ?? 1, count: count(s) })) } });
+    });
     $('tt-new-cancel')?.addEventListener('click', () => { state.adding = false; draw(); });
     $('tt-new-ok')?.addEventListener('click', () => {
       const name = $('tt-new-name').value.trim(), std = $('tt-new-standard').value.trim();

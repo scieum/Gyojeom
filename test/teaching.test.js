@@ -49,3 +49,14 @@ test('이동반(고정반 아님)은 담임 반을 따로 챙기지 않는다', 
   assert.deepEqual(owners(r, 'geo'), { D1: 'lee', D2: 'choi' });
   assert.match(r.problems[0], /2-2반 담임 최○○/);
 });
+
+test('교사 수로 자동 채우기: 분반 수는 그대로, 교사끼리 시수 차이는 분반 하나 시수 이하', () => {
+  const { autoFill } = require('../lib/teaching');
+  const subs = [{ id: '1:통합사회2', hours: 4, count: 8 }, { id: '1:한국사2', hours: 3, count: 8 }, { id: '2:세계사', hours: 4, count: 4 }, { id: '3:사회와 문화', hours: 4, count: 3 }];
+  const takes = autoFill(['a', 'b', 'c'], subs);
+  for (const s of subs) assert.equal(Object.values(takes[s.id]).reduce((x, y) => x + y, 0), s.count);
+  const load = { a: 0, b: 0, c: 0 };
+  for (const s of subs) for (const [t, n] of Object.entries(takes[s.id])) load[t] += n * s.hours;
+  assert.deepEqual(load, { a: 29, b: 29, c: 26 });
+  assert.deepEqual(autoFill(['a'], [{ id: 'x', hours: 2, count: 0 }]), { x: {} });
+});

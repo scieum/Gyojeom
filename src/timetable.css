@@ -160,3 +160,8 @@
 .tt-trials strong { float:right; color:#99600f; }
 .tt-trials strong.ok { color:#08745f; }
 .tt-trials p { margin:4px 0 0 15px; color:#495975; }
+
+/* 교사 수로 자동 채우기 (피그마 292:16374·292:16673) */
+.tt-count { width: 48px; text-align: center; }
+.tt-tag { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 8px; background: #f3f3f3; color: #707070; font-size: 12px; line-height: 18px; }
+.tt-note { margin: 0; font-size: 13px; line-height: 20px; color: #707070; }

@@ -68,3 +68,23 @@ test('학급 수를 모르면 알려 준다', () => {
   assert.match(tf.buildInput(dir, tf.newYear(2027), 1).problems[0], /2학년 학급 수를 몰라요/);
   assert.equal(tf.buildInput(dir, tf.newYear(2027), 1, [null, 2, null]).grades[0].classes.length, 2);
 });
+
+test('분반을 아직 안 만든 학년은 편제표 선택 과목을 개설반수만큼 미리 보여 주고, 미리 나눈 담당은 문제로 보지 않는다', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gyojeom-tt-'));
+  fs.writeFileSync(path.join(dir, '2026학년도_입학_편제표.gyojeom'), JSON.stringify({
+    format: 'gyojeom-curriculum', version: 1, entry_year: 2026, classes: 2, cca: [],
+    groups: [{ name: '2-1 A그룹', sem: 2, min: 1, max: 1, credits: 4 }],
+    subjects: [
+      { id: 1, area: '학교지정', category: '국어', type: '공통과목', name: '문학', note: '', credit: 4, sems: [0, 0, 4, 0, 0, 0] },
+      { id: 2, area: '학생선택', group: '2-1 A그룹', category: '사회(역사/도덕 포함)', type: '일반선택', name: '세계사', note: '', credit: 4, sems: [0, 0, 0, 0, 0, 0], classes: 3 },
+    ],
+  }));
+  const data = tf.openYear(dir, 2027);
+  data.teachers.push({ id: 'a', name: '사회 1', category: '사회(역사/도덕 포함)' });
+  data.terms[1].takes = { '2:세계사': { a: 3 } };
+  const built = tf.buildInput(dir, data, 1);
+  const world = built.subjects.find((s) => s.name === '세계사');
+  assert.deepEqual([world.planned, world.sections.length, world.hours, world.category], [3, 0, 4, '사회(역사/도덕 포함)']);
+  assert.ok(!built.problems.some((p) => p.includes('세계사')), built.problems.join(' / '));
+  assert.ok(!built.input.lessons.some((l) => l.name.includes('세계사'))); // 분반이 생기기 전에는 수업을 만들지 않는다
+});
