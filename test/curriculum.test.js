@@ -282,6 +282,9 @@ test('D8: 지난해 편제표 고르기 — 여러 해 목록, 함께 가져올 
   c.writeCurriculum(path.join(dir, '2024학년도_입학_편제표.gyojeom'), from);
   c.writeCurriculum(path.join(dir, '2025학년도_입학_편제표.gyojeom'), c.emptyCurriculum(2025));
   assert.deepEqual(c.listPreviousCurricula(dir, 2026).map((x) => [x.year, x.subjects]), [[2025, 0], [2024, 2]]);
+  // 2023 입학처럼 앞선 해가 없으면 뒤 해도 가까운 해부터 고른다 (370:19680)
+  assert.deepEqual(c.listPreviousCurricula(dir, 2023, true).map((x) => x.year), [2024, 2025]);
+  assert.deepEqual(c.listPreviousCurricula(dir, 2023).map((x) => x.year), []);
   const copy = c.copyCurriculum(from, 2026, { groups: false, details: false, cca: false });
   assert.deepEqual([copy.subjects.map((x) => x.name), copy.groups.length, copy.classes, copy.subjects[0].dept, copy.cca[0].sems.join()], [['공통국어1'], 0, undefined, undefined, '1,1,1,1,1,1']);
 });

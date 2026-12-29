@@ -810,7 +810,7 @@ handle('curriculum:year', (event, workFile, year) => {
   return { schoolYear, workYear: doc.work.school_year, grades: curriculum.yearView(path.dirname(workFile), schoolYear) };
 });
 
-// S21 편제표 시작: 빈 표 / 지난해(같은 폴더의 앞 입학년도) 편제표 복사
+// S21 편제표 시작: 빈 표 / 다른 학년(같은 폴더의 앞뒤 입학년도, 가까운 해부터) 편제표 복사
 handle('curriculum:start', (event, workFile, how, opts) => {
   const doc = w.readDoc(workFile);
   const file = curriculum.curriculumPath(workFile, doc.work);
@@ -829,19 +829,20 @@ handle('curriculum:start', (event, workFile, how, opts) => {
   }
   if (fs.existsSync(file)) return { error: '이미 편제표가 있어요. 과목표에서 고쳐 주세요.' };
   if (how === 'empty') { curriculum.writeCurriculum(file, curriculum.emptyCurriculum(entryYear)); return { ok: true }; }
-  // 지난해 편제표 고르기 창(피그마 161:16719)에서 고른 해와 함께 가져올 것. 고르지 않으면 가장 가까운 해를 모두
-  const list = curriculum.listPreviousCurricula(path.dirname(workFile), entryYear);
+  // 다른 학년 편제표 고르기 창(피그마 161:16719 · 370:19680)에서 고른 해와 함께 가져올 것. 고르지 않으면 가장 가까운 해를 모두. 뒤 해도 고를 수 있다
+  const list = curriculum.listPreviousCurricula(path.dirname(workFile), entryYear, true).filter((x) => x.subjects);
   const prev = opts?.year ? list.find((x) => x.year === Number(opts.year)) : list[0];
-  if (!prev) return { error: `작업 파일과 같은 폴더에 ${entryYear}학년도보다 앞선 입학년도 편제표가 없어요. 나이스 파일이나 빈 표로 시작해 주세요.` };
+  if (!prev) return { error: `작업 파일과 같은 폴더에 과목이 있는 다른 입학년도 편제표가 없어요. 나이스 파일이나 빈 표로 시작해 주세요.` };
   curriculum.writeCurriculum(file, curriculum.copyCurriculum(curriculum.readCurriculum(prev.file), entryYear, opts ?? {}));
   return { ok: true, from: prev.year };
 });
 handle('curriculum:previous', (event, workFile, includeLater = false) => {
   const doc = w.readDoc(workFile);
-  const rows = curriculum.listPreviousCurricula(path.dirname(workFile), curriculum.entryYearOf(doc.work), includeLater)
-    .map(({ year, subjects, changed }) => ({ year, subjects, changed }));
+  const rows = curriculum.listPreviousCurricula(path.dirname(workFile), curriculum.entryYearOf(doc.work), true)
+    .filter(x => x.subjects).map(({ year, subjects, changed }) => ({ year, subjects, changed })); // 앞뒤 해 모두, 가까운 해부터
   if (!includeLater) return rows;
-  return { rows: rows.filter(x => x.subjects), stamp: fileStamp(curriculum.curriculumPath(workFile, doc.work)) };
+  rows.sort((x, y) => y.year - x.year); // 있는 편제표 바꾸기(불러오기)는 예전처럼 최근 해부터
+  return { rows, stamp: fileStamp(curriculum.curriculumPath(workFile, doc.work)) };
 });
 
 // 편제표를 읽어 fn(cur)로 고치고(오류 목록을 돌려줌) 오류가 없으면 저장한다

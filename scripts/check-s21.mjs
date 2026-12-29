@@ -21,13 +21,15 @@ try {
   await go(page, '#/curriculum');
   await page.locator('#curriculum-copy').waitFor();
   // 피그마 161:16719: 지난해 편제표 고르기 창 — 여러 해 중 고르기 + 함께 가져올 것 3개
-  c.writeCurriculum(path.join(path.dirname(workFile), '2023학년도_입학_편제표.gyojeom'), c.emptyCurriculum(2023));
+  // 과목이 있는 앞뒤 해 편제표: 가까운 해부터, 같으면 앞선 해 (370:19680). 과목이 없는 편제표는 목록에서 뺀다
+  for (const year of [2023, 2026]) { const other = c.emptyCurriculum(year); c.upsertSubject(other, { area: '학교지정', category: '국어', type: '공통과목', name: '공통국어1', credit: 4, sems: [4, 0, 0, 0, 0, 0] }); c.writeCurriculum(path.join(path.dirname(workFile), `${year}학년도_입학_편제표.gyojeom`), other); }
+  c.writeCurriculum(path.join(path.dirname(workFile), '2022학년도_입학_편제표.gyojeom'), c.emptyCurriculum(2022));
   await go(page, '#/');
   await go(page, '#/curriculum');
   assert.match(await page.locator('#curriculum-copy').innerText(), /2024학년도 입학 복사/);
   await page.click('#curriculum-copy');
   await page.locator('#copy-dialog').waitFor();
-  assert.deepEqual(await page.locator('#copy-dialog .cm-year b').allInnerTexts().then((l) => l.map((t) => t.split(' · ')[0])), ['2024학년도 입학', '2023학년도 입학']);
+  assert.deepEqual(await page.locator('#copy-dialog .cm-year b').allInnerTexts().then((l) => l.map((t) => t.split(' · ')[0])), ['2024학년도 입학', '2026학년도 입학', '2023학년도 입학']);
   assert.deepEqual(await page.locator('#copy-dialog .cm-check input').evaluateAll((l) => l.map((x) => x.checked)), [true, false, true]);
   await page.click('#copy-cancel');
   await page.locator('#copy-dialog').waitFor({ state: 'detached' });
@@ -37,7 +39,7 @@ try {
   await page.click('#copy-confirm');
   await page.locator('#curriculum-table').waitFor();
   assert.deepEqual(await names(), ['공통국어1', '대수']);
-  ok('1: 지난해 편제표 고르기 창(2024·2023, 함께 가져올 것)에서 2024학년도 입학 편제표 복사로 시작');
+  ok('1: 다른 학년 편제표 고르기 창(가까운 해부터 2024·2026·2023, 빈 2022는 뺌, 함께 가져올 것)에서 2024학년도 입학 편제표 복사로 시작');
 
   // 피그마 159:9239: 과목표 아래 창체 칸에서 학기 합을 바로 고침 (자율·자치활동에서 늘림)
   await page.fill('.cca-total >> nth=2', '4');
