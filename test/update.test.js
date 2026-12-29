@@ -30,9 +30,11 @@ function fixture(t){
     },
     async choose(){state.asks++;return state.choice;},
     async install(file){assert.deepEqual(fs.readFileSync(file),sample);state.installs++;},
-    notify:event=>state.events.push(event)
+    notify:event=>state.events.push(event),
+    status:x=>state.pill.push(x.state+(x.state==='downloading'?x.percent:''))
   };
-  state.run=()=>createUpdater(opts)();
+  state.pill=[];
+  state.run=(...args)=>createUpdater(opts)(...args);
   return state;
 }
 test('버전 비교와 서명 검증',()=>{
@@ -82,4 +84,25 @@ test('잘못된 서명, 손상 또는 잘린 설치 파일은 실행하지 않�
   s.body=sample;
   await s.run();
   assert.equal(s.installs,1);
+});
+test('위쪽 [업데이트] 알약: 미뤄도 알약은 남고, 누르면 묻지 않고 받아 준비됨까지 알린다',async t=>{
+  const s=fixture(t);
+  await s.run();
+  assert.deepEqual([s.asks,s.installs,s.pill],[1,0,['available']]);
+  s.pill=[];
+  await s.run(false,true);
+  assert.deepEqual([s.asks,s.installs],[1,1]);
+  assert.deepEqual([s.pill[0],s.pill.at(-2),s.pill.at(-1)],['downloading0','downloading100','ready']);
+  // 다시 켜도 준비됨을 알린다 (다시 열기)
+  s.pill=[];
+  await s.run();
+  assert.deepEqual(s.pill,['ready']);
+});
+test('알약으로 받다가 실패하면 알약은 다시 [업데이트]',async t=>{
+  const s=fixture(t);
+  s.body=Buffer.alloc(99);
+  await s.run(false,true);
+  assert.equal(s.installs,0);
+  assert.equal(s.pill.at(-1),'available');
+  assert.ok(s.events.includes('failed'));
 });

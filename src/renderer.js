@@ -197,6 +197,7 @@ function renderHomeSide(side, hash) {
     <p id="side-note" class="mt-auto px-2 pb-1 text-[12px] text-gray-600">학생 자료는 이 PC에만 있어요</p>`;
   document.getElementById('side-open').addEventListener('click', pickAndOpen);
   ui.sidebar();
+  import('./update-pill.mjs').then((m) => m.paintUpdatePill()); // 새 버전 알림 알약
   side.hidden = false;
 }
 
@@ -258,8 +259,8 @@ async function renderSide(snapshot) {
     <div class="rail-head"><a href="#/" title="처음으로"><span class="gyo-logo">${appearance.art('icon', 32)}<img src="brand/logo.svg" alt="Gyojeom" width="150" height="32"></span></a>
       <button id="side-toggle" aria-controls="side"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4 4 8l4 4M13 4 9 8l4 4"/></svg></button></div>
     <div class="relative mb-2">
-      <button type="button" id="nav-work" aria-haspopup="menu" aria-expanded="false" aria-controls="work-menu" title="${esc(d.title)}" class="flex h-8 w-full items-center justify-between gap-1 rounded-lg px-2 text-left hover:bg-white/60">
-        <span class="truncate">${entry}학년도 입학 · ${esc(d.work.grade)}학년</span><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg></button>
+      <button type="button" id="nav-work" aria-haspopup="menu" aria-expanded="false" aria-controls="work-menu" title="${esc(d.title)}" class="flex h-8 w-full items-center justify-between gap-1 rounded-lg pl-2 pr-px text-left hover:bg-white/60">
+        <span class="truncate">${entry}학년도 입학 · ${esc(d.work.grade)}학년</span><svg class="shrink-0 text-[#707070]" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg></button>
       <div id="work-menu" role="menu" hidden class="absolute left-0 right-0 z-30 whitespace-nowrap mt-1 rounded-lg border border-[#e0e0e0] bg-white p-1 shadow-lg"></div>
     </div>
     <button type="button" id="search-open" class="mb-2 flex h-8 items-center justify-between rounded-lg px-2 text-[#707070] hover:bg-white/60">
@@ -270,6 +271,7 @@ async function renderSide(snapshot) {
     <a href="${nextHref}" id="nav-next" title="다음: ${esc(nextText)}" class="mt-auto flex h-8 shrink-0 items-center justify-between gap-2 rounded-lg px-2 text-[12px] text-[#262626] hover:bg-white/60"><span class="truncate">다음: ${esc(nextText)}</span><span class="text-[#707070]">→</span></a>
     <p id="save-state" class="mt-2 flex h-[25px] shrink-0 items-center gap-1 px-2 text-[12px] text-gray-600" title="고칠 때마다 작업 파일에 바로 저장해요"><span class="inline-block h-1.5 w-1.5 rounded-full bg-[#2f9e44] align-middle" aria-hidden="true"></span><span class="save-label"> 저장됨</span></p>`;
   ui.sidebar();
+  import('./update-pill.mjs').then((m) => m.paintUpdatePill()); // 새 버전 알림 알약
   side.hidden = false;
   import('./ai.mjs').then((m) => m.paintSideJob(current?.filePath)); // AI가 편제표를 읽는 중·다 읽음 상자
   // 작업 고르기: 최근 작업 목록에서 바로 바꾸기
@@ -516,7 +518,7 @@ async function showCurriculum(error, edit) {
     ${edit ? '' : more.askBanner(s)}
     <div id="curriculum-scroll" class="min-h-0 flex-1 overflow-y-auto">
       <table id="curriculum-table" class="gyo-grid w-full table-fixed whitespace-nowrap">
-        <colgroup><col class="w-[72px]"><col class="w-[80px]"><col class="w-[88px]"><col class="w-[36px]"><col class="cur-subj"><col class="w-[48px]">${'<col class="w-[48px]">'.repeat(6)}<col class="cur-tail w-[12px]"></colgroup>
+        <colgroup><col class="w-[72px]"><col class="w-[80px]"><col class="w-[88px]"><col class="w-[36px]"><col class="cur-subj"><col class="w-[48px]">${'<col class="cur-sem w-[48px]">'.repeat(6)}<col class="cur-tail w-[12px]"></colgroup>
         <thead><tr><th class="pl-4 text-left">구분</th><th class="pl-2 text-left">그룹</th>
           <th class="pl-2 text-left"><button type="button" id="sort-category" aria-pressed="${curriculumSort === 'category'}" class="${curriculumSort === 'category' ? 'text-[#141414]' : ''}">교과(군)</button></th>
           <th class="text-left">유형</th><th class="pl-2 text-left">과목</th><th>학점</th>
@@ -673,8 +675,8 @@ async function showCurriculumGroups(notice) {
   const schoolSum = `${school.length}과목 · ${school.reduce((a, x) => a + x.sems[sem], 0)}학점`;
   const chips = `<div id="groups-sems" class="flex h-7 gap-2">${SEM_NAMES.map((n, i) => `<button type="button" data-sem="${i}" aria-pressed="${i === sem}" class="groups-sem h-7 rounded-lg px-[10px] text-[13px] ${i === sem ? 'bg-[#f3f3f3] font-semibold' : 'border border-[#e0e0e0]'}">${n}${perSem[i] ? ` <span class="font-normal text-[#707070]">${perSem[i]}</span>` : ''}</button>`).join('')}</div>`;
   const box = (v) => `<span class="gyo-gbox">${esc(v)}</span>`;
-  const head = `<thead><tr><th class="pl-4 text-left">과목</th><th class="w-12">학점</th><th class="w-16">개설반수</th><th class="g-dept w-[92px] pl-1 pr-4">담당교과</th></tr></thead>`;
-  const viewRow = (x, credit, classes) => `<tr><td class="pl-4">${esc(x.name)}</td><td class="text-center">${credit}</td><td class="text-center">${classes ?? ''}</td><td class="pl-1 pr-4 text-center text-[#707070]">${esc(dept(x))}</td></tr>`;
+  const head = `<thead><tr><th class="pl-4 text-left">과목</th><th class="g-dept w-[92px] pl-1 text-left">담당교과</th><th class="w-12">학점</th><th class="w-20 pr-4">개설반수</th></tr></thead>`;
+  const viewRow = (x, credit, classes) => `<tr><td class="pl-4">${esc(x.name)}</td><td class="pl-1 text-[#707070]">${esc(dept(x))}</td><td class="text-center">${credit}</td><td class="pr-4 text-center">${classes ?? ''}</td></tr>`;
   // 기본(보기) 카드
   const schoolView = `<div id="groups-school" class="gyo-gcard" data-open="school">
       <div class="flex h-[53px] items-center px-4"><h2 class="text-[14px]">학교 지정</h2><span class="ml-auto text-[12px] text-[#707070]">${schoolSum}</span></div>
@@ -1012,7 +1014,7 @@ async function showCurriculumStandards(notice) {
   const num = (cls, v, extra = '') => `<input class="${cls} block w-16 text-right" value="${esc(v ?? '')}" ${extra}>`;
   const sum = (list) => list.reduce((a, n) => a + n, 0);
   const section = (title, html, note = '') => `<div class="mt-6 border-t border-[#e0e0e0] pt-6"><h2 class="mb-1">${title}</h2>${note ? `<p class="mb-3 text-[#707070]">${note}</p>` : ''}${html}</div>`;
-  const semHead = (first, last = '합계') => `<thead><tr class="border-b text-left"><th class="py-1">${first}</th>${SEM_NAMES.map((n) => `<th class="px-2 text-right">${n}</th>`).join('')}<th class="px-2 text-right">${last}</th></tr></thead>`;
+  const semHead = (first, last = '합계') => `<thead><tr class="border-b text-left"><th class="py-1">${first}</th>${SEM_NAMES.map((n) => `<th class="px-2 text-center">${n}</th>`).join('')}<th class="px-2 text-center">${last}</th></tr></thead>`;
   const body = !s
     ? `<div id="standards-empty" class="gyo-panel gyo-note">${appearance.art('upload')}<div><p class="mb-1 font-semibold">${c.entryYear}학년도 입학 편제표가 아직 없어요.</p>
         <a href="#/curriculum" class="text-[#4c6ef5] hover:underline">과목표에서 시작하기</a></div></div>`
@@ -1023,11 +1025,11 @@ async function showCurriculumStandards(notice) {
       <h2 class="mb-2">학기별 학점 합계</h2>
       <table id="sem-totals" class="w-full text-sm">${semHead('구분')}
         <tbody>${[['교과', s.totals], ['창체', s.ccaTotals], ['계', s.totals.map((n, i) => n + s.ccaTotals[i])]].map(([name, list]) =>
-          `<tr class="border-b ${name === '계' ? 'font-semibold' : ''}"><td class="py-1">${name}</td>${list.map((n) => `<td class="px-2 text-right">${n}</td>`).join('')}<td class="px-2 text-right font-semibold">${sum(list)}</td></tr>`).join('')}</tbody>
+          `<tr class="border-b ${name === '계' ? 'font-semibold' : ''}"><td class="py-1">${name}</td>${list.map((n) => `<td class="px-2 text-center">${n}</td>`).join('')}<td class="px-2 text-center font-semibold">${sum(list)}</td></tr>`).join('')}</tbody>
       </table>
       <p class="mt-2 text-[#707070]">기준: 교과 ${st.subject} · 창체 ${st.cca} · 총 ${st.total}학점 이상. 맞는지 따져 보기는 점검에서 해요.</p>
       ${section('창체 학기별 시수', `<table id="cca-table" class="w-full text-sm">${semHead('활동')}
-        <tbody>${s.cca.map((r) => `<tr class="cca-row border-b"><td class="py-1 pr-2">${esc(r.name)}</td>${r.sems.map((n) => `<td class="px-2">${num('cca-sem', n || '')}</td>`).join('')}<td class="px-2 text-right">${r.credit}</td></tr>`).join('')}</tbody>
+        <tbody>${s.cca.map((r) => `<tr class="cca-row border-b"><td class="py-1 pr-2">${esc(r.name)}</td>${r.sems.map((n) => `<td class="px-2"><input class="cca-sem mx-auto block w-16 text-center" value="${esc(n || '')}"></td>`).join('')}<td class="px-2 text-center">${r.credit}</td></tr>`).join('')}</tbody>
         </table>`, '학기마다 창체 합은 9 이하로 넣어요.')}
       ${section('기준 학점', `<div class="flex flex-wrap gap-6">
         ${[['total', '총 이수', st.total], ['subject', '교과', st.subject], ['cca', '창체', st.cca], ['kme_max', '국·수·영 합 상한', st.kme_max]].map(([k, label, v]) =>

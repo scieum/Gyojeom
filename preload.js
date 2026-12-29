@@ -4,6 +4,10 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 contextBridge.exposeInMainWorld('gyojeom', {
   setCharacterColor: (color) => ipcRenderer.send('character:color', color),
   checkUpdate: () => ipcRenderer.invoke('update:check'),
+  updateState: () => ipcRenderer.invoke('update:state'), // 위쪽 [업데이트] 알약: 지금 상태
+  onUpdateState: (cb) => ipcRenderer.on('update:state', (_e, state) => cb(state)),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  restartUpdate: () => ipcRenderer.invoke('update:restart'),
   appVersion: () => ipcRenderer.invoke('app:version'),
   openDetails: () => ipcRenderer.invoke('app:openDetails'),
   ai: (action, ...args) => ipcRenderer.invoke(`ai:${action}`, ...args), // status · set · login · cancel · install · ask · ping · usage · refresh

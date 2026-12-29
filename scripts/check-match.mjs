@@ -454,7 +454,37 @@ const CASES = [
     },
     async after(ctx) { await promoteSlow(ctx, 0); if (await ctx.page.locator('#side.compact').count()) await ctx.page.click('#side-toggle'); await go(ctx.page, '#/promote/scores'); },
   },
+  // 피그마 348:22692 위쪽 [업데이트] 알약: 개발 실행에서는 새 버전을 안 받으니 메인에서 상태만 보내 찍는다. 로고~작업 고르기 줄만 본다
+  ...[['update-available', { state: 'available', version: '0.6.1' }], ['update-downloading', { state: 'downloading', version: '0.6.1', percent: 42 }],
+    ['update-ready', { state: 'ready', version: '0.6.1' }]].map(([name, state]) => ({
+    name, ref: name + '.png', max: 0.021, region: { x: 0, y: 0, width: 180, height: 120 },
+    async setup(ctx) {
+      if (!current) await CASES[0].setup(ctx);
+      fs.writeFileSync(path.join(path.dirname(current), '2026학년도_입학_편제표.gyojeom'), JSON.stringify(groupsFixture()));
+      await go(ctx.page, '#/curriculum/groups');
+      await ctx.page.locator('#groups-list').waitFor();
+      await updateSend(ctx, state);
+      await ctx.page.locator('#update-pill').waitFor();
+      await ctx.page.mouse.move(500, 715);
+    },
+    async after(ctx) { await updateSend(ctx, null); },
+  })),
+  {
+    name: 'update-compact', ref: 'update-compact.png', max: 0.021, region: { x: 0, y: 0, width: 48, height: 160 },
+    async setup(ctx) {
+      if (!current) await CASES[0].setup(ctx);
+      await go(ctx.page, '#/curriculum');
+      await ctx.page.locator('#curriculum-table').waitFor();
+      if (!(await ctx.page.locator('#side.compact').count())) await ctx.page.click('#side-toggle');
+      await updateSend(ctx, { state: 'available', version: '0.6.1' });
+      await ctx.page.locator('#update-pill').waitFor();
+      await ctx.page.mouse.move(500, 715);
+    },
+    async after(ctx) { await updateSend(ctx, null); if (await ctx.page.locator('#side.compact').count()) await ctx.page.click('#side-toggle'); },
+  },
 ];
+
+const updateSend = (ctx, state) => ctx.app.evaluate(({ BrowserWindow }, s) => BrowserWindow.getAllWindows()[0].webContents.send('update:state', s), state);
 
 // 진급반: 2027학년도 3학년 작업 (2학년 성적을 올림)
 async function promoteWork(ctx) {

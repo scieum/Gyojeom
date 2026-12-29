@@ -144,9 +144,9 @@ body.ai-meter-on .gyo-full { height: calc(100vh - 46px); }
 #curriculum-table tr.subj-row:hover > td:not([rowspan]) { background: #f5f7ff; }
 #curriculum-table tr.subj-row:hover .row-tools button { color: #707070; }
 #curriculum-table .row-tools button:hover { color: #141414; }
-@container (min-width: 900px) { #curriculum-table col.cur-subj { width: 280px; } #curriculum-table col.cur-tail { width: auto; } }
+@container (min-width: 900px) { #curriculum-table col.cur-subj { width: 280px; } #curriculum-table col.cur-sem { width: 72px; } #curriculum-table col.cur-tail { width: auto; } }
 .cur-foot { container-type: inline-size; }
-@container (min-width: 900px) { .cur-foot > span:first-child { flex: 0 0 604px; } } /* 아래 두 줄 숫자를 표의 학기 칸 아래에 (구분~학점 칸 합 604) */
+@container (min-width: 900px) { .cur-foot > span:first-child { flex: 0 0 604px; } .cur-foot .sem-total, .cur-foot .cm-cca-cell { width: 64px; } .cur-foot input.cca-total { margin: 0 auto; } } /* 아래 두 줄 숫자를 표의 학기 칸 아래에 (구분~학점 칸 합 604) */
 .gyo-gcard { container-type: inline-size; }
 @container (min-width: 480px) { .gyo-gtable th.g-dept { width: 136px; } } /* '제2외국어/한문'이 한 줄에 */
 .gyo-gcard[data-open] { cursor: pointer; }
@@ -183,3 +183,15 @@ body.ai-meter-on .gyo-full { height: calc(100vh - 46px); }
 #app .gyo-ytable tr { border: 0; }
 #app .gyo-ytable { border-collapse: separate; border-spacing: 0; } /* 시안처럼 줄 선을 줄 안에 둔다 (합치면 다음 줄 글자가 1px 내려감) */
 #app .gyo-ytable .year-area, #app .gyo-ytable .year-group { font-size: 12px; font-weight: 600; line-height: 16.8px; } /* 시안: 12 · 600 · 줄 140% */
+
+/* 새 버전 알림 알약 (피그마 348:22692): 로고 줄 바로 아래, 접으면 파란 동그라미 */
+#side .update-row { display: flex; flex: none; align-items: center; gap: 8px; height: 28px; padding-left: 8px; margin-bottom: 8px; }
+#side .update-pill { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 12px; background: #edf2ff; color: #4c6ef5; font-size: 12px; font-weight: 600; white-space: nowrap; }
+#side .update-pill:hover:not(:disabled) { background: #dbe4ff; }
+#side .update-pill[data-state="downloading"] { background: #f3f3f3; color: #707070; }
+#side .update-pill svg { display: none; }
+#side .update-ver { font-size: 12px; color: #707070; white-space: nowrap; }
+#side.compact .update-row { height: 32px; padding: 0; justify-content: center; }
+#side.compact :is(.update-ver, .update-label) { display: none; }
+#side.compact .update-pill { width: 32px; height: 32px; padding: 0; border-radius: 16px; justify-content: center; }
+#side.compact .update-pill svg { display: block; }
