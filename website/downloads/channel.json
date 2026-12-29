@@ -1,4 +1,4 @@
 {
-  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.6.5\",\"bytes\":120541409,\"sha256\":\"fa10ceeeb60ab17b8b233f3eff86107a5212afd3238fac0f7fb545a94dfdf78b\",\"notes\":\"교점 안에서 새 버전을 받을 때 늘 실패하던 문제를 고쳤어요\\n업데이트가 멈추면 받다가 멈췄는지 설치가 안 됐는지와 해 볼 일을 교점 화면 안의 창으로 알려 줘요\\n실패 창에서 바로 다시 시도하거나 다운로드 페이지를 열 수 있어요\\n수강신청 결과에서 과목명 아래 단위(학점) 줄과 성명/단위 칸이 있는 양식도 읽어요\"}",
-  "signature": "NzCSkO+iOCvZ7XhPr4JwdLdkijKOhIikqRUhjbBYCz/NLIt30wpeuWwPlJ6RWh2pr9l/5O7tPZ08QtCHsPqCCA=="
+  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.6.6\",\"bytes\":120500192,\"sha256\":\"8dd79363aa1e33e4c67e5b1657557650f2b7c24fc21d5415b20a658d190b6533\",\"notes\":\"이름 칸이 성명·이름·name, 학점 줄이 학점·단위여도 수강신청 결과를 읽어요\\n학번이 학년·반·번호로 나뉜 파일, 압핀 내보내기, 학생과목선택 내역도 그대로 읽어요\\n√·◎ 표시나 A~F 타임 글자로 신청을 적어도 읽고, 배정·신청 수 칸은 과목으로 읽지 않아요\\n수강신청 결과 화면에서 교점 양식을 받을 수 있어요\"}",
+  "signature": "Zzcc+WsodXdqQT8z+hJZ2vA12wr9oVh2k0n2trw6NPo9Lf1BNv+yD4NaPSOdv+/3lkHO2CNYyzc5uvmdhvcvAg=="
 }
