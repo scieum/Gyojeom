@@ -187,3 +187,76 @@ button.ex-card:hover { border-color:#adadad; }
 .ex-pages { display:flex; justify-content:center; align-items:center; gap:8px; margin-top:12px; color:#707070; font-size:12px; }
 .ex-pages button { width:20px; color:#707070; }
 .ex-pages button:disabled { visibility:hidden; }
+
+/* 겹침 자세히 (피그마 164:12210): 겹친 칸을 누르면 오른쪽 280 칸에 명단과 고치는 방법 */
+#schedule.ex-side { position:relative; padding-right:296px; }
+#ex-clash-panel { position:absolute; top:-16px; right:-24px; width:280px; height:calc(100vh - 66px); display:flex; flex-direction:column; padding:16px; border-left:1px solid #e0e0e0; background:#fff; overflow:auto; }
+#ex-clash-panel header { display:flex; justify-content:space-between; align-items:center; }
+#ex-clash-panel h2 { font-size:17px; }
+#ex-clash-panel > p { margin-top:4px; font-size:12px; }
+#ex-clash-panel ul { margin:12px 0 20px; }
+#ex-clash-panel li { display:flex; justify-content:space-between; align-items:center; height:28px; border-bottom:1px solid #e0e0e0; font-size:13px; }
+#ex-clash-panel li .ex-gray { font-size:12px; }
+#ex-clash-panel h3 { margin-bottom:8px; font-size:12px; font-weight:600; color:#707070; }
+.ex-fix { display:block; width:100%; margin-bottom:12px; padding:10px 12px; border:1px solid #e0e0e0; border-radius:8px; text-align:left; }
+.ex-fix b { display:block; font-size:13px; }
+.ex-fix span { font-size:12px; color:#707070; }
+.ex-fix[aria-pressed=true] { border-color:#4c6ef5; }
+#ex-fix-go { justify-content:center; width:100%; margin-top:auto; }
+#ex-matrix .ex-clash-on { background:#fff0f0; box-shadow:inset 0 0 0 1px #e03131; }
+#ex-matrix .ex-clash-on .ex-cellhead strong { color:#e03131; }
+
+/* 고사실 배정: 과목 한 덩어리 옮기기 (164:12468) · 자리 넘침 띠 (164:12745) */
+.ex-bad { color:#e03131; }
+.ex-band { display:flex; align-items:center; gap:8px; margin-bottom:16px; }
+.ex-band p { flex:1; padding:10px 12px; border-radius:8px; background:#fff0f0; color:#e03131; font-size:13px; }
+#app .ex-band button { border:0; background:#f3f3f3; font-weight:700; }
+.ex-card [data-pick] { cursor:grab; }
+.ex-card small { display:none; margin-top:8px; font-size:12px; color:#adadad; }
+.ex-card.ex-target small { display:block; }
+.ex-idle.ex-target > p { display:none; }
+.ex-card.ex-target { cursor:pointer; }
+.ex-card.ex-target:hover, .ex-card.ex-drop-on { border:2px solid #4c6ef5; padding:11px 15px; }
+.ex-card.ex-source [data-pick] { margin:6px -4px 0; padding:0 4px; border-radius:4px; background:#f3f3f3; }
+.ex-card.ex-source [data-pick] span { color:#adadad; }
+
+/* 출석부: 결시생 표시 단추 · 전체 인쇄 미리보기 (165:12830) */
+#app #ex-absent-open { justify-content:center; width:100%; margin-bottom:8px; border:0; color:#4c6ef5; }
+.ex-roster aside > .ex-seg { display:flex; }
+.ex-roster aside > .ex-seg button { flex:1; }
+#app .ex-roster #ex-print-at { width:100%; height:32px; margin:8px 0; font-size:13px; }
+#ex-print-list { flex:1; overflow:auto; }
+.ex-check { display:flex; align-items:center; gap:8px; height:36px; padding:0 4px; font-size:13px; }
+.ex-check span + span { margin-left:auto; font-size:12px; }
+.ex-check.ex-idle { color:#adadad; }
+.ex-check input, .ex-absent input[type=checkbox] { width:16px; height:16px; accent-color:#141414; }
+.ex-roster[data-mode=print] .ex-paperbox { background:#fff; }
+#ex-thumbs { display:grid; grid-template-columns:repeat(4,118px); gap:16px; justify-content:center; }
+.ex-thumb { display:flex; flex-direction:column; align-items:center; gap:8px; font-size:12px; color:#707070; }
+.ex-thumb > span { max-width:134px; text-align:center; }
+.ex-mini { width:118px; height:188px; overflow:hidden; background:#fff; border:1px solid #e0e0e0; }
+.ex-mini > article { width:466px; border:0; transform:scale(.253); transform-origin:0 0; }
+.ex-thumb:hover .ex-mini { border-color:#4c6ef5; }
+
+/* 결시생 표시 (165:13439): 표 + 아래 합계 줄 */
+.ex-absent:not([hidden]) { display:flex; flex-direction:column; margin:-16px -24px 0; height:calc(100vh - 66px); }
+.ex-absent > .ex-bar { margin:0; padding:12px 16px; }
+#app #ex-absent-slot { width:240px; height:32px; font-size:13px; }
+.ex-absent .ex-chips { min-width:0; overflow-x:auto; }
+.ex-absent .ex-chips button { white-space:nowrap; }
+.ex-absent table { width:100%; border-collapse:collapse; font-size:13px; }
+#app .ex-absent th { position:sticky; top:0; height:36px; padding:0 16px; background:#f3f3f3; font-size:12px; font-weight:400; color:#707070; text-align:left; }
+#app .ex-absent td { height:36px; padding:0 16px; border-bottom:1px solid #e0e0e0; }
+#app .ex-absent :is(th,td):first-child { width:64px; text-align:right; }
+#app .ex-absent :is(th,td):nth-child(2) { width:72px; }
+#app .ex-absent :is(th,td):nth-child(4) { width:120px; }
+#app .ex-absent :is(th,td):nth-child(5) { width:64px; }
+#app .ex-absent :is(th,td):nth-child(6) { width:200px; }
+.ex-absent tr.ex-absent-on { background:#fff8e6; }
+.ex-absent select { width:100%; height:28px; padding:0 8px; border:0; border-radius:8px; background:#f0f0f0; }
+#schedule.ex-side #ex-matrix { overflow-x:auto; }
+#schedule.ex-side #ex-matrix table { min-width:560px; }
+.ex-course > span { white-space:nowrap; }
+.ex-roster aside > .ex-seg button { padding:0 6px; white-space:nowrap; }
+.ex-absent .ex-chips { flex:1; scrollbar-width:none; }
+.ex-absent > .ex-bar > .ex-gray { flex:none; }

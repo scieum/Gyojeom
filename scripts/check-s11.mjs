@@ -88,6 +88,18 @@ try {
   await page.screenshot({ path: path.join(tmp, 's11.png'), fullPage: true });
   ok('3: 다시 저장하면 덮어쓸지 묻고, 학과 값은 작업 파일에 남음');
 
+  // 4) 쓸 수 없는 폴더면 제목에 이유, 아래에 고른 폴더와 할 일 (피그마 '저장 실패' 161:15476). 쓰기 실패는 가짜로 만든다
+  await ctx.app.evaluate(() => { const ex = process.mainModule.require('./lib/export'); ex.__write = ex.writeNeis; ex.writeNeis = async () => { throw Object.assign(new Error('x'), { code: 'EPERM' }); }; });
+  await queue([out], [0]);
+  await page.click('#x-neis');
+  await page.click('#neis-save');
+  await page.locator('#export-error').waitFor();
+  assert.match(await page.locator('#export-error b').innerText(), /저장하지 못했어요 · 이 폴더에 쓸 수 없어요/);
+  assert.equal(await page.locator('#export-error p').innerText(), out + ' · 다른 폴더를 골라 주세요');
+  assert.equal(await page.locator('#export-retry').count(), 1);
+  await ctx.app.evaluate(() => { const ex = process.mainModule.require('./lib/export'); ex.writeNeis = ex.__write; });
+  ok('4: 저장 실패 때 이유와 폴더를 나눠 보여 줌');
+
   console.log(`\nS11 파일 만들기까지 통과. 나이스에 실제로 올려 보는 것은 직접 확인해야 해요. 화면 캡처: ${path.join(tmp, 's11.png')}`);
 } finally {
   await ctx.app.close();

@@ -81,14 +81,62 @@ export async function mount({ app, path, esc, btn, btnGhost, v, state, hash, ref
     for (const x of v.result?.placed ?? []) { const l = byId.get(x.lesson); if (l && v.data.roomOf[keyOf(l)] === state.room) cells[x.period]?.[x.day]?.push(l); }
     const over = cells.flat().filter((c) => c.length > cap).length;
     const teacher = (id) => v.data.teachers.find((t) => t.id === id)?.name ?? '';
+    const at = state.roomSlot, here = at ? cells[at.period]?.[at.day] ?? [] : [];
+    const sel = (d, p) => (at?.day === d && at?.period === p ? 'tt-selected' : '');
     box.innerHTML = `<div class="tt-main"><div class="tt-top"><select id="tt-room" class="tt-select" aria-label="특별실">${rooms.map(([n, c]) => `<option value="${esc(n)}" ${n === state.room ? 'selected' : ''}>${esc(n)} · ${c}개</option>`).join('')}</select>
       ${over ? `<span class="tt-dot">겹침 ${over}곳</span>` : '<span class="tt-sub">겹침 없음</span>'}<span class="tt-grow"></span><span class="tt-sub">칸마다 쓰는 반 수</span></div>
-      ${v.result ? grid(cells, (ls) => (!ls.length ? '<td></td>' : ls.length > cap
-        ? `<td class="tt-clash tt-over"><b>${ls.length}반 · ${cap}개뿐</b><span>${esc(ls.map((l) => `${subjectOf(l)} ${l.groups[0]}`).join(' · '))}</span></td>`
-        : `<td>${ls.map((l) => `<b>${esc(subjectOf(l))}</b><span>${esc([l.groups.length === 1 ? l.groups[0] : '', ...l.teachers.map(teacher)].filter(Boolean).join(' · '))}</span>`).join('')}</td>`)) : noResult}
-      <p class="tt-sub">겹친 칸은 '학급별' 탭에서 수업 칸을 눌러 다른 칸으로 옮길 수 있어요.</p></div>`;
-    $('tt-room').addEventListener('change', (e) => { state.room = e.target.value; mount({ app, path, esc, btn, btnGhost, v, state, hash, refresh }); });
+      ${v.result ? grid(cells, (ls, d, p) => (!ls.length ? `<td data-rslot="${d},${p}" class="${sel(d, p)}"></td>` : ls.length > cap
+        ? `<td data-rslot="${d},${p}" tabindex="0" class="tt-clash tt-over ${sel(d, p)}"><b>${ls.length}반 · ${cap}개뿐</b><span>${esc(ls.map((l) => `${subjectOf(l)} ${l.groups[0]}`).join(' · '))}</span></td>`
+        : `<td data-rslot="${d},${p}" tabindex="0" class="${sel(d, p)}">${ls.map((l) => `<b>${esc(subjectOf(l))}</b><span>${esc([l.groups.length === 1 ? l.groups[0] : '', ...l.teachers.map(teacher)].filter(Boolean).join(' · '))}</span>`).join('')}</td>`)) : noResult}</div>
+      ${v.result ? roomPanel() : ''}`;
+    const again = () => mount({ app, path, esc, btn, btnGhost, v, state, hash, refresh });
+    $('tt-room').addEventListener('change', (e) => { state.room = e.target.value; state.roomSlot = null; again(); });
+    app.querySelectorAll('[data-rslot]').forEach((n) => {
+      const pick = () => { const [day, period] = n.dataset.rslot.split(',').map(Number); state.roomSlot = { day, period }; state.roomPick = null; again(); };
+      n.addEventListener('click', pick);
+      n.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+    });
+    app.querySelectorAll('[data-rpick]').forEach((n) => n.addEventListener('click', () => { state.roomPick = n.dataset.rpick; again(); }));
+    if (here.length) findTargets();
     return;
+
+    // 피그마 164:11927 오른쪽 칸: 고른 칸에서 이 교실을 쓰는 반, 옮길 수업 하나와 옮길 수 있는 칸
+    function roomPanel() {
+      const level = { hard: '꼭 지킴', soft: '되도록', off: '끔' }[v.data.rules.strength?.rooms ?? 'hard'];
+      if (!at) return `<aside class="tt-detail" id="tt-room-detail"><h2>${esc(state.room)}</h2><p class="tt-sub">칸을 누르면 그 시간에 쓰는 반과, 수업을 옮길 수 있는 칸을 보여 줘요.</p></aside>`;
+      if (!here.some((l) => l.id === state.roomPick)) state.roomPick = here.at(-1)?.id ?? null;
+      const picked = here.find((l) => l.id === state.roomPick);
+      const who = (l) => [l.groups.length === 1 ? `${l.groups[0]}반` : `${l.groups[0].split('-')[0]}학년 이동반`, ...l.teachers.map(teacher)].filter(Boolean).join(' · ');
+      return `<aside class="tt-detail" id="tt-room-detail"><div><h2>${DAYS[at.day]} ${at.period + 1}교시 · ${esc(state.room)}</h2><p class="tt-sub">조건: 특별실 (${level})</p></div>
+        ${here.length > cap ? `<p class="tt-error">${esc(state.room)}은(는) ${cap}개인데 ${here.length}반이 같은 시간에 써요.</p>` : ''}
+        <div><p class="tt-label">이 시간에 쓰는 반</p>${here.length ? here.map((l) => `<button type="button" class="tt-line ${l === picked ? 'on' : ''}" data-rpick="${esc(l.id)}" aria-pressed="${l === picked}"><b>${esc(subjectOf(l))}</b><span class="tt-sub">${esc(who(l))}</span></button>`).join('') : '<p class="tt-sub">이 시간에는 쓰는 반이 없어요.</p>'}</div>
+        ${picked ? `<div><p class="tt-label">${esc(subjectOf(picked))}${picked.groups.length === 1 ? ' ' + esc(picked.groups[0]) : ''}을(를) 옮길 칸</p><div id="tt-room-targets" class="tt-targets"><p class="tt-sub">옮길 수 있는 칸을 찾고 있어요…</p></div></div>
+        <button type="button" id="tt-room-move" class="${btn} tt-foot" disabled>옮길 칸을 골라 주세요</button>` : ''}</aside>`;
+    }
+    async function findTargets() {
+      const r = v.result, list = $('tt-room-targets');
+      if (!list) return;
+      if (!r.inputKey || r.stale || r.hard.length) { list.innerHTML = '<p class="tt-sub">시간표를 다시 만들면 옮길 수 있어요.</p>'; return; }
+      const from = { day: at.day, period: at.period, lesson: state.roomPick };
+      const res = await window.gyojeom.timetableTask(path, 'targets', { term: v.term, at: r.at, from, teacher: null });
+      if (!list.isConnected) return;
+      if (res.error) { list.innerHTML = `<p class="tt-sub">${esc(res.error)}</p>`; return; }
+      // 빈칸으로만 옮긴다 (맞바꾸기는 학급별 탭). 그 칸에 이 교실 자리가 남아 있어야 한다
+      const used = (o) => Math.max(...Array.from({ length: res.len }, (_, i) => cells[o.period + i]?.[o.day]?.length ?? 0));
+      const opts = res.options.filter((o) => !o.swap.length && used(o) < cap);
+      if (!opts.length) { list.innerHTML = `<p class="tt-sub">이 교실 자리가 남은 빈 칸이 없어요. '학급별' 탭에서 다른 수업과 맞바꿀 수 있어요.</p>`; return; }
+      list.innerHTML = opts.map((o, i) => `<label class="tt-target"><input type="radio" name="tt-room-to" value="${i}"><span class="tt-grow">${DAYS[o.day]} ${o.period + 1}교시${res.len > 1 ? `~${o.period + res.len}교시` : ''}</span><span class="tt-sub">${used(o) ? `${esc(state.room)} ${used(o)}/${cap}` : `${esc(state.room)} 빔`}</span></label>`).join('');
+      const go = $('tt-room-move');
+      list.querySelectorAll('input').forEach((n) => n.addEventListener('change', () => { const o = opts[Number(n.value)]; go.disabled = false; go.textContent = `${DAYS[o.day]} ${o.period + 1}교시로 옮기기`; }));
+      go.onclick = async () => {
+        const o = opts[Number(list.querySelector('input:checked').value)];
+        go.disabled = true;
+        const done = await window.gyojeom.timetableTask(path, 'move', { term: v.term, at: r.at, from, teacher: null, to: { day: o.day, period: o.period } });
+        if (done.error) { list.insertAdjacentHTML('afterbegin', `<p class="tt-error">${esc(done.error)}</p>`); return; }
+        state.roomSlot = { day: o.day, period: o.period };
+        await refresh();
+      };
+    }
   }
 
   if (hash === '#/timetable/export') {

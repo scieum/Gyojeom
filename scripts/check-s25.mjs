@@ -24,27 +24,30 @@ try {
   await page.locator('#curriculum-table').waitFor();
   await page.click('.gyo-title a[href="#/curriculum/view"]');
   await page.locator('#view-vertical').waitFor();
+  // 인쇄용 시안(161:8091): 교과(군)마다 '소계' 줄 — 학기 6칸 뒤 이수 합계
   const subs = await page.locator('#view-vertical .subtotal').allInnerTexts();
-  assert.ok(subs.some((t) => /국어 소계\s+8\s+4\s+4/.test(t)), subs.join('\n'));
-  assert.ok(subs.some((t) => /예술 소계\s+6\s+3\s+3/.test(t))); // 교차(음악·미술)는 학기 합계를 반으로
-  assert.ok(subs.some((t) => /학생 선택 소계\s+12/.test(t)));
+  assert.equal(subs[0].replace(/\s+/g, ' ').trim(), '소계 4 4 8', subs.join('\n')); // 국어: 1-1 4 · 1-2 4 · 이수 8
+  assert.ok(subs.some((t) => /소계\s+3\s+3\s+6$/.test(t.trim()))); // 교차(음악·미술)는 학기 합계를 반으로
+  assert.ok(subs.some((t) => /학생 선택 소계\s+8\s+4\s+12/.test(t)));
+  assert.match(await page.locator('.cm-paper h2').innerText(), /2025학년도 입학생 교육과정 편성표/);
   // 같은 그룹(택) 과목들은 그 학기 칸 하나를 세로로 합치고 '택n / 학점' (엑셀 편제표 모양)
   const groupSem = page.locator('#view-vertical .group-sem');
   assert.deepEqual(await groupSem.evaluateAll((list) => list.map((td) => [td.rowSpan, td.innerText.replace(/\s+/g, ' ')])), [[3, '택2 8'], [2, '택1 4']]);
-  assert.match(await page.locator('#view-vertical tfoot').innerText(), /교과 계\s+44\s+17\s+11\s+12\s+4/);
+  assert.match(await page.locator('#view-vertical tfoot').innerText(), /교과 계\s+17\s+11\s+12\s+4\s+44/);
   await page.screenshot({ path: path.join(tmp, 's25-vertical.png'), fullPage: true });
   ok('2: 세로 편제표 — 교과(군)별 소계, 학교 지정·학생 선택 소계, 교과 계 44');
 
   await page.click('#view-horizontal-tab');
   await page.locator('#view-horizontal').waitFor();
-  assert.match(await page.locator('#view-horizontal tbody tr').nth(1).innerText(), /A그룹 택2\s+8/);
-  assert.match(await page.locator('#view-horizontal .subtotal').nth(1).innerText(), /학생 선택 소계\s+8\s+4/);
+  // 가로 시안(161:8647): 교과(군)마다 한 줄, 소계, 선택 그룹 줄, 교과 합계·창체·총계
+  assert.match(await page.locator('#view-horizontal .group-row').innerText(), /A그룹 택2 8\s+B그룹 택1 4\s+12/);
+  assert.match(await page.locator('#view-horizontal .subtotal').nth(1).innerText(), /교과 합계\s+17\s+11\s+12\s+4/);
   ok('3: 가로 편제표 — 학기 6칸에 학교 지정 과목과 선택 그룹(택 n·학점), 소계');
 
   await page.click('#view-student-tab');
   await page.locator('#view-student').waitFor();
   assert.equal(await page.locator('#view-student .sem-card').count(), 6);
-  assert.match(await page.locator('#view-student .sem-card').nth(2).innerText(), /2-1 A그룹 · 택2 · 8학점[\s\S]*화학 4/);
+  assert.match(await page.locator('#view-student .sem-card').nth(2).innerText(), /2학년 1학기[\s\S]*A그룹 · 택2 · 8학점[\s\S]*화학/); // 학생용 시안(136:6645)
   ok('4: 학생용 편제표 — 학기 카드 6개, 선택 그룹 택 n과 과목');
 
   const out = path.join(tmp, 'pdf');
@@ -85,6 +88,9 @@ try {
   }
   ok('7: 내보내기 목록 세 곳의 PDF · HWPX 표기와 형식 선택 및 취소 확인');
 
+  await go(page, '#/curriculum/check'); // 교육청 제출 파일(검토용)은 점검한 뒤에 (161:16065)
+  await page.locator('#check-list').waitFor();
+  await go(page, '#/work/export');
   const batch = path.join(tmp, 'batch');
   fs.mkdirSync(batch);
   await page.click('#x-batch');

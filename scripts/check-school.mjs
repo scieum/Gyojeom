@@ -57,11 +57,42 @@ try {
   assert.match(await page.innerText('.pm-side'),/학생018/);
   await page.click('#pm-detail');
   await page.waitForSelector('.pm-charts svg');
-  await page.evaluate(()=>{ window.print=()=>{window.printed=document.querySelectorAll('#school-print article').length;}; });
+  await page.evaluate(()=>{ window.print=()=>{window.printed=document.querySelectorAll('#school-print article, #school-print .pm-paper').length;}; });
   await page.screenshot({path:path.join(tmp,'reports.png')});
   console.log(tmp);
+  // 학급 전체 인쇄 미리보기 (피그마 162:10840): 지금 반 학생 2명, 한 장에 한 학생씩 → 2장, 끄면 1장
   await page.click('#whole');
+  await page.waitForSelector('#class-print');
+  assert.match(await page.innerText('#class-print'),/2장/);
+  await page.click('#class-print');
   assert.equal(await page.evaluate(()=>window.printed),2);
+  // PDF로 저장: 한 장에 한 학생씩이면 2쪽, 끄면 두 학생이 한 쪽에
+  const fs=await import('node:fs');
+  const pages=f=>(fs.readFileSync(f,'latin1').match(/\/Type\s*\/Page[^s]/g)||[]).length;
+  const savePdf=async(name)=>{
+    const f=path.join(tmp,name);
+    await ctx.app.evaluate(({dialog},p)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:p});},f);
+    await page.evaluate(()=>{document.querySelector('#pm-print-note').textContent='';});
+    await page.click('#class-pdf');
+    await page.waitForFunction(()=>/저장했어요/.test(document.querySelector('#pm-print-note')?.textContent));
+    return pages(f);
+  };
+  assert.equal(await savePdf('학급1.pdf'),2);
+  await page.click('#one-sheet');
+  await page.waitForFunction(()=>/1장/.test(document.querySelector('#class-print')?.textContent));
+  assert.equal(await savePdf('학급2.pdf'),1);
+  // 학생 인쇄 미리보기 (162:10619): 넣을 것을 끄면 종이에서 빠지고, PDF로 저장된다
+  await page.evaluate(()=>{location.hash='#/promote/paper';});
+  await page.waitForSelector('#paper-print');
+  await page.click('[data-opt="table"]');
+  await page.waitForFunction(()=>!document.querySelector('.pm-paper-table'));
+  await page.click('#paper-print');
+  assert.equal(await page.evaluate(()=>window.printed),1);
+  const pdf=path.join(tmp,'성적표.pdf');
+  await ctx.app.evaluate(({dialog},p)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:p});},pdf);
+  await page.click('#paper-pdf');
+  await page.waitForFunction(()=>/저장했어요/.test(document.querySelector('#pm-print-note')?.textContent));
+  assert.equal(pages(pdf),1);
   const tf=await import('../lib/timetable-file.js');
   const updated=work.readDoc(file);
   updated.subject.push({id:2,name:'생명과학',semester:1,group:'1학기'});
@@ -134,6 +165,12 @@ try {
   assert.match(await page.innerText(first),/겹침 1명/);
   assert.match(await page.innerText('#ex-clashes'),/겹침 1/);
   assert.ok(await page.isDisabled('#allocate'));
+  // 겹친 칸을 누르면 겹치는 학생 명단과 고치는 방법이 열린다 (피그마 164:12210)
+  await page.click(first,{position:{x:40,y:150}});
+  await page.waitForSelector('#ex-clash-panel h2');
+  assert.match(await page.innerText('#ex-clash-panel'),/겹치는 학생 1명[\s\S]*10117/);
+  await page.click('#ex-clash-close');
+  assert.ok(await page.isHidden('#ex-clash-panel'));
   // 겹침이 있으면 저장할 수 없어 옮기기 전에 묻는다 (아니요 → 시간표에 그대로 남음)
   await page.evaluate(()=>{window.confirm=()=>false;location.hash='#/exam';});
   await page.waitForFunction(()=>location.hash==='#/exam/schedule');
@@ -168,12 +205,36 @@ try {
   assert.match(await page.innerText('#ex-sheet'),/학생018/);
   await page.click('#ex-print');
   assert.equal(await page.evaluate(()=>window.printed),1);
+  // 이 시간 출석부 모두 인쇄 → 미리보기에서 실마다 체크하고 모두 인쇄 (피그마 165:12830)
+  await page.click('#print-slot');
+  await page.waitForSelector('#ex-thumbs .ex-thumb');
+  const sheets=await page.locator('#ex-thumbs .ex-thumb').count();
+  await page.locator('#ex-print-list [data-key]').first().uncheck();
+  assert.equal(await page.locator('#ex-thumbs .ex-thumb').count(),sheets-1);
+  await page.click('#ex-print-many');
+  assert.equal(await page.evaluate(()=>window.printed),sheets-1);
+  await page.click('.gyo-title a[href="#/exam/roster"]');
+  await page.waitForSelector('#ex-sheet article');
+  // 결시생 표시: 체크하면 바로 작업 파일에 저장된다 (피그마 165:13439)
+  await page.click('#ex-absent-open');
+  await page.locator('#ex-absent-rows [data-absent]').first().check();
+  await page.waitForSelector('#ex-absent-rows [data-reason]');
+  assert.match(await page.innerText('#title-status'),/결시 1명/);
+  assert.deepEqual(Object.values(Object.values(work.readDoc(file).exam.schedules[1].absent)[0]),['질병 결시']);
+  await page.click('.gyo-title a[href="#/exam/roster"]');
+  await page.waitForSelector('#ex-sheet article');
   await page.screenshot({path:path.join(tmp,'attendance.png')});
   await page.fill('#exam-search','학생018');
   assert.match(await page.innerText('#exam-plan'),/자습실1/);
   await page.fill('#exam-search','10117');
   assert.match(await page.innerText('#exam-plan'),/고사실1/);
   await tab('#/exam/assign','#ex-board .ex-card');
+  // 과목 줄을 누르면 '옮기는 중'이 되고 취소할 수 있다 (피그마 164:12468)
+  await page.click('#ex-board [data-room="고사실1"] [data-pick]');
+  assert.match(await page.innerText('#title-status'),/옮기는 중/);
+  assert.equal(await page.locator('#ex-board .ex-target').count(),1);
+  await page.click('#ex-cancel-move');
+  assert.doesNotMatch(await page.innerText('#title-status'),/옮기는 중/);
   await page.click('#ex-board button:has-text("고사실1")');
   await page.click('#ex-move');
   await page.waitForSelector('#ex-board button[aria-pressed=true]:has-text("고사실2")');

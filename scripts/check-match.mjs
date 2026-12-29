@@ -125,16 +125,16 @@ function yearFixtures() {
 
 
 // 실제 AI를 부르지 않고 delay 뒤 편제표 답을 주는 가짜 (scripts/check-ai-read.mjs와 같은 방식)
-async function fakeAi(ctx, delay) {
-  await ctx.app.evaluate(({ ipcMain }, delay) => {
+async function fakeAi(ctx, delay, reply = { groups: [], subjects: [{ area: '학교지정', category: '국어', type: '공통과목', name: '공통국어1', credit: 4, sems: [4, 0, 0, 0, 0, 0] }] }, file = '예전 편제표.xlsx') {
+  await ctx.app.evaluate(({ ipcMain }, [delay, reply, file]) => {
     const fake = (ch, fn) => { ipcMain.removeHandler(ch); ipcMain.handle(ch, fn); };
-    const answer = JSON.stringify({ groups: [], subjects: [{ area: '학교지정', category: '국어', type: '공통과목', name: '공통국어1', credit: 4, sems: [4, 0, 0, 0, 0, 0] }] });
+    const answer = JSON.stringify(reply);
     fake('ai:usage', () => [{ key: 'claude', limit: false, windows: [] }]);
     fake('ai:status', () => ({ online: true, claude: { state: 'on' }, chatgpt: { state: 'off' } }));
     fake('ai:ask', () => new Promise((r) => setTimeout(() => r({ key: 'claude', model: 'sonnet', answer }), delay)));
     fake('ai:cancel', () => {});
-    fake('curriculum:ai-file', () => ({ name: '예전 편제표.xlsx', text: '과목 표 글' }));
-  }, delay);
+    fake('curriculum:ai-file', () => ({ name: file, text: '과목 표 글' }));
+  }, [delay, reply, file]);
 }
 
 const CASES = [
@@ -240,6 +240,29 @@ const CASES = [
     },
   })),
   {
+    // 피그마 135:643 버전: 7개 · '반편성안 1차'를 고르면 지금과 다른 점 3줄. 실제 버전 쌓기·되돌리기는 check:versions에서 따로 확인
+    name: 'versions', ref: 'versions.png', max: 0.021, region: PANEL,
+    async setup(ctx) {
+      if (!current) await CASES[0].setup(ctx);
+      const row = (id, name, stage, at, more = {}) => ({ id, name, stage, at: new Date('2026-12-' + at).toISOString(), named: false, current: false, ...more });
+      const rows = [row('a', '학생 옮기기 (자동)', '학생 옮기기', '28T14:52', { current: true }), row('b', '학생 배정 (자동)', '학생 배정', '28T14:40'),
+        row('c', '반편성안 1차', '학생 배정', '27T16:20', { named: true }), row('d', '시간 묶음 편성 (자동)', '시간 묶음', '27T15:05'),
+        row('e', '분반 수 저장 (자동)', '분반 수', '27T14:30'), row('f', '수강신청 올리기 (자동)', '학생 자료', '26T10:12'), row('g', '처음 만든 상태', '새 작업', '26T10:05')];
+      await ctx.app.evaluate(({ ipcMain }, rows) => {
+        ipcMain.removeHandler('work:versions');
+        ipcMain.handle('work:versions', (e, file, action) => action === 'diff'
+          ? { diff: [['배정이 바뀐 학생', '12명'], ['물리학 분반', '3개 → 지금 4개'], ['미배정', '0명 → 지금 3명']], confirmed: false }
+          : { rows, confirmed: false });
+      }, rows);
+      await go(ctx.page, '#/work');
+      await ctx.page.waitForSelector('#work-title');
+      await go(ctx.page, '#/work/versions');
+      await ctx.page.locator('#versions-table tr[data-id="c"]').click();
+      await ctx.page.locator('#version-diff', { hasText: '물리학 분반' }).waitFor();
+      await ctx.page.mouse.move(5, 715);
+    },
+  },
+  {
     // 시안 '/work/export'(136:3464, D7): 확정한 3학년 편성(시험 자료 201명) + 편제표 7줄. 나이스 학생편성은 아직 저장 전
     name: 'export', ref: 'export.png', max: 0.021, region: PANEL,
     async setup(ctx) {
@@ -252,6 +275,8 @@ const CASES = [
       await go(ctx.page, '#/');
       const work = await prepare(ctx, 'assign', { enrollFile, promoteFile });
       fs.writeFileSync(path.join(path.dirname(work), '2025학년도_입학_편제표.gyojeom'), JSON.stringify({ ...checkFixture(), entry_year: 2025 }));
+      await go(ctx.page, '#/curriculum/check'); // 시안은 점검을 마친 상태(검토용 편제표·점검표 '준비됨', 161:16065 잠김 아님)
+      await ctx.page.locator('#check-list').waitFor();
       await go(ctx.page, '#/work/confirm');
       await ctx.page.click('#confirm-run');
       await ctx.page.locator('#confirm-done').waitFor();
@@ -306,6 +331,26 @@ const CASES = [
     async after(ctx) { await ctx.page.click('#side-ai-job'); await ctx.page.click('#curriculum-ai-discard'); },
   },
   {
+    // 피그마 227:15310: AI가 읽은 편제표를 과목표 모양 그대로 (노란 칸 4개: 독서와 작문 2-2, 미적분Ⅰ 학점, 실용 통계 3-1·3-2)
+    name: 'ai-draft', ref: 'ai-draft.png', max: 0.021, region: PANEL,
+    async setup(ctx) {
+      if (!current) await CASES[0].setup(ctx);
+      const cur = curriculumFixture();
+      const unsure = { '독서와 작문': ['sems'], '미적분Ⅰ': ['credit'], '실용 통계': ['sems'] };
+      await fakeAi(ctx, 50, { groups: cur.groups, subjects: cur.subjects.map(({ area, group, category, type, name, note, credit, sems }) => ({ area, group, category, type, name, note, credit, sems, unsure: unsure[name] })) }, '2025 편제표(예전 양식).xlsx');
+      await go(ctx.page, '#/curriculum/standards');
+      await go(ctx.page, '#/curriculum');
+      await ctx.page.click('#curriculum-ai');
+      await ctx.page.click('#ai-send-ok');
+      await ctx.page.locator('#curriculum-ai-table').waitFor();
+      // 시안에는 아래 AI 사용량 띠가 없다: 사용량을 비워 띠를 내린다
+      await ctx.app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('ai:usage'); ipcMain.handle('ai:usage', () => []); });
+      await ctx.page.evaluate(() => import('./ai.mjs').then((m) => m.meter()));
+      await ctx.page.mouse.move(5, 715);
+    },
+    async after(ctx) { await ctx.page.click('#curriculum-ai-discard'); },
+  },
+  {
     // 피그마 292:16673: 시간표 교과 담당에서 사회 교사 3명으로 자동 채운 뒤 (오른쪽 판만. 왼쪽 교과 목록은 자료가 달라 보지 않는다)
     name: 'timetable-auto', ref: 'timetable-auto.png', max: 0.021, region: { x: 357, y: 57, width: 634, height: 654 },
     async setup(ctx) {
@@ -337,7 +382,119 @@ const CASES = [
       await ctx.page.mouse.move(5, 715);
     },
   },
+  // 진급반 성적 읽는 중 (피그마 158:8647): 고르기 창을 열어 둔 채 프로그램 안쪽에서 진행 소식을 보낸다
+  {
+    name: 'promote-reading', ref: 'promote-reading.png', max: 0.021, region: PANEL,
+    async setup(ctx) {
+      await promoteWork(ctx);
+      await ctx.app.evaluate(({ dialog }) => { dialog.showOpenDialog = () => new Promise((r) => { globalThis.__release = r; }); });
+      await ctx.page.click('#pick-scores');
+      const files = Array.from({ length: 8 }, (_, i) => `2학년${i + 1}반_교과학습발달상황.xlsx`);
+      await promoteSend(ctx, { kind: 'scores', index: 2, files: files.map((name, i) => (i < 2 ? { name, state: 'done', students: 26, subjects: 41 } : { name, state: i === 2 ? 'reading' : 'waiting' })) });
+      await ctx.page.locator('#pm-reading').waitFor();
+      await ctx.page.mouse.move(5, 715);
+    },
+    async after(ctx) { await ctx.app.evaluate(() => globalThis.__release({ canceled: true })); await ctx.page.locator('#pick-scores').waitFor(); },
+  },
+  {
+    // 피그마 158:8873: 8개 중 5반(출결상황 파일)·7반(열 수 없는 파일)만 못 읽음. 나머지 6개 · 156명은 읽음
+    name: 'promote-failed', ref: 'promote-failed.png', max: 0.021, region: PANEL,
+    async setup(ctx) {
+      await promoteWork(ctx);
+      const files = await promoteFiles(ctx.tmp);
+      const bad5 = path.join(ctx.tmp, '2학년5반_출결상황.xlsx');
+      const Excel = (await import('exceljs')).default;
+      const book = new Excel.Workbook();
+      book.addWorksheet('출결').addRows([['2학년 5반 출결상황'], ['날짜', '이름', '사유']]);
+      await book.xlsx.writeFile(bad5);
+      const bad7 = path.join(ctx.tmp, 'bad', '2학년7반_교과학습발달상황.xlsx');
+      fs.mkdirSync(path.dirname(bad7), { recursive: true });
+      fs.writeFileSync(bad7, 'not excel');
+      await ctx.app.evaluate(({ dialog }, list) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: list }); }, [...files.slice(0, 4), bad5, files[5], bad7, files[7]]);
+      await ctx.page.click('#pick-scores');
+      await ctx.page.locator('.pm-banner-top').waitFor();
+      await ctx.page.mouse.move(5, 715);
+    },
+  },
+  {
+    // 피그마 159:7628: 순위 탭을 열면 계산이 끝날 때까지 단계·빈 표. 자료를 늦게 돌려주고 진행 소식(208명 중 132명)을 보낸다
+    name: 'promote-ranking', ref: 'promote-ranking.png', max: 0.021, region: PANEL,
+    async setup(ctx) {
+      await promoteWork(ctx);
+      await promoteSlow(ctx, 60 * 1000);
+      await go(ctx.page, '#/promote/rank');
+      await ctx.page.locator('#pm-ranking').waitFor();
+      await promoteSend(ctx, { kind: 'rank', step: 1, done: 132, total: 208 });
+      await ctx.page.mouse.move(5, 715);
+    },
+    async after(ctx) { await promoteSlow(ctx, 0); await go(ctx.page, '#/promote/scores'); },
+  },
+  {
+    // 피그마 161:9593: 자동 배정 중 (사이드바 접힘). 학생 208명 · 8반, 둘째 단계, 반별 인원 26·26·24·22·25·19·23·21
+    name: 'promote-assigning', ref: 'promote-assigning.png', max: 0.021, region: { x: 49, y: 57, width: 942, height: 654 },
+    async setup(ctx) {
+      const work = await promoteWork(ctx);
+      const files = await promoteFiles(ctx.tmp);
+      await ctx.app.evaluate(({ dialog }, list) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: list }); }, files);
+      await ctx.page.click('#pick-scores');
+      await ctx.page.locator('.pm-metrics').waitFor();
+      const { createRequire } = await import('node:module');
+      const workLib = createRequire(import.meta.url)('../lib/work.js');
+      const doc = workLib.readDoc(work);
+      doc.promotion.rules = { count: 8, limits: { a: [1, 2], b: [3, 4] }, pairs: [['20105', '20508'], ['20208', '20725'], ['20412', '20803']] };
+      workLib.writeDoc(work, doc);
+      await go(ctx.page, '#/promote/rules');
+      await ctx.page.locator('#pm-rules').waitFor();
+      await promoteSlow(ctx, 60 * 1000, 'compare');
+      if (!(await ctx.page.locator('#side.compact').count())) await ctx.page.click('#side-toggle');
+      await ctx.page.click('#assign');
+      await ctx.page.locator('#pm-assigning').waitFor();
+      await promoteSend(ctx, { kind: 'assign', step: 1, sizes: [26, 26, 24, 22, 25, 19, 23, 21], total: 208 });
+      await ctx.page.mouse.move(5, 715);
+    },
+    async after(ctx) { await promoteSlow(ctx, 0); if (await ctx.page.locator('#side.compact').count()) await ctx.page.click('#side-toggle'); await go(ctx.page, '#/promote/scores'); },
+  },
 ];
+
+// 진급반: 2027학년도 3학년 작업 (2학년 성적을 올림)
+async function promoteWork(ctx) {
+  await go(ctx.page, '#/');
+  const work = await newWork(ctx, '2028', '3');
+  await go(ctx.page, '#/promote/scores');
+  await ctx.page.locator('#pick-scores').waitFor();
+  return work;
+}
+// 반마다 26명 × 41과목 성적 파일 8개 (가짜 이름)
+async function promoteFiles(dir) {
+  const Excel = (await import('exceljs')).default;
+  const out = [];
+  for (let c = 1; c <= 8; c++) {
+    const book = new Excel.Workbook();
+    const ws = book.addWorksheet('성적');
+    ws.addRows([[`2학년 ${c}반`], ['번호', '이름', '학년', '학기', '교과', '과목', '단위', '석차등급']]);
+    for (let n = 1; n <= 26; n++) for (let k = 0; k < 41; k++) ws.addRow([n, `학생${c}-${n}`, k < 20 ? 1 : 2, 1 + (k % 2), '교과', '과목' + k, 2, 1 + ((n + k) % 9)]);
+    const f = path.join(dir, `2학년${c}반_교과학습발달상황.xlsx`);
+    await book.xlsx.writeFile(f);
+    out.push(f);
+  }
+  return out;
+}
+const promoteSend = (ctx, step) => ctx.app.evaluate(({ BrowserWindow }, s) => BrowserWindow.getAllWindows()[0].webContents.send('school:progress', s), step);
+// 진급반 자료를 ms만큼 늦게 돌려준다 (기다리는 화면을 찍으려고). 0이면 바로
+async function promoteSlow(ctx, ms, act = '') {
+  await ctx.app.evaluate(({ ipcMain, dialog, BrowserWindow }, [ms, act, root]) => {
+    globalThis.__slow = ms;
+    globalThis.__slowAct = act;
+    if (globalThis.__slowSet) return;
+    globalThis.__slowSet = true;
+    ipcMain.removeHandler('school:task');
+    ipcMain.handle('school:task', async (e, ...args) => {
+      const wait = !globalThis.__slowAct || args[2] === globalThis.__slowAct ? globalThis.__slow : 0;
+      if (wait) await new Promise((r) => { const t = setInterval(() => { if (!globalThis.__slow) { clearInterval(t); r(); } }, 100); setTimeout(() => { clearInterval(t); r(); }, wait); });
+      return process.mainModule.require(root + '/lib/school')(dialog, BrowserWindow.fromWebContents(e.sender), ...args);
+    });
+  }, [ms, act, root.replace(/\\/g, '/')]);
+}
 
 const only = process.argv[2];
 let current = null; // 편제표 자료를 넣은 작업 (setup이 정함)

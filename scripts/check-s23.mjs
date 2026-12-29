@@ -67,6 +67,26 @@ try {
   await page.screenshot({ path: path.join(tmp, 's23.png'), fullPage: true });
   ok('5: 창체 학기별 시수·한국사 필수 학점·화학 기준표를 고치면 합계가 바뀌고 편제표 파일에 남음');
 
+  // 피그마 136:4228: 과목 기준표 — 필수 이수 학점 칸, 유형 칩, 편제표 과목 먼저, 줄을 눌러 바로 고침, 처음 값으로 되돌리기
+  const curFile = path.join(path.dirname(workFile), '2025학년도_입학_편제표.gyojeom');
+  await page.click('#rules-link');
+  await page.locator('#rules-table').waitFor();
+  const first = await page.locator('#rules-table tbody tr').first().innerText();
+  assert.match(first, /공통국어1/);
+  await page.click('.rule-type[data-type="진로"]');
+  await page.waitForFunction(() => [...document.querySelectorAll('#rules-table tbody tr td:nth-child(3)')].every((td) => td.textContent === '진로'));
+  await page.click('.rule-type[data-type="전체"]');
+  await page.locator('#rules-table tr.rule-mine', { hasText: '화학' }).click();
+  await page.fill('.rule-in[data-field="max"]', '6');
+  await page.keyboard.press('Tab');
+  await page.waitForFunction(() => document.activeElement?.dataset.field === 'base'); // 저장하고 다시 그리면 그 줄 첫 칸에
+  assert.equal(c.readCurriculum(curFile).subjects.find((x) => x.name === '화학').max_credit, 6);
+  await queue([], [0]);
+  await page.click('#rules-reset');
+  await page.waitForFunction(() => document.querySelector('.rule-area[data-area="한국사"]')?.value === '6');
+  assert.equal(c.readCurriculum(curFile).subjects.find((x) => x.name === '화학').max_credit, undefined);
+  ok('6: 과목 기준표 — 진로 칩, 화학 최대 운영 6 바로 저장, 처음 값으로 되돌리기');
+
   console.log(`\nS23 완료 조건 통과. 화면 캡처: ${path.join(tmp, 's23.png')}`);
 } finally {
   await ctx.app.close();

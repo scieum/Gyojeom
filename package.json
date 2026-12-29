@@ -74,6 +74,7 @@
     "check:timetable-flow": "npm run css && node scripts/check-timetable-flow.mjs",
     "check:trade": "npm run css && node scripts/check-trade.mjs",
     "check:backup": "npm run css && node scripts/check-backup.mjs",
+    "check:later": "npm run css && node scripts/check-later.mjs",
     "check:versions": "npm run css && node scripts/check-versions.mjs",
     "check:school-info": "npm run css && node scripts/check-school-info.mjs",
     "check:design": "node scripts/check-design.mjs",

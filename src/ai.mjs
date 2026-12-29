@@ -426,21 +426,45 @@ function draftScreen({ app, file, esc, btn, btnGhost, workHeader, done }, d, nam
   const picked = { name };
   const s = d.summary;
   const marks = d.unsure;
+  // 과목표와 같은 모양 (피그마 227:15310, 과목표 116:378): 위 칸 · 같은 교과(군)는 첫 줄에만 · 유형 칩 색 · 창체 줄. 노란 칸은 AI가 자신 없는 칸
   const flag = (id, f) => (marks[id]?.includes(f) ? ' ai-unsure bg-[#fff8e6] outline outline-1 -outline-offset-1 outline-[#f59f00]' : '');
-  const cells = Object.values(marks).reduce((n, list) => n + list.length, 0);
-  const row = (x, area, group) => `<tr class="border-t border-[#e0e0e0]"><td class="pl-4 text-[12px] font-semibold">${area}</td><td class="text-[12px] text-[#707070]">${esc(group ?? '')}</td>
-    <td class="${flag(x.id, 'category')}">${esc(x.category)}</td><td class="${flag(x.id, 'type')}"><span class="rounded bg-[#f3f3f3] px-1.5 py-0.5 text-[12px]">${esc(x.type.replace(/과목|선택/, ''))}</span></td>
-    <td class="${flag(x.id, 'name')}">${esc(x.name)}${x.note ? ` <span class="text-[12px] text-[#707070]">${esc(x.note)}</span>` : ''}</td><td class="text-center${flag(x.id, 'credit')}">${x.credit}</td>
-    ${x.sems.map((n) => `<td class="text-center${n ? flag(x.id, 'sems') : ''}">${n || ''}</td>`).join('')}</tr>`;
-  const rows = [...s.school.map((x, i) => row(x, i ? '' : '학교 지정', null)),
-    ...s.groups.flatMap((g, gi) => g.subjects.map((x, i) => row(x, gi || i ? '' : '학생 선택', i ? '' : `${g.name} · 택${g.min === g.max ? g.min : `${g.min}~${g.max}`} · ${g.credits}학점`)))].join('');
+  const all = [...s.school, ...s.groups.flatMap((g) => g.subjects)];
+  const cells = all.reduce((n, x) => n + (marks[x.id] ?? []).reduce((k, f) => k + (f === 'sems' ? x.sems.filter((v) => v).length || 1 : 1), 0), 0);
+  const TYPE_TAG = { 공통: 'bg-[#f3f3f3] text-[#707070]', 일반: 'bg-[#edf2ff] text-[#4c6ef5]', 진로: 'bg-[#ebfbee] text-[#2f9e44]', 융합: 'bg-[#fff8e6] text-[#d97757]' }; // renderer.js 과목표와 같은 색
+  const line = 'border-b border-[#f0f0f0]';
+  // 숫자 칸은 시안처럼 칸 안쪽 상자로 (40×36)
+  const box40 = (id, f, n) => (marks[id]?.includes(f) && n ? `<span class="ai-unsure mx-auto flex h-9 w-10 items-center justify-center rounded-[2px] bg-[#fff8e6] outline outline-1 -outline-offset-1 outline-[#f59f00]">${n}</span>` : n || '');
+  const lead = (label, n, key) => `<td rowspan="${n}" id="ai-area-${key}" class="gyo-top border-r border-[#e0e0e0] pl-4 text-[12px] font-semibold leading-[17px]"><div class="gyo-stick">${label}</div></td>`;
+  const block = (list, head, semCells) => list.map((x, i) => {
+    const first = i === 0 || list[i - 1].category !== x.category;
+    let span = 1;
+    while (first && list[i + span]?.category === x.category) span++;
+    const k = x.type.replace(/과목|선택$/, '');
+    return `<tr class="${i === list.length - 1 || list[i + 1].category !== x.category ? 'gyo-last' : ''}">${i ? '' : head}
+      ${first ? `<td rowspan="${span}" class="${line} gyo-top whitespace-normal break-keep pl-2 pr-1${flag(x.id, 'category')}"><div class="gyo-stick">${esc(x.category)}</div></td>` : ''}
+      <td class="${line}${flag(x.id, 'type')}"><span class="inline-flex h-5 w-[34px] items-center justify-center rounded-lg text-[12px] ${TYPE_TAG[k] ?? 'text-[#707070]'}">${esc(k)}</span></td>
+      <td class="${line} pl-2 pr-1 whitespace-normal break-keep${flag(x.id, 'name')}"><div class="flex items-center"><span>${esc(x.name)}${x.note ? ` <span class="text-[12px] text-[#707070]">*${esc(x.note)}</span>` : ''}</span></div></td>
+      <td class="${line} text-center tabular-nums">${box40(x.id, 'credit', x.credit)}</td>
+      ${semCells ? (i ? '' : semCells(list.length)) : x.sems.map((n) => `<td class="${line} text-center tabular-nums">${box40(x.id, 'sems', n)}</td>`).join('')}<td class="${line}"></td></tr>`;
+  }).join('');
+  const picks = s.groups.reduce((n, g) => n + g.subjects.length, 0);
+  const rows = (s.school.length ? block(s.school, lead('학교 지정', s.school.length, 'school') + `<td rowspan="${s.school.length}"></td>`) : '') +
+    s.groups.map((g, gi) => block(g.subjects, (gi ? '' : lead('학생 선택', picks, 'select')) + `<td rowspan="${g.subjects.length}" class="gyo-top pl-2 text-[13px] font-semibold"><div class="gyo-stick">${esc(g.name)}</div></td>`,
+      g.sem == null ? null : (n) => SEM.map((_, k) => `<td rowspan="${n}" class="${k === g.sem ? 'bg-[#edf2ff]' : ''} text-center align-middle font-semibold">${k === g.sem ? `택${g.min === g.max ? g.min : `${g.min}~${g.max}`}<div class="tabular-nums">${g.credits}</div>` : ''}</td>`).join(''))).join('');
+  const box = (label, w, text, more = '') => `<div class="flex items-center gap-2"><span class="text-[12px] text-[#707070] ${{ 입학년도: 'w-[43px]', 과정: 'w-[22px]', 학급수: 'w-[33px]' }[label]}">${label}</span><span class="gyo-box ${w}">${text}${more}</span></div>`;
   const cca = s.ccaTotals.reduce((a, n) => a + n, 0);
   app.innerHTML = `<section class="gyo-full">${workHeader('편제표', { action: `<button type="button" id="curriculum-ai-discard" class="${btnGhost}">버리기</button><button type="button" id="curriculum-ai-save" class="${btn}">과목표에 저장</button>` })}
-    <div id="curriculum-ai-banner" class="flex items-center gap-3 border-b border-[#e0e0e0] bg-[#fff8e6] px-4 py-3"><span class="text-[12px] text-[#707070]"><b class="text-[#f59f00]">●</b> 확인 ${cells}칸</span>
-      <span class="font-semibold">AI가 읽은 편제표예요. 확인하고 저장해 주세요 · 아직 저장 안 됨</span><span class="ml-auto truncate text-[12px] text-[#707070]">${esc(picked.name)} · 노란 칸은 AI가 자신 없는 칸</span></div>
+    <div class="flex h-16 shrink-0 items-center gap-6 px-4">${box('입학년도', 'w-[140px]', `${s.entryYear}학년도 입학`)}${box('과정', 'w-[156px] justify-between', '<span id="curriculum-ai-course">2022 개정 · 일반</span>', '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#707070" stroke-width="1.5" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg>')}${box('학급수', 'w-12', s.classes ?? '')}
+      <div class="ml-auto flex items-center gap-2"><span class="inline-flex h-7 items-center rounded-lg bg-[#f3f3f3] px-2 text-[13px]"><b>학교 지정</b>&nbsp;<span class="text-[#707070]">${s.school.length}</span></span><span class="inline-flex h-7 items-center rounded-lg border border-[#e0e0e0] px-2 text-[13px]">학생 선택&nbsp;<span class="text-[#707070]">${picks}</span></span></div></div>
+    <div id="curriculum-ai-banner" class="flex h-[45px] shrink-0 items-center gap-2 border-y border-[#e0e0e0] bg-[#fff8e6] px-4"><span class="flex items-center gap-1.5 text-[12px] text-[#707070]"><span class="size-1.5 rounded-full bg-[#f59f00]" aria-hidden="true"></span>확인 ${cells}칸</span>
+      <span class="text-[13px] font-semibold">AI가 읽은 편제표예요. 확인하고 저장해 주세요 · 아직 저장 안 됨</span><span class="ml-auto truncate text-[12px] text-[#707070]">${esc(picked.name)} · 노란 칸은 AI가 자신 없는 칸</span></div>
     ${d.skipped.length ? `<details id="curriculum-ai-skipped" class="border-b border-[#e0e0e0] px-4 py-2 text-[13px]"><summary class="cursor-pointer text-[#e03131]">읽지 못해 뺀 것 ${d.skipped.length}개 — 저장한 뒤 과목표에서 직접 더해 주세요</summary><ul class="list-disc pl-5 pt-1">${d.skipped.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
-    <div class="min-h-0 flex-1 overflow-auto"><table id="curriculum-ai-table" class="w-full text-left"><thead><tr><th class="pl-4">구분</th><th>그룹</th><th>교과(군)</th><th>유형</th><th>과목</th><th class="text-center">학점</th>${SEM.map((n) => `<th class="w-12 text-center">${n}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="min-h-0 flex-1 overflow-y-auto [&::-webkit-scrollbar]:w-0"><table id="curriculum-ai-table" class="gyo-grid w-full table-fixed whitespace-nowrap">
+      <colgroup><col class="w-[72px]"><col class="w-[80px]"><col class="w-[88px]"><col class="w-[36px]"><col class="w-[186px]"><col class="w-[48px]">${'<col class="w-[48px]">'.repeat(6)}<col class="w-[12px]"></colgroup>
+      <thead><tr><th class="pl-4 text-left">구분</th><th class="pl-2 text-left">그룹</th><th class="pl-2 text-left">교과(군)</th><th class="text-left">유형</th><th class="pl-2 text-left">과목</th><th>학점</th>${SEM.map((n) => `<th>${n}</th>`).join('')}<th></th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="flex h-10 shrink-0 items-center border-t border-[#e0e0e0] pr-3"><span class="flex-1 pl-4 text-[12px] text-[#707070]">창체 · 학기마다 1~9</span>${s.ccaTotals.map((n) => `<span class="mx-1 flex h-7 w-10 items-center justify-center rounded-lg bg-[#f0f0f0] text-[13px] tabular-nums">${n}</span>`).join('')}</div>
     <div class="flex h-10 shrink-0 items-center border-t border-[#e0e0e0] pr-3 text-[13px] font-bold"><span class="flex-1 pl-4">교과 ${s.total} · 창체 ${cca} · 총 ${s.total + cca}</span>${s.totals.map((n) => `<span class="mx-1 w-10 text-center tabular-nums">${n}</span>`).join('')}</div></section>`;
+  window.gyojeom.getSchool().then((r) => { const el = document.getElementById('curriculum-ai-course'); if (el && r?.school?.kind) el.textContent = `2022 개정 · ${r.school.kind.replace(/고$/, '')}`; }); // 과목표 위 칸과 같은 학교 종류
   const finish = (err) => { job = null; paintSideJob(); done(err); };
   document.getElementById('curriculum-ai-discard').onclick = async () => { await cur('discard', file); finish(); };
   document.getElementById('curriculum-ai-save').onclick = async (e) => {

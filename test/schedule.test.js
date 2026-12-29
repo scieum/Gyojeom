@@ -139,7 +139,7 @@ test('S13: 다시 올려도 분반·배정은 남고, 신청이 바뀐 학생만
   const u = s.unassignedDetails(doc);
   assert.deepEqual([...new Set(u.map((x) => x.student_no))], ['20101']);
   assert.equal(u.length, 1);
-  assert.match(u[0].reason, /다시 확인 필요/);
+  assert.match(u[0].reason, /다시 확인 필요 · 신청이 바뀌었어요 · .+ → .+/); // 바뀌기 전 과목도 보여 줌 (피그마 161:13171)
 });
 
 test('S15: 인원표 — 배정 전엔 예상, 배정 뒤엔 칸 합이 묶음 신청 수와 같음', async () => {
@@ -199,4 +199,13 @@ test('S18: 묶음을 고친 뒤 수강신청을 다시 올려도 고친 묶음�
   assert.equal(doc.subject.filter((x) => x.group === '1학기 [택1]').length, 2);
   assert.equal(doc.section.length, sections);
   assert.deepEqual(doc.block_group.map((g) => g.group).sort(), ['1학기 [택1]', '1학기 [택6]', '2학기 [택6]']);
+});
+
+test('막힘의 원인: 같은 시간 묶음에만 있는 두 과목을 짚는다 (피그마 160:8537)', () => {
+  const { blockCause } = require('../lib/schedule');
+  // 물리(1)·화학(2)은 B타임에만, 생명(3)은 A·B. 물리+화학을 고른 2명이 막힌다
+  const sections = [{ id: 1, subject_id: 1, block: 2 }, { id: 2, subject_id: 2, block: 2 }, { id: 3, subject_id: 3, block: 1 }, { id: 4, subject_id: 3, block: 2 }];
+  const picks = new Map([['a', [1, 2]], ['b', [2, 1]], ['c', [1, 3]], ['d', [3, 2]]]);
+  assert.deepEqual(blockCause(picks, sections), { subjects: [1, 2], students: 2, blocks: [2] });
+  assert.equal(blockCause(new Map([['c', [1, 3]]]), sections), null);
 });

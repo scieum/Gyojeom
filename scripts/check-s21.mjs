@@ -20,10 +20,37 @@ try {
 
   await go(page, '#/curriculum');
   await page.locator('#curriculum-copy').waitFor();
+  // 피그마 161:16719: 지난해 편제표 고르기 창 — 여러 해 중 고르기 + 함께 가져올 것 3개
+  c.writeCurriculum(path.join(path.dirname(workFile), '2023학년도_입학_편제표.gyojeom'), c.emptyCurriculum(2023));
+  await go(page, '#/');
+  await go(page, '#/curriculum');
+  assert.match(await page.locator('#curriculum-copy').innerText(), /2024학년도 입학 복사/);
   await page.click('#curriculum-copy');
+  await page.locator('#copy-dialog').waitFor();
+  assert.deepEqual(await page.locator('#copy-dialog .cm-year b').allInnerTexts().then((l) => l.map((t) => t.split(' · ')[0])), ['2024학년도 입학', '2023학년도 입학']);
+  assert.deepEqual(await page.locator('#copy-dialog .cm-check input').evaluateAll((l) => l.map((x) => x.checked)), [true, false, true]);
+  await page.click('#copy-cancel');
+  await page.locator('#copy-dialog').waitFor({ state: 'detached' });
+  assert.equal(await page.locator('#curriculum-table').count(), 0); // 취소하면 그대로
+  await page.click('#curriculum-copy');
+  await page.uncheck('#copy-dialog [name=cca]');
+  await page.click('#copy-confirm');
   await page.locator('#curriculum-table').waitFor();
   assert.deepEqual(await names(), ['공통국어1', '대수']);
-  ok('1: 지난해(2024학년도 입학) 편제표 복사로 시작');
+  ok('1: 지난해 편제표 고르기 창(2024·2023, 함께 가져올 것)에서 2024학년도 입학 편제표 복사로 시작');
+
+  // 피그마 159:9239: 과목표 아래 창체 칸에서 학기 합을 바로 고침 (자율·자치활동에서 늘림)
+  await page.fill('.cca-total >> nth=2', '4');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.getElementById('cca-note')?.textContent.includes('2-1 창체 3 → 4시간'));
+  assert.match(await page.locator('#curriculum-total').innerText(), /창체 19/);
+  const cca = c.readCurriculum(path.join(path.dirname(workFile), '2025학년도_입학_편제표.gyojeom')).cca;
+  assert.deepEqual(cca.map((r) => r.sems[2]), [2, 1, 1]);
+  await page.fill('.cca-total >> nth=2', '10');
+  await page.keyboard.press('Enter');
+  await page.locator('#curriculum-error').waitFor();
+  assert.match(await page.locator('#curriculum-error').innerText(), /0~9/);
+  ok('1b: 창체 칸에서 2-1을 4로 고치면 창체 19, 10은 막음');
 
   // 과목 더하기 (고르기 목록)
   await page.click('#subject-add');

@@ -165,3 +165,52 @@ test('공강: 몰기는 수업 사이 빈 시간 없이, 퍼뜨리기는 하루 
   }
   assert.ok(!r.soft.some((m) => m.includes('공강')));
 });
+
+test('규칙 세기 꼭·되도록·끔: 원하지 않는 시간·특별실·하루 같은 과목·연강·교사 하루 수업', () => {
+  const avoidAll = (input) => ({ ...input, teachers: input.teachers.map((t) => t.id === 'kor' ? { ...t, avoid: [0, 1, 2, 3, 4].map((day) => ({ day, period: 0 })) } : t) });
+  // 꼭: 원하지 않는 시간은 안 되는 시간처럼 아예 비운다
+  const hard = timetable.solve({ ...avoidAll(small()), strength: { avoid: 'hard' } }, { ms: 800 });
+  assert.deepEqual(hard.hard, []);
+  assert.ok(of(small(), hard.placed, 'kor').every((x) => x.period !== 0));
+  // 끔: 원하지 않는 시간을 따지지 않으니 지키지 못한 곳에도 나오지 않는다
+  const off = timetable.solve({ ...avoidAll(small()), strength: { avoid: 'off' } }, { ms: 300 });
+  assert.ok(!off.issues.some((x) => x.rule === '원하지 않는 시간'));
+  // 특별실 1개에 모든 수업(60시간): 꼭이면 계산 전에 막고, 되도록이면 짜고 지키지 못한 곳을 표로 돌려준다
+  const room = () => ({ ...small(), rooms: { 과학실: 1 }, lessons: small().lessons.map((l) => ({ ...l, room: '과학실' })) });
+  assert.ok(timetable.solve(room(), { ms: 300 }).hard.some((m) => m.includes('과학실')));
+  const soft = timetable.solve({ ...room(), strength: { rooms: 'soft' } }, { ms: 300 });
+  assert.deepEqual(soft.hard, []);
+  assert.ok(soft.issues.length && soft.issues.every((x) => x.level === 'soft'));
+  assert.ok(soft.issues.some((x) => x.rule === '특별실' && x.room === '과학실' && x.day >= 0 && x.period >= 0 && /1개인데 \d반이 써요/.test(x.what)));
+  assert.deepEqual(timetable.solve({ ...room(), strength: { rooms: 'off' } }, { ms: 300 }).issues.filter((x) => x.rule === '특별실'), []);
+  // 꼭: 하루에 같은 과목 한 번 (4시간 과목도 요일이 모두 다름)
+  const spread = timetable.solve({ ...small(), strength: { spread: 'hard' } }, { ms: 1500 });
+  assert.deepEqual(spread.hard, []);
+  for (const l of small().lessons) {
+    const days = spread.placed.filter((x) => x.lesson === l.id).map((x) => x.day);
+    assert.equal(new Set(days).size, days.length, l.name);
+  }
+  // 연강 되도록: 2시간씩 이어 놓으려 하고, 끄면 따지지 않는다. 꼭이면 늘 이어진다
+  const dbl = (s) => ({ ...small(), lessons: small().lessons.map((l) => l.teachers[0] === 'kor' ? { ...l, double: true } : l), strength: { double: s } });
+  const pairs = (r) => small().lessons.filter((l) => l.teachers[0] === 'kor').every((l) => {
+    const xs = r.placed.filter((x) => x.lesson === l.id).sort((a, b) => a.day - b.day || a.period - b.period);
+    return xs.every((x, i) => i % 2 ? xs[i - 1].day === x.day && xs[i - 1].period + 1 === x.period : true);
+  });
+  assert.ok(pairs(timetable.solve(dbl('hard'), { ms: 500 })));
+  const loose = timetable.solve(dbl('soft'), { ms: 1500 });
+  assert.deepEqual(loose.hard, []);
+  assert.ok(pairs(loose) || loose.issues.some((x) => x.rule === '연강·블록 수업'));
+  assert.ok(!timetable.solve(dbl('off'), { ms: 300 }).issues.some((x) => x.rule === '연강·블록 수업'));
+  // 교사 하루 수업 꼭: 하루 2시간까지면 어긴 날이 없다
+  const day = timetable.solve({ ...small(), teachers: small().teachers.map((t) => ({ ...t, maxPerDay: 3 })), strength: { day: 'hard' } }, { ms: 1500 });
+  assert.deepEqual(day.hard, []);
+  for (const t of small().teachers) for (let d = 0; d < 5; d++) assert.ok(of(small(), day.placed, t.id).filter((x) => x.day === d).length <= 3);
+});
+
+test('짜는 중 단계와 놓은 칸 수를 알린다', () => {
+  const seen = [];
+  const r = timetable.solve(small(), { ms: 300, progress: (p) => seen.push(p) });
+  assert.deepEqual(r.hard, []);
+  assert.ok(seen.length >= 1 && seen[0].stage === 0 && seen[0].total === 60);
+  assert.ok(seen.every((p) => p.done >= 0 && p.done <= p.total && p.stage >= 0 && p.stage <= 4));
+});

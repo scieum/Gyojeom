@@ -1,8 +1,11 @@
 // 진급반 화면 (피그마 '진급반' 묶음): 성적 · 반영 과목 · 순위 · 조건 · 반 배정 · 진급자료 탭과 학생별 화면.
 // 자료와 계산은 school:task(promote)가 하고, 여기서는 그리기와 버튼만 맡는다.
 const board = window.promotionBoard;
-const ui = { sort: 'gradeRank', query: '', subject: '', open: '', expanded: false, all: false, room: 0, panel: null, student: null, undo: null, compare: null, adding: '', pair: [] };
-const TABS = { '#/promote/scores': 'scores', '#/promote/subjects': 'subjects', '#/promote/rank': 'rank', '#/promote/rules': 'rules', '#/promote': 'board', '#/promote/export': 'export', '#/promote/student': 'student' };
+// 진행 소식(school:progress)은 한 화면만 듣는다. 새로 그리면 앞의 것은 끊는다
+let unlisten = () => {};
+const listen = (fn) => { unlisten(); unlisten = fn ? window.gyojeom.onSchoolProgress(fn) : () => {}; };
+const ui = { pending: null, paper: { rank: true, radar: true, line: true, table: true, avg: false, land: false }, one: true, sort: 'gradeRank', query: '', subject: '', open: '', expanded: false, all: false, room: 0, panel: null, student: null, undo: null, compare: null, adding: '', pair: [] };
+const TABS = { '#/promote/scores': 'scores', '#/promote/subjects': 'subjects', '#/promote/rank': 'rank', '#/promote/rules': 'rules', '#/promote': 'board', '#/promote/export': 'export', '#/promote/student': 'student', '#/promote/paper': 'paper', '#/promote/print': 'print' };
 const f1 = (n) => (n == null ? '—' : n.toFixed(1));
 const f2 = (n) => (n == null ? '—' : n.toFixed(2));
 const roomOf = (no) => +no.slice(1, -2); // 지금 반
@@ -39,18 +42,44 @@ function line(own, avg) {
     <polyline points="${path(own)}" fill="none" stroke="#4c6ef5" stroke-width="2"/>${points}${ticks}</svg>`;
 }
 
-export async function renderPromote(data, ctx) {
-  const { app, api, path, esc, btn, btnGhost, workHeader, run, printPages, renderSide, action } = ctx;
+function styles() {
   if (!document.getElementById('promotion-styles')) {
     document.head.insertAdjacentHTML('beforeend', '<link id="promotion-styles" rel="stylesheet" href="promotion.css">');
   }
+}
+
+// 순위 계산 중 (159:7628): 순위 탭을 열면 자료가 올 때까지 단계와 빈 표를 보여 준다. school.mjs가 자료를 부르기 전에 부른다
+export function promoteWaiting({ app, btnGhost, workHeader }) {
+  if (location.hash !== '#/promote/rank') return;
+  styles();
+  const steps = ['과목마다 평균·표준편차 구하기', '학생마다 가중 평균 내기', '석차 매기기'];
+  const cols = ['학번', '이름', '산출 과목', '평균 등급', '등급 석차', 'z점수 평균', 'z점수 석차'];
+  const cell = (i) => `<td class="${i > 1 ? 'r' : ''}"><i></i></td>`;
+  app.innerHTML = `<section class="gyo-full pm">${workHeader('진급반', { status: '<span class="pm-quiet">계산 중</span>', action: `<button type="button" id="stop-rank" class="${btnGhost}">멈추기</button>` })}<div class="pm-wrap"><div class="pm-main">
+    <div class="pm-progress" id="pm-ranking"><div><b>성적 순위를 계산하고 있어요</b><span id="pm-count"></span></div><div class="pm-meter"><i id="pm-meter"></i></div><p class="pm-stepline" id="pm-stepline"></p></div>
+    <table class="pm-table pm-rank pm-skel"><thead><tr>${cols.map((c, i) => `<th class="${i > 1 ? 'r' : ''}">${c}</th>`).join('')}</tr></thead><tbody>${`<tr>${cols.map((c, i) => cell(i)).join('')}</tr>`.repeat(10)}</tbody></table></div></div></section>`;
+  const $ = (id) => document.getElementById(id);
+  const draw = ({ step = 0, done = 0, total = 0 }) => {
+    $('pm-stepline').innerHTML = steps.map((t, i) => `<span class="pm-ok ${i < step ? '' : i === step ? 'warn' : 'wait'}">${t}</span>`).join('');
+    $('pm-count').textContent = total ? `${total}명 중 ${done}명` : '';
+    $('pm-meter').style.width = `${((step + (total ? done / total : 0) / 2) / steps.length) * 100}%`;
+  };
+  draw({});
+  listen((p) => { if (p.kind === 'rank' && $('pm-ranking')) draw(p); });
+  $('stop-rank').addEventListener('click', () => { location.hash = '#/promote/subjects'; });
+}
+
+export async function renderPromote(data, ctx) {
+  const { app, api, path, esc, btn, btnGhost, workHeader, run, printPages, renderSide, action } = ctx;
+  styles();
+  listen(null);
   const tab = TABS[location.hash] ?? 'board';
   const $ = (id) => document.getElementById(id);
   const { list, classes, courses } = data;
   const people = new Map(list.map((s) => [s.no, s]));
   const plan = Object.fromEntries(list.filter((s) => s.room).map((s) => [s.no, s.room]));
   const placed = list.some((s) => s.room);
-  if (action === 'choose' || (tab === 'board' && !placed && !courses.length && !ui.compare)) {
+  if (action === 'choose' || (tab === 'board' && !placed && !courses.length && !ui.compare && !ui.pending)) {
     const to = action === 'choose' ? '#/promote' : '#/promote/scores';
     if (location.hash !== to) { location.hash = to; return; }
   }
@@ -69,11 +98,43 @@ export async function renderPromote(data, ctx) {
 
   // ── 성적 ──
   if (tab === 'scores') {
-    const files = data.files ?? [];
+    const files = data.files ?? [], failed = data.failed ?? [];
     const rooms = (await api.getSchool()).school?.classes?.[data.grade - 2];
     if (location.hash !== ctx.hash) return;
+    // 파일별 줄: 읽었어요 · 경고(번호 빈칸 1명) · 읽는 중 · 기다리는 중 · 못 읽은 이유 (136:3849 · 158:8647 · 158:8873)
+    const stateOf = (f) => {
+      if (f.error) { const [why, ...how] = f.error.replace(/\.$/, '').split('. '); return `<span class="pm-ok bad">${esc(why)}</span>${how.length ? `<small>${esc(how.join('. '))}</small>` : ''}`; }
+      if (f.state === 'reading') return '<span class="pm-ok warn">읽는 중</span>';
+      if (f.state === 'waiting') return '<span class="pm-ok wait">기다리는 중</span>';
+      return f.warnings?.length ? `<span class="pm-ok warn">${esc(f.warnings.join(' · '))}</span>` : '<span class="pm-ok">읽었어요</span>';
+    };
+    const compact = (rows, wide) => `<table class="pm-table pm-files compact ${wide ? 'wide' : ''}"><thead><tr><th>파일</th><th class="r">학생</th><th class="r">과목</th><th class="pm-state">상태</th></tr></thead>
+      <tbody>${rows.map((f) => `<tr class="${f.error ? 'bad' : f.state === 'waiting' ? 'wait' : ''}"><td>${esc(f.name)}</td><td class="r">${f.students ?? '—'}</td><td class="r">${f.subjects ?? '—'}</td><td class="pm-state">${stateOf(f)}</td></tr>`).join('')}</tbody></table>`;
+    // 읽는 동안 프로그램 안쪽이 파일마다 소식을 보낸다. [멈추기]는 다음 파일 앞에서 멈춘다
+    const reading = ({ files: now, index }) => {
+      const n = now.length;
+      page(`<span class="pm-quiet">${n}개 중 ${index + 1}개 읽는 중</span>`, button('stop-read', '멈추기'),
+        `<div class="pm-progress" id="pm-reading"><div><b>${esc(now[index].name.replace(/\.xlsx$/i, '').split('_')[0])} 파일을 읽고 있어요</b><span>${index + 1} / ${n}</span></div><div class="pm-meter"><i id="pm-meter"></i></div></div>
+        ${compact(now, now.some((f) => f.error))}`,
+        '<footer class="pm-bar"><em>다 읽으면 반영할 과목을 고를 수 있어요</em><span>성적은 이 PC에만 저장돼요</span></footer>');
+      $('pm-meter').style.width = `${((index + 1) / n) * 100}%`;
+      $('stop-read').addEventListener('click', (e) => { e.target.disabled = true; api.stopSchoolTask(); });
+    };
+    const load = async (payload) => {
+      const off = api.onSchoolProgress((step) => { if (step.kind === 'scores' && location.hash === ctx.hash) reading(step); });
+      let res;
+      try { res = await api.schoolTask(path, 'promote', 'import', payload); } finally { off(); }
+      if (location.hash !== ctx.hash) return;
+      if (res.error || res.canceled) {
+        if (!res.error && !$('pm-reading')) return;
+        await run();
+        if ($('task-error')) $('task-error').textContent = res.error ?? '';
+        return;
+      }
+      renderPromote(res, { ...ctx, action: 'import' });
+    };
     const guide = `<details class="pm-guide"><summary>임시 양식 보기</summary>첫 시트 맨 위에 1학년 1반처럼 적고, 다음 줄에 번호, 이름, 학년, 학기, 교과, 과목, 단위, 석차등급, 성취도, 원점수, 평균, 표준편차, 인원, 학교지정(예)을 넣어요. 학생별 한 과목에 한 줄입니다.</details>`;
-    if (!courses.length) {
+    if (!courses.length && !failed.length) {
       page('', '', `<div class="pm-pad"><div id="pm-drop" class="pm-drop">${appearance.art('upload', 96)}<h2>나이스 성적 파일을 올려 주세요</h2>
         <p>반마다 저장한 교과학습발달상황 엑셀을 여러 개 한 번에 골라도 돼요</p>${button('pick-scores', '파일 고르기', true)}<small>또는 파일을 여기로 끌어 놓기</small></div>
         <ol class="pm-steps"><li><b>1</b>나이스 학생부 → 교과학습발달상황</li><li><b>2</b>반마다 엑셀로 저장</li><li><b>3</b>${rooms ? `1반~${rooms}반` : '모든 반'} 파일을 한 번에 올리기</li></ol>
@@ -84,24 +145,34 @@ export async function renderPromote(data, ctx) {
       zone.addEventListener('drop', (e) => {
         e.preventDefault();
         const paths = [...e.dataTransfer.files].map((f) => api.pathOf(f));
-        if (paths.length) run('import', { paths });
+        if (paths.length) load({ paths });
       });
-      $('pick-scores').addEventListener('click', () => run('import'));
+      $('pick-scores').addEventListener('click', () => load());
+      return;
+    }
+    if (failed.length) {
+      const all = [...files, ...failed].sort((a, b) => (a.room ?? 99) - (b.room ?? 99) || a.name.localeCompare(b.name, 'ko'));
+      const known = failed.map((f) => f.room).filter(Boolean);
+      page(`<span class="pm-bad">못 읽은 파일 ${failed.length}</span>`, button('add-scores', '다시 올리기', true),
+        `<p class="pm-banner bad pm-banner-top">파일 ${failed.length}개를 못 읽었어요. 이유를 고친 뒤 그 파일만 다시 올려 주세요</p>${compact(all, true)}`,
+        `<footer class="pm-bar"><b>읽은 파일 ${files.length}개 · 학생 ${data.students.length}명</b><span class="pm-bad">${known.length === failed.length ? `${known.map((r) => r + '반').join('·')} 파일이 더 필요해요` : `파일 ${failed.length}개를 다시 올려 주세요`}</span></footer>`);
+      $('add-scores').addEventListener('click', () => load({ add: true }));
       return;
     }
     const terms = [...new Set(files.flatMap((f) => Object.keys(f.terms)))].sort();
     const issues = list.filter((s) => s.only === '이름 불일치' || (data.subjects.length && s.only) || s.science?.length);
+    const warned = files.filter((f) => f.warnings.length).length;
     const metric = (name, n, unit) => `<div><dt>${name}</dt><dd>${n}<small>${unit}</small></dd></div>`;
-    page(issues.length ? `<span class="pm-warn">확인할 것 ${issues.length}</span>` : '',
+    page(issues.length + warned ? `<span class="pm-warn">확인할 것 ${issues.length + warned}</span>` : '',
       button('add-scores', '파일 더 올리기') + link('#/promote/subjects', '다음: 반영 과목', true),
       `<dl class="pm-metrics">${metric('파일', files.length, '개')}${metric('학생', data.students.length, '명')}${metric('과목', courses.length, '개')}${metric('학기', terms.length, terms.length ? `개 (${terms[0]} ~ ${terms.at(-1)})` : '개')}</dl>
       <table class="pm-table pm-files"><thead><tr><th>파일</th><th>반</th><th class="r">학생</th>${terms.map((t) => `<th class="r">${t}</th>`).join('')}<th class="pm-state">상태</th></tr></thead>
-      <tbody>${files.map((f) => `<tr><td>${esc(f.name)}</td><td class="g">${f.grade}학년 ${f.room}반</td><td class="r">${f.students}</td>${terms.map((t) => `<td class="r">${f.terms[t] ?? '—'}</td>`).join('')}<td class="pm-state"><span class="pm-ok">읽었어요</span></td></tr>`).join('')}</tbody></table>
+      <tbody>${files.map((f) => `<tr><td>${esc(f.name)}</td><td class="g">${f.grade}학년 ${f.room}반</td><td class="r">${f.students}</td>${terms.map((t) => `<td class="r">${f.terms[t] ?? '—'}</td>`).join('')}<td class="pm-state">${stateOf(f)}</td></tr>`).join('')}</tbody></table>
       ${issues.length ? `<details class="pm-issues" open><summary>확인할 학생 ${issues.length}명 · 성적과 수강신청 중 한쪽에만 있어도 배정 대상이에요</summary>
         <table class="pm-table"><thead><tr><th>학번</th><th>이름</th><th>자료 대조</th><th>선수 과목 확인 (과학 Ⅱ, 참고용)</th></tr></thead><tbody>${issues.map((s) => `<tr><td class="g">${esc(s.no)}</td><td>${esc(s.name)}</td><td>${s.only || '일치'}</td><td>${esc(s.science.join(', '))}</td></tr>`).join('')}</tbody></table></details>` : ''}
 `,
       `<footer class="pm-bar"><b>${data.grade - 1}학년 ${new Set(files.map((f) => f.room)).size}개 반 · 학생 ${data.students.length}명 · 과목 ${courses.length}개</b><span>성적은 이 PC에만 저장돼요</span></footer>`);
-    $('add-scores').addEventListener('click', () => run('import', { add: true }));
+    $('add-scores').addEventListener('click', () => load({ add: true }));
     return;
   }
 
@@ -194,13 +265,52 @@ export async function renderPromote(data, ctx) {
     return;
   }
 
+  // 배정 조건 띠: 반 배정 화면과 자동 배정 중 화면이 같이 쓴다
+  const cond = (rules, n, tail) => {
+    const limits = rules?.limits ?? {};
+    const gender = Math.max(...['남', '여'].map((k) => (limits[k]?.length ? limits[k].length : n)));
+    const subjects = Object.keys(limits).filter((k) => k !== '남' && k !== '여').length;
+    return `<div class="pm-cond"><b>배정 조건</b><span>과목별 가능 반 ${subjects} · 성별 가능 반 ${gender} · 분리 필요 학생 ${(rules?.pairs ?? []).length}쌍</span><span class="pm-legend">${dot('남')}남 ${dot('여')}여</span>${tail}</div>`;
+  };
+  // 자동 배정 중 (161:9593): 프로그램 안쪽이 단계와 반별 인원을 보낸다. [멈추기]를 누르면 결과를 버린다
+  function assigning(rules) {
+    const n = Math.max(1, Math.min(99, rules?.count | 0 || classes.length));
+    const rooms = Array.from({ length: n }, (_, i) => i + 1);
+    const steps = ['갈 수 있는 반이 적은 학생부터 넣기', '반 인원 맞추기', '반 평균 성적 맞추기', '분리 필요 학생 확인'];
+    page('', button('stop-assign', '멈추기'), `${cond(rules, n, '<i class="pm-chev"></i>')}
+      <div class="pm-progress pm-boxed" id="pm-assigning"><div><b>반을 나누고 있어요</b><span>학생 ${list.length}명 · 반 ${n}개</span></div><div class="pm-meter"><i id="pm-meter"></i></div><p class="pm-stepline" id="pm-stepline"></p></div>
+      <div class="pm-fill" id="pm-fill">${rooms.map((r) => `<div><b>${r}반</b><span>0명</span><i><em></em></i></div>`).join('')}</div>
+      <div class="pm-fill pm-skel-cols">${rooms.map(() => `<div>${'<i></i>'.repeat(7)}</div>`).join('')}</div>`);
+    app.querySelectorAll('.pm-fill').forEach((el) => { el.style.gridTemplateColumns = `repeat(${n},minmax(0,1fr))`; });
+    const draw = ({ step = 0, sizes = [], total = list.length }) => {
+      $('pm-stepline').innerHTML = steps.map((t, i) => `<span class="pm-ok ${i < step ? '' : i === step ? 'warn' : 'wait'}">${t}</span>`).join('');
+      $('pm-meter').style.width = `${Math.min(100, (step + 1) * 30)}%`;
+      const target = Math.ceil(total / n) || 1;
+      [...$('pm-fill').children].forEach((c, i) => {
+        const k = sizes[i] ?? 0;
+        c.querySelector('span').textContent = `${k}명`;
+        c.querySelector('em').style.width = `${Math.min(100, (k / target) * 100)}%`;
+        c.classList.toggle('full', k >= target);
+      });
+    };
+    draw({});
+    listen((p) => { if (p.kind === 'assign' && $('pm-assigning')) draw(p); });
+    $('stop-assign').addEventListener('click', () => renderPromote(data, { ...ctx, action: 'get' }));
+  }
+
   async function compare(rules, current = false) {
-    const res = await quiet('compare', { rules, current });
-    if (res.error || location.hash !== ctx.hash) return;
+    if (!current) assigning(rules);
+    const res = await api.schoolTask(path, 'promote', 'compare', { rules, current });
+    listen(null);
+    if (location.hash !== ctx.hash || (!current && !$('pm-assigning'))) return; // 다른 화면으로 갔거나 [멈추기]
+    if (res.error) {
+      if (!current) await renderPromote(data, { ...ctx, action: 'get' });
+      if ($('task-error')) $('task-error').textContent = res.error;
+      return;
+    }
     ui.compare = { res, rules, current };
     ui.panel = null;
-    if (location.hash !== '#/promote') location.hash = '#/promote';
-    else renderPromote(data, { ...ctx, action: 'get' });
+    renderPromote(data, { ...ctx, action: 'get' });
   }
 
   // ── 조건 ──
@@ -306,7 +416,8 @@ export async function renderPromote(data, ctx) {
       $('rule-status').textContent = (res.issues.length ? '제외한 항목 — ' + res.issues.join(' / ') + ' · ' : '') + [...fields, ['pairs', '분리 필수']].map(([k, l]) => l + ' ' + res[k].length + (k === 'sports' ? '명' : '쌍')).join(' · ') + (res.duplicates ? ' · 중복 ' + res.duplicates + '건 제외' : '') + ' — 기존 입력과 합쳤어요.';
       save();
     }
-    $('assign').addEventListener('click', () => compare(read()));
+    // 자동 배정은 반 배정 탭에서 돌린다 (자동 배정 중 화면 161:9593)
+    $('assign').addEventListener('click', () => { ui.pending = read(); location.hash = '#/promote'; });
     return;
   }
 
@@ -330,27 +441,102 @@ export async function renderPromote(data, ctx) {
     return;
   }
 
-  // ── 학생별 성적 ──
-  if (tab === 'student') {
+  // ── 학생별 성적 · 인쇄 미리보기 ──
+  if (tab === 'student' || tab === 'paper' || tab === 'print') {
     const ranked = [...list].sort((a, b) => (a.gradeRank ?? Infinity) - (b.gradeRank ?? Infinity));
     const s = people.get(ui.student) ?? ranked[0];
     if (!s) { location.hash = '#/promote/scores'; return; }
     const total = data.students.length;
-    const mates = list.filter((p) => roomOf(p.no) === roomOf(s.no));
-    const avg = s.report.terms.map(([t]) => { const v = mates.map((p) => p.report.terms.find(([x]) => x === t)?.[1]).filter((n) => n != null); return [t, v.length ? v.reduce((a, b) => a + b, 0) / v.length : null]; });
-    const charts = (p, a) => `<div class="pm-charts"><figure><figcaption><b>과목군별 평균 등급</b><span>바깥쪽이 1등급</span></figcaption>${p.report.groups.some(([, n]) => n != null) ? radar(p.report.groups) : '<p class="pm-hint">산출할 등급이 없어요.</p>'}</figure>
-      <figure><figcaption><b>학기별 등급</b><span class="pm-legend"><i class="own"></i>${esc(p.name)} <i class="avg"></i>반 평균</span></figcaption>${p.report.terms.length ? line(p.report.terms, a) : '<p class="pm-hint">산출할 등급이 없어요.</p>'}</figure></div>`;
-    const ranks = (p) => `<dl class="pm-metrics"><div><dt>등급 석차</dt><dd>${p.gradeRank ?? '—'}<small>/ ${total}명</small></dd></div><div><dt>z점수 석차</dt><dd>${p.zRank ?? '—'}<small>/ ${total}명</small></dd></div></dl>`;
-    app.innerHTML = `<section class="gyo-full pm"><div class="gyo-title"><a href="#/promote" class="pm-crumb">진급반</a><span class="pm-crumb">/</span><h1>${esc(s.name)}</h1><span class="pm-crumb">${esc(s.no)}</span>
-      <div class="ml-auto flex items-center gap-2">${s.room ? button('whole', `${s.room}반 전체 인쇄`) : ''}${button('single', '인쇄')}</div></div>
-      <div class="pm-main"><p role="alert" id="task-error" class="pm-error"></p>${ranks(s)}${charts(s, avg)}</div></section>`;
-    const paper = (p) => `<article class="school-report"><h2>${p.room ? p.room + '반' : '미배정'} · ${esc(p.no)} ${esc(p.name)}</h2>${ranks(p)}${charts(p, [])}</article>`;
-    $('single').addEventListener('click', () => printPages(paper(s)));
-    $('whole')?.addEventListener('click', () => printPages(list.filter((p) => p.room === s.room).map(paper).join('')));
+    const avgOf = (p) => { const mates = list.filter((m) => roomOf(m.no) === roomOf(p.no)); return p.report.terms.map(([t]) => { const v = mates.map((m) => m.report.terms.find(([x]) => x === t)?.[1]).filter((n) => n != null); return [t, v.length ? v.reduce((a, b) => a + b, 0) / v.length : null]; }); };
+    const none = '<p class="pm-hint">산출할 등급이 없어요.</p>';
+    const radarOf = (p) => (p.report.groups.some(([, n]) => n != null) ? radar(p.report.groups) : none);
+    const lineOf = (p, a) => (p.report.terms.length ? line(p.report.terms, a) : none);
+    if (tab === 'student') {
+      const charts = `<div class="pm-charts"><figure><figcaption><b>과목군별 평균 등급</b><span>바깥쪽이 1등급</span></figcaption>${radarOf(s)}</figure>
+        <figure><figcaption><b>학기별 등급</b><span class="pm-legend"><i class="own"></i>${esc(s.name)} <i class="avg"></i>반 평균</span></figcaption>${lineOf(s, avgOf(s))}</figure></div>`;
+      app.innerHTML = `<section class="gyo-full pm"><div class="gyo-title"><a href="#/promote" class="pm-crumb">진급반</a><span class="pm-crumb">/</span><h1>${esc(s.name)}</h1><span class="pm-crumb">${esc(s.no)}</span>
+        <div class="ml-auto flex items-center gap-2"><a href="#/promote/print" id="whole" class="${btnGhost}">${roomOf(s.no)}반 전체 인쇄</a><a href="#/promote/paper" id="single" class="${btnGhost}">인쇄</a></div></div>
+        <div class="pm-main"><p role="alert" id="task-error" class="pm-error"></p><dl class="pm-metrics"><div><dt>등급 석차</dt><dd>${s.gradeRank ?? '—'}<small>/ ${total}명</small></dd></div><div><dt>z점수 석차</dt><dd>${s.zRank ?? '—'}<small>/ ${total}명</small></dd></div></dl>${charts}</div></section>`;
+      ui.printRoom = roomOf(s.no);
+      return;
+    }
+    // 종이 한 장 (162:10619 오른쪽). 미리보기와 인쇄·PDF가 같은 그림을 쓴다
+    const school = (await api.getSchool()).school?.name ?? '';
+    if (location.hash !== ctx.hash) return;
+    const today = new Date();
+    const o = ui.paper;
+    const paper = (p) => {
+      const groups = p.report.groups;
+      return `<div class="pm-paper ${o.land ? 'land' : ''}"><h2>학생별 성적표</h2>
+        <p class="pm-paper-sub">${esc(school)} · ${p.no[0]}학년 ${roomOf(p.no)}반 ${+p.no.slice(-2)}번 · ${esc(p.name)} (${esc(p.no)})</p>
+        ${o.rank ? `<div class="pm-paper-rank"><span>등급 석차 ${p.gradeRank ?? '—'} / ${total}</span><span>z점수 석차 ${p.zRank ?? '—'} / ${total}</span><em>평균 등급 ${f2(p.grade)}</em></div>` : ''}
+        ${o.radar || o.line ? `<div class="pm-paper-charts">${o.radar ? `<figure><figcaption><b>과목군별 평균 등급</b><span>바깥쪽이 1등급</span></figcaption>${radarOf(p)}</figure>` : ''}
+          ${o.line ? `<figure><figcaption><b>학기별 등급</b>${o.avg ? `<span class="pm-legend"><i class="own"></i>${esc(p.name)} <i class="avg"></i>반 평균</span>` : ''}</figcaption>${lineOf(p, o.avg ? avgOf(p) : [])}</figure>` : ''}</div>` : ''}
+        ${o.table ? `<table class="pm-paper-table"><tr><th>과목군</th>${groups.map(([g]) => `<th>${esc(g)}</th>`).join('')}</tr><tr><td>평균 등급</td>${groups.map(([, n]) => `<td>${f1(n)}</td>`).join('')}</tr></table>` : ''}
+        <footer>${today.getFullYear()}. ${today.getMonth() + 1}. ${esc(school)}</footer></div>`;
+    };
+    // 종이: 한 장에 한 학생, 또는 두 학생(종이를 돌려 나란히)
+    const sheets = (people2, one = true) => {
+      const land = one ? o.land : !o.land, out = [];
+      for (let i = 0; i < people2.length; i += one ? 1 : 2) out.push(`<section class="pm-sheet ${land ? 'land' : 'port'} ${one ? '' : 'two'}">${people2.slice(i, i + (one ? 1 : 2)).map(paper).join('')}</section>`);
+      return out;
+    };
+    const savePdf = async (html, name, land) => {
+      const el = document.createElement('div');
+      el.id = 'school-print';
+      el.innerHTML = html;
+      document.body.append(el);
+      try { return await api.saveTimetablePdf({ name, pageSize: 'A4', landscape: land }); } finally { el.remove(); }
+    };
+    const told = (res) => { const t = $('pm-print-note'); if (t && !res.canceled) t.textContent = res.error ?? 'PDF로 저장했어요'; };
+    const title = (back, backLabel, name, actions) => `<div class="gyo-title"><a href="${back}" class="pm-crumb">${esc(backLabel)}</a><span class="pm-crumb">/</span><h1>${name}</h1>
+      <div class="ml-auto flex items-center gap-2">${actions}</div></div>`;
+
+    if (tab === 'paper') {
+      const opts = [['rank', '석차'], ['radar', '과목군별 그래프'], ['line', '학기별 그래프'], ['table', '과목군별 등급 표'], ['avg', '반 평균 선']];
+      app.innerHTML = `<section class="gyo-full pm">${title('#/promote/student', s.name, '인쇄 미리보기', button('paper-pdf', 'PDF로 저장') + button('paper-print', '인쇄', true))}
+        <div class="pm-wrap"><aside class="pm-print-side"><h3>종이에 넣을 것</h3>${opts.map(([k, label]) => `<label><input type="checkbox" class="pm-check" data-opt="${k}" ${o[k] ? 'checked' : ''}>${label}</label>`).join('')}
+          <h3>종이 방향</h3><div class="pm-seg" role="group"><button type="button" data-land="0" aria-pressed="${!o.land}">세로</button><button type="button" data-land="1" aria-pressed="${o.land}">가로</button></div>
+          <p class="pm-hint pm-print-foot" id="pm-print-note" role="status">성적은 이 PC에서만 인쇄돼요</p></aside>
+        <div class="pm-print-view"><div class="pm-print-one">${paper(s)}</div><p class="pm-hint">1 / 1쪽</p></div></div></section>`;
+      const side = app.querySelector('.pm-print-side');
+      side.addEventListener('change', (e) => { const k = e.target.dataset.opt; if (k) { o[k] = e.target.checked; renderPromote(data, { ...ctx, action: 'get' }); } });
+      side.addEventListener('click', (e) => { const b = e.target.closest('[data-land]'); if (b) { o.land = b.dataset.land === '1'; renderPromote(data, { ...ctx, action: 'get' }); } });
+      $('paper-print').addEventListener('click', () => printPages(sheets([s]).join('')));
+      $('paper-pdf').addEventListener('click', async () => told(await savePdf(sheets([s]).join(''), `${s.no} ${s.name} 성적표`, o.land)));
+      return;
+    }
+
+    // 학급 전체 인쇄 (162:10840): 지금 반 목록 · 학생마다 종이 미리보기 · 한 장에 한 학생씩
+    const rooms = [...new Set(list.map((p) => roomOf(p.no)))].sort((a, b) => a - b);
+    const room = rooms.includes(ui.printRoom) ? ui.printRoom : rooms[0];
+    const members = list.filter((p) => roomOf(p.no) === room).sort((a, b) => a.no.localeCompare(b.no));
+    const count = Math.ceil(members.length / (ui.one ? 1 : 2));
+    app.innerHTML = `<section class="gyo-full pm">${title('#/promote/student', '진급반', '학급 전체 인쇄', button('class-pdf', 'PDF로 저장') + button('class-print', `인쇄 · ${count}장`, true))}
+      <div class="pm-wrap"><aside class="pm-print-side"><h3>지금 반</h3><div class="pm-print-rooms">${rooms.map((r) => `<button type="button" data-room="${r}" aria-pressed="${r === room}"><span>${s.no[0]}학년 ${r}반</span><small>${list.filter((p) => roomOf(p.no) === r).length}명</small></button>`).join('')}</div>
+        <p class="pm-hint" id="pm-print-note" role="status"></p><label class="pm-print-foot"><input type="checkbox" class="pm-check" id="one-sheet" ${ui.one ? 'checked' : ''}>한 장에 한 학생씩</label></aside>
+      <div class="pm-print-view"><div class="pm-thumbs" id="pm-thumbs">${members.map((p) => `<figure><div class="pm-thumb">${paper(p)}</div><figcaption>${+p.no.slice(-2)}번 ${esc(p.name)}</figcaption></figure>`).join('')}</div>
+        <p class="pm-hint" id="pm-shown"></p></div></div></section>`;
+    // 아래 글: 보이는 학생 범위 (26장 중 1~8장)
+    const grid = $('pm-thumbs');
+    const shown = () => {
+      const boxes = [...grid.children], top = grid.scrollTop, bottom = top + grid.clientHeight;
+      const at = boxes.map((b, i) => [b.offsetTop - grid.offsetTop, b.offsetHeight, i + 1]);
+      const full = at.filter(([y, h]) => y >= top - 1 && y + h <= bottom + 1);
+      const seen = (full.length ? full : at.filter(([y, h]) => y + h > top && y < bottom)).map(([, , n]) => n);
+      $('pm-shown').textContent = members.length ? `${members.length}장 중 ${seen[0] ?? 1}~${seen.at(-1) ?? members.length}장` : '';
+    };
+    grid.addEventListener('scroll', shown);
+    shown();
+    app.querySelector('.pm-print-rooms').addEventListener('click', (e) => { const b = e.target.closest('[data-room]'); if (b) { ui.printRoom = +b.dataset.room; renderPromote(data, { ...ctx, action: 'get' }); } });
+    $('one-sheet').addEventListener('change', (e) => { ui.one = e.target.checked; renderPromote(data, { ...ctx, action: 'get' }); });
+    $('class-print').addEventListener('click', () => printPages(sheets(members, ui.one).join('')));
+    $('class-pdf').addEventListener('click', async () => told(await savePdf(sheets(members, ui.one).join(''), `${s.no[0]}학년 ${room}반 성적표`, ui.one ? o.land : !o.land)));
     return;
   }
 
   // ── 반 배정 ──
+  if (ui.pending) { const rules = ui.pending; ui.pending = null; return compare(rules); }
   if (ui.compare) {
     const { res, rules, current } = ui.compare;
     page('', '<span id="pc-slot"></span>', '<div class="promotion-compare" id="pm-compare"></div>');
@@ -418,14 +604,12 @@ export async function renderPromote(data, ctx) {
       ${sum.matches.map(([x, y]) => `<div class="pm-people">${person(x)}${person(y)}</div>`).join('')}${m ? '<p class="pm-text-body">출석을 부를 때 헷갈릴 수 있어요. 한 명을 다른 반으로 옮기거나 그대로 둘 수 있어요</p>' : ''}
       <div class="pm-side-foot"><button type="button" class="${btnGhost}" data-close>그대로 두기</button>${m ? `<button type="button" class="${btn}" data-go="${esc(m[0])}">옮기러 가기</button>` : ''}</div></aside>`;
   }
-  const genderRooms = Math.max(...['남', '여'].map((k) => (limits[k]?.length ? limits[k].length : classes.length)));
-  const subjects = Object.keys(limits).filter((k) => k !== '남' && k !== '여').length;
   const gap = Math.max(0, ...sum.rooms.map((r) => Math.abs(r.male - r.female)));
   const swapped = ui.undo ? list.filter((s) => ui.undo[s.no] !== plan[s.no]).length : 0;
   const banner = ui.undo && action === 'balance' ? `<div class="pm-done"><p class="pm-banner ok">남녀를 반마다 ${gap}명 차이 안으로 나눴어요${swapped ? ` · 성적이 비슷한 학생 ${Math.ceil(swapped / 2)}쌍을 바꿨어요` : ''}</p><button type="button" id="undo-balance" class="pm-soft">되돌리기</button></div>` : '';
   page(`<button type="button" id="pm-sep" class="pm-flag ${sepPairs.length ? 'bad' : 'ok'}">분리 필요 학생 ${sepPairs.length}쌍</button><button type="button" id="pm-same" class="pm-flag ${sum.matches.length ? 'warn' : 'ok'}">같은 이름 ${sum.matches.length}쌍</button>`,
     button('balance', '남녀 고르게 나누기') + button('assign', '자동 배정', !panel),
-    `<div class="pm-cond"><b>배정 조건</b><span>과목별 가능 반 ${subjects} · 성별 가능 반 ${genderRooms} · 분리 필요 학생 ${(data.rules?.pairs ?? []).length}쌍</span><span class="pm-legend">${dot('남')}남 ${dot('여')}여</span><button type="button" id="pm-expand" class="pm-chev ${ui.expanded ? 'up' : ''}" aria-label="과목별 학생 보기" aria-expanded="${ui.expanded}"></button></div>
+    `${cond(data.rules, classes.length, `<button type="button" id="pm-expand" class="pm-chev ${ui.expanded ? 'up' : ''}" aria-label="과목별 학생 보기" aria-expanded="${ui.expanded}"></button>`)}
     ${ui.expanded ? `<div class="pm-pills"><span>과목을 누르면 고른 학생이 보여요</span>${data.subjects.map((c) => `<button type="button" data-subject="${esc(c.key)}" aria-pressed="${ui.subject === c.key}">${esc(c.name)} <span>${c.count}</span></button>`).join('')}</div>` : ''}
     ${banner}${data.warning ? `<p class="pm-banner bad">${esc(data.warning)}</p>` : ''}<div class="pm-board" id="pm-board">${[...classes, ...(sum.missing.length ? [0] : [])].map(card).join('')}</div>`,
     '', side);

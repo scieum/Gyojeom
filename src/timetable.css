@@ -249,3 +249,76 @@
 .tt-hours-main h2 { line-height: 25px; } .tt-hours-main .tt-grow .tt-sub { margin-top: 4px; line-height: 17px; }
 .tt-card { padding: 11px 15px; } .tt-card .tt-sub { line-height: 17px; }
 #tt-hours tr.tt-cat td.avg { font-weight: 400; } /* 평균은 보통 굵기 (시안) */
+/* 조건 탭 두 칸 (피그마 138:2878·218:14930): 왼쪽 '지킬 것' 목록, 규칙마다 꼭·되도록·끔 */
+#tt-rules .tt-top h2 { font-size: 16px; }
+.tt-rules { border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden; }
+.tt-rule { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px 8px 16px; border-bottom: 1px solid #f0f0f0; cursor: pointer; font-size: 13px; }
+.tt-rule:last-child { border-bottom: 0; }
+.tt-rule:hover { background: #fafafa; }
+.tt-rule.on { background: #edf2ff; }
+.tt-rule b { font-weight: 600; }
+.tt-always { height: 24px; padding: 0 8px; border-radius: 8px; background: #f0f0f0; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; }
+.tt-strength { padding: 4px; }
+.tt-strength button { padding: 2px 14px; font-size: 12px; }
+#tt-rule-detail h2 { font-size: 18px; }
+#tt-rule-detail .tt-sub { line-height: 18px; margin-top: 6px; }
+#app .tt-cells { width: auto; table-layout: fixed; }
+#app .tt-cells :is(td, th) { width: 44px; height: 32px; padding: 0; }
+#app .tt-cells tr > :first-child { width: 24px; }
+.tt-cells td.tt-none { background: #f6f6f6; cursor: default; }
+.tt-periods { gap: 4px 10px; font-size: 12px; }
+.tt-periods .tt-select { height: 28px; padding: 0 6px; }
+.tt-x { width: 24px; height: 24px; border-radius: 8px; color: #707070; }
+.tt-x:hover { background: #f3f3f3; color: #e03131; }
+#tt-rule-detail .tt-table td, #tt-rule-detail .tt-table th { padding-left: 6px; padding-right: 6px; }
+.tt-line { display: flex; width: 100%; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px; text-align: left; }
+.tt-line b { font-weight: 600; }
+button.tt-line.on { background: #edf2ff; }
+#tt-rule-detail .tt-foot .tt-input { min-width: 0; }
+
+/* 짜는 중 카드 (피그마 162:12103) */
+.tt-progress { width: 520px; margin: 32px auto 0; padding: 24px; border: 1px solid #e0e0e0; border-radius: 12px; display: grid; gap: 12px; font-size: 13px; }
+.tt-progress h2 { font-size: 18px; font-weight: 700; }
+.tt-meter { height: 4px; border-radius: 2px; background: #f0f0f0; overflow: hidden; }
+.tt-meter i { display: block; height: 4px; background: #4c6ef5; transition: width .2s; }
+.tt-progress ol { border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden; }
+.tt-progress li { display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 12px; border-bottom: 1px solid #f0f0f0; color: #adadad; font-size: 12px; }
+.tt-progress li:last-child { border-bottom: 0; }
+.tt-progress li span { font-size: 13px; }
+.tt-progress li::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #e0e0e0; }
+.tt-progress li.done { color: #707070; }
+.tt-progress li.done span { color: #141414; }
+.tt-progress li.done::before { background: #2f9e44; }
+.tt-progress li.now { background: #f3f3f3; color: #141414; }
+.tt-progress li.now span { font-weight: 600; }
+.tt-progress li.now::before { background: #707070; }
+
+/* 지키지 못한 곳 표 (피그마 162:12277) */
+.tt-issues td { vertical-align: middle; }
+#app .tt-issues td { padding-top: 6px; padding-bottom: 6px; height: 48px; }
+.tt-level { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; margin-right: 8px; border-radius: 8px; font-size: 12px; }
+.tt-level.hard { background: #fff0f0; color: #e03131; }
+.tt-level.soft { background: #fff4e0; color: #e67700; }
+.tt-issues b { font-weight: 600; }
+.tt-card .tt-issues tbody tr:last-child td { border-bottom: 0; }
+.tt-trials .tt-issues { margin-top: 8px; }
+.tt-link { color: #4c6ef5; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.tt-grid td.tt-focus { box-shadow: inset 0 0 0 2px #4c6ef5; }
+
+/* 교실별 오른쪽 칸 (피그마 164:11927) */
+.tt-grid td[data-rslot] { cursor: pointer; }
+.tt-targets { display: grid; gap: 8px; }
+.tt-target { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px; border: 1px solid #e0e0e0; border-radius: 8px; font-size: 13px; cursor: pointer; }
+.tt-target:has(input:checked) { border-color: #4c6ef5; font-weight: 600; }
+.tt-target input { accent-color: #141414; }
+#tt-room-detail > .tt-foot { width: 100%; justify-content: center; }
+
+/* 분반 넘기기 창 */
+.tt-handoff { width: min(420px, 95vw); }
+.tt-handoff h2 { font-size: 18px; font-weight: 700; }
+.tt-ho-form { display: grid; gap: 6px; margin: 16px 0; }
+.tt-ho-form .tt-label { margin: 6px 0 0; }
+.tt-handoff .tt-foot { gap: 8px; }
+.tt-detail .tt-foot { gap: 8px; flex-wrap: wrap; }
+#tt-handoff { flex: 1 0 100%; justify-content: center; }
+#tt-rule-detail .tt-foot .tt-count { width: 40px; }

@@ -1,0 +1,115 @@
+/* 편제표 더 보기 (src/curriculum-more.mjs). 피그마 136:2103 · 161:16500 · 161:16719 · 159:9239 · 136:4228 · 161:8091 · 161:8647 · 136:6645 · 161:9006 */
+.cm-muted { color: #707070; font-size: 12px; }
+.cm-ok { color: #2f9e44; font-size: 12px; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-err { color: #e03131; font-size: 12px; }
+.cm-btn { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 8px; background: #4c6ef5; color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.cm-btn:hover { background: #3b5bdb; }
+.cm-btn:disabled { background: #e0e0e0; color: #adadad; }
+.cm-btn-ghost { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #e0e0e0; background: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.cm-btn-ghost:hover { background: #f3f3f3; }
+.cm-back { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 8px; background: #f3f3f3; font-size: 13px; font-weight: 600; }
+.cm-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+
+/* 나이스 읽은 뒤 애매한 과목 고르기 (136:2103) */
+.cm-ask { background: #fff8e6; border-top: 1px solid #e0e0e0; padding: 12px 16px 16px; flex: none; }
+.cm-ask-head { display: flex; align-items: center; gap: 8px; min-height: 32px; margin-bottom: 8px; font-size: 13px; }
+.cm-ask-head .cm-dot { color: #f59f00; }
+.cm-ask-n { color: #707070; font-size: 12px; }
+.cm-ask-head .cm-btn { margin-left: auto; }
+.cm-ask-row { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 4px 0 12px; border-radius: 8px; background: #fff; margin-top: 8px; font-size: 13px; }
+.cm-ask-row > b { width: 116px; flex: none; }
+.cm-ask-q { color: #707070; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-tag { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 8px; font-size: 12px; font-weight: 600; flex: none; }
+.cm-tag-cross { background: #fff4e6; color: #d97757; }
+.cm-tag-free { background: #fff8e6; color: #f59f00; }
+.cm-seg { display: inline-flex; gap: 2px; padding: 4px; border-radius: 8px; background: #f3f3f3; flex: none; }
+.cm-seg button { height: 28px; padding: 0 12px; border-radius: 6px; color: #707070; font-size: 13px; }
+.cm-seg button.cm-on { background: #fff; color: #141414; font-weight: 600; }
+
+/* 읽기 실패 (161:16500) */
+.cm-file { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.cm-file-icon { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #fff0f0; flex: none; }
+.cm-file b { font-size: 13px; }
+.cm-file p { color: #707070; font-size: 12px; }
+.cm-steps { border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden; margin-bottom: 12px; }
+.cm-steps li { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; font-size: 13px; }
+.cm-steps li + li { border-top: 1px solid #f0f0f0; }
+.cm-steps li .cm-dot { margin-top: 7px; }
+.cm-steps small { display: block; font-size: 12px; color: #707070; }
+.cm-step-ok .cm-dot { color: #2f9e44; }
+.cm-step-bad { background: #fff0f0; }
+.cm-step-bad .cm-dot, .cm-step-bad small { color: #e03131; }
+.cm-step-skip { color: #adadad; }
+.cm-step-skip .cm-dot { color: #e0e0e0; }
+
+/* 지난해 편제표 고르기 창 (161:16719) */
+.cm-dialog { margin: auto; width: 456px; padding: 24px; border-radius: 12px; border: 1px solid #e0e0e0; color: #141414; font-size: 13px; }
+.cm-dialog::backdrop { background: rgba(255, 255, 255, .6); }
+.cm-dialog h2 { font-size: 18px; font-weight: 700; margin-bottom: 12px; }
+.cm-years { display: grid; gap: 8px; margin: 16px 0 20px; }
+.cm-year { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px; border: 1px solid #e0e0e0; border-radius: 8px; cursor: pointer; }
+.cm-year:has(input:checked) { border-color: #4c6ef5; }
+.cm-year b { font-weight: 400; }
+.cm-year:has(input:checked) b { font-weight: 600; }
+.cm-year span { margin-left: auto; color: #707070; font-size: 12px; }
+.cm-label { color: #707070; font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+.cm-check { display: flex; align-items: center; gap: 8px; height: 36px; }
+.cm-check input { width: 16px; height: 16px; accent-color: #141414; }
+.cm-dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+/* 과목표 아래 창체 칸 (159:9239) */
+.cm-cca-cell { position: relative; margin: 0 4px; }
+#app #curriculum-cca input.cca-total { display: block; width: 40px; height: 28px; min-height: 28px; padding: 0; line-height: 28px; border-radius: 8px; background: #f0f0f0; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; }
+#app #curriculum-cca input.cca-total:focus { background: #fff; outline: 2px solid #141414; outline-offset: -2px; }
+.cm-bubble { position: absolute; bottom: 34px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 4px 8px; border: 1px solid #e0e0e0; border-radius: 8px; background: #fff; font-size: 12px; }
+
+/* 과목 기준표 (136:4228) */
+.cm-rules { padding: 16px 16px 0; border-top: 1px solid #e0e0e0; flex: none; }
+.cm-rules-top { display: flex; align-items: center; gap: 12px; height: 32px; margin-bottom: 12px; }
+.cm-chips { display: inline-flex; gap: 8px; margin-left: auto; }
+.cm-chips button { height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid #e0e0e0; font-size: 13px; }
+.cm-chips button span { color: #707070; }
+.cm-chips button.cm-on { background: #f3f3f3; border-color: #f3f3f3; font-weight: 600; }
+.cm-areas { display: grid; grid-template-columns: repeat(9, 1fr); gap: 8px; margin-bottom: 24px; }
+.cm-area { display: block; padding: 8px; border: 1px solid #e0e0e0; border-radius: 8px; color: #707070; font-size: 12px; }
+#app #rules .cm-area input { display: block; width: 100%; margin-top: 4px; }
+.cm-rules-table { width: 100%; table-layout: fixed; }
+#app .cm-rules-table th { position: sticky; top: 0; z-index: 1; height: 32px; padding: 0 0 0 16px; background: #f3f3f3; text-align: left; font-weight: 400; }
+#app .cm-rules-table td { height: 36px; padding: 0 0 0 16px; border-bottom: 1px solid #f0f0f0; }
+.cm-rules-table th:nth-child(1) { width: 34%; }
+.cm-rules-table th:nth-child(n+4) { width: 11%; }
+.rule-mine { cursor: pointer; }
+.rule-mine:hover, .cm-open { background: #edf2ff; }
+.rule-ref { color: #707070; }
+#app #rules-table input { width: calc(100% - 8px); min-height: 28px; padding: 0 8px; }
+
+/* 인쇄용 편제표 (161:8091 · 161:8647 · 136:6645) */
+.cm-paper { border: 1px solid #e0e0e0; border-radius: 4px; padding: 20px 16px 16px; background: #fff; }
+.cm-paper h2 { font-size: 15px; font-weight: 700; }
+.cm-paper > .cm-muted { margin: 2px 0 12px; }
+.cm-sheet { width: 100%; border-collapse: collapse; }
+#app .cm-sheet th, #app .cm-sheet td { border: 1px solid #d9d9d9; padding: 3px 5px; font-size: 12px; line-height: 17px; vertical-align: middle; }
+#app .cm-sheet th { background: #f3f3f3; color: #707070; font-weight: 400; text-align: left; }
+#app .cm-sheet .subtotal td, #app .cm-sheet tfoot td { background: #f3f3f3; }
+#app .cm-sheet td.cm-top { vertical-align: top; }
+.cm-sheet .cm-num { text-align: right; font-variant-numeric: tabular-nums; }
+.cm-sheet .cm-mid { text-align: center; }
+.cm-fixed { table-layout: fixed; }
+.cm-w36 { width: 36px; } .cm-w40 { width: 40px; } .cm-w56 { width: 56px; } .cm-w72 { width: 72px; }
+#app .cm-sheet td.group-sem { text-align: center; font-weight: 600; }
+.cm-g0 { background: #edf2ff; } .cm-g1 { background: #ebfbee; } .cm-g2 { background: #fff8e6; } .cm-g3 { background: #fff0f0; } .cm-g4 { background: #f3f3f3; }
+.cm-student-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.cm-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: #707070; }
+.cm-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.cm-legend i { width: 10px; height: 10px; border: 1px solid #e0e0e0; }
+.cm-student { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; align-items: start; }
+.cm-student h3 { display: flex; justify-content: space-between; padding-bottom: 6px; margin-bottom: 8px; border-bottom: 1px solid #141414; font-size: 12px; }
+.cm-student h3 span { color: #707070; font-weight: 400; }
+.cm-item { display: flex; justify-content: space-between; gap: 4px; padding: 3px 8px; font-size: 12px; line-height: 19px; }
+.cm-item span:last-child { color: #707070; }
+.cm-group { margin-top: 8px; padding: 8px; border: 1px solid #e0e0e0; border-radius: 8px; }
+.cm-group p { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+.cm-c1 { background: #fff0f0; } .cm-c2 { background: #edf2ff; } .cm-c3 { background: #ebfbee; } .cm-c4 { background: #fff8e6; } .cm-c5 { background: #f3f3f3; }
+
+/* 시수취합 미리보기 (161:9006) */
+.cm-hours { padding-top: 16px; }

@@ -59,6 +59,8 @@ async function choose(kind) {
 async function review(work, files) {
   const data = await window.gyojeom.getCurriculum(work);
   if (data.error || !data.summary) return { error: data.error || '먼저 편제표를 시작해 주세요.' };
+  // 교육청 제출 파일은 점검표를 만든 뒤에 (피그마 161:16065 '잠김'). 저장할 때도 한 번 더 막는다 (main.js)
+  if (files.includes('submit') && !data.summary.submit?.checked) return { error: '교육청 제출 파일(검토용)은 점검한 뒤에 저장할 수 있어요. 편제표의 점검 탭을 먼저 열어 주세요.' };
   const labels = { fail: '미충족', guide: '지도 필요', memo: '직접 확인' };
   const issues = Object.keys(labels).flatMap(k => data.check.filter(x => x.status === k));
   const count = Object.entries(labels).map(([k, label]) => label + ' ' + issues.filter(i => i.status === k).length + '건').join(' · ');

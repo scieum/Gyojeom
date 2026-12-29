@@ -1,11 +1,13 @@
 @import "tailwindcss";
 @import "./updates.css";
 @import "./sections.css";
+@import "./curriculum-more.css";
 @source "./index.html";
 @source "./renderer.js";
 @source "./ai.mjs";
 @source "./backup.mjs";
 @source "./help.mjs";
+@source "./curriculum-more.mjs";
 
 /* 작업 백업 · 피그마 135:804, 290:16074 */
 #app #backup-body .gyo-banner {

@@ -17,8 +17,40 @@ test('S30 여러 반과 중복 검사',async t=>{
   t.after(()=>fs.rmSync(tmp,{recursive:true}));
   const files=[1,2].map(n=>path.join(tmp,n+'.xlsx'));
   for (const [i,file] of files.entries()) await sheet(i+1).workbook.xlsx.writeFile(file);
-  assert.equal((await importScores(files,2)).length,2);
-  await assert.rejects(importScores([files[0],files[0]],2),/중복/);
+  assert.equal((await importScores(files,2)).rows.length,2);
+  // 같은 반 파일을 두 번 올리면 두 번째 파일만 못 읽고 이유를 남긴다
+  const twice=await importScores([files[0],files[0]],2);
+  assert.equal(twice.rows.length,1);
+  assert.match(twice.files[1].error,/중복/);
+});
+test('S30 일부 파일만 실패해도 나머지는 읽고, 잘못된 줄은 파일별 경고로 모은다 (피그마 158:8873 · 136:3849)',async t=>{
+  const tmp=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'fake-grades-'));
+  t.after(()=>fs.rmSync(tmp,{recursive:true}));
+  const good=path.join(tmp,'2학년1반_교과학습발달상황.xlsx'),bad=path.join(tmp,'2학년5반_출결상황.xlsx');
+  const ws=sheet(1);
+  ws.addRows([['','학생019',1,1,'수학','수학',2,2,'',80,70,10],[20,'학생020',1,1,'수학','수학',2,12,'',80,70,10]]);
+  await ws.workbook.xlsx.writeFile(good);
+  const other=new Excel.Workbook();
+  other.addWorksheet('출결').addRows([['1학년 5반 출결상황'],['날짜','이름','사유']]);
+  await other.xlsx.writeFile(bad);
+  const read=await importScores([good,bad],2);
+  assert.equal(read.rows.length,1);
+  assert.deepEqual(read.files[0].warnings,['번호 빈칸 1명','석차등급 값 확인 1명']);
+  assert.match(read.files[1].error,/교과학습발달상황 파일이 아니에요/);
+  // 파일마다 읽기 전에 알리고, false면 멈춘다 (읽는 중 [멈추기])
+  const seen=[];
+  assert.equal(await importScores([good,bad],2,(files,i)=>{seen.push(files[i].state);return i<1;}),null);
+  assert.deepEqual(seen,['reading','reading']);
+  // 작업 파일: 못 읽은 파일은 반과 함께 남고, 그 파일을 고쳐 다시 올리면(더 올리기) 지워진다
+  const file=saved(t),schoolTask=require('../lib/school');
+  let r=await schoolTask({},null,file,'promote','import',{paths:[good,bad]});
+  assert.deepEqual(r.failed.map(f=>[f.name,f.room]),[['2학년5반_출결상황.xlsx',5]]);
+  assert.deepEqual(r.files[0].warnings,['번호 빈칸 1명','석차등급 값 확인 1명']);
+  const fixed=sheet(5);
+  await fixed.workbook.xlsx.writeFile(bad);
+  r=await schoolTask({},null,file,'promote','import',{paths:[bad],add:true});
+  assert.deepEqual(r.failed,[]);
+  assert.deepEqual(r.files.map(f=>f.room),[1,5]);
 });
 test('S31 과목 선택, 환산, 비율',()=>{
   const rows=[mark,{...mark,key:'과학',year:2,grade:null,level:'A',raw:null}];
@@ -169,6 +201,29 @@ test('S43 중복·동시 응시',()=>{
   assert.throws(()=>periods(d,[entry,entry]),/중복/);
   assert.throws(()=>periods(d,[entry,{...entry,key:'과학'}]),/겹쳐/);
 });
+test('S43 겹친 칸을 그대로 두면 겹친 학생은 한 과목만 앉고 다른 과목은 따로 시험 명단에 남는다',t=>{
+  const doc=exams(),file=saved(t);
+  doc.subject.push({id:2,name:'생명과학Ⅱ',semester:2,group:'2학기'});
+  doc.section.push({id:2,subject_id:2});
+  for(const no of ['10117','10118']){doc.enrollment.push({student_no:no,subject_id:2});doc.assignment.push({student_no:no,subject_id:2,section_id:2});}
+  const two=[entry,{...entry,key:'2학기 · 생명과학Ⅱ'}];
+  exam(doc,'rooms',{term:2,rooms:[rooms[0],{...rooms[0],name:'다'},rooms[1]]});
+  assert.throws(()=>exam(doc,'schedule',two),/겹쳐/);
+  const keep={date:entry.date,period:1,keys:two.map(e=>e.key),ids:['10117']};
+  exam(doc,'allocate',{entries:two,separate:[keep]});
+  work.writeDoc(file,{...work.readDoc(file),...doc});
+  const r=exam(work.readDoc(file),'get');
+  assert.deepEqual(r.separate,[keep]);
+  const slot=r.slots[0];
+  const seated=slot.groups.flatMap(g=>g.people.map(p=>p.id));
+  assert.equal(seated.filter(id=>id==='10117').length,1);
+  assert.equal(new Set(seated).size,4);
+  assert.deepEqual(slot.away.map(a=>[a.id,a.course,a.sits]),[['10117','2학기 · 생명과학Ⅱ','2학기 · 화학Ⅱ']]);
+  // 되돌리면(결정을 빼면) 다시 겹쳐서 저장되지 않는다
+  assert.throws(()=>exam(doc,'schedule',{entries:two,separate:[]}),/겹쳐/);
+  // 과목을 다른 시간으로 옮기면 쓸모없어진 결정은 지운다
+  assert.equal(exam(doc,'schedule',{entries:[entry,{...two[1],period:2}],separate:[keep]}).separate.length,0);
+});
 test('S44 과목 분리, 정원 부족, 여러 방 조합',()=>{
   const d=examRoster(exams(),2);
   assert.equal(allocate(d,rooms,[entry])[0].groups[0].people.length,1);
@@ -178,7 +233,7 @@ test('S44 과목 분리, 정원 부족, 여러 방 조합',()=>{
   assert.deepEqual(groups.map(g=>g.people.length),[5,3,7]);
 });
 
-const { moveSeat, attendance }=require('../lib/exam');
+const { moveSeat, attendance, absentBook }=require('../lib/exam');
 const slots=()=>allocate(examRoster(exams(),2),rooms,[entry]);
 test('S45 응시와 자습 전원 일치',()=>{
   const groups=slots()[0].groups;
@@ -191,6 +246,36 @@ test('S46 빈 실 이동과 용도 제한',()=>{
   assert.throws(()=>moveSeat(slot,rooms,{from:'가',to:'나',id:'10117'}));
   moveSeat(slot,[...rooms,{...rooms[0],name:'다'}],{from:'가',to:'다',id:'10117'});
   assert.equal(slot.groups.find(g=>g.name==='다').people[0].no,'10117');
+});
+test('S46 실 이름이 같으면 정원을 줄여도 배정이 남고(자리 넘침) 과목 한 덩어리를 한 번에 옮긴다',()=>{
+  const doc=exams();
+  const list=[rooms[0],{name:'다',capacity:2,kind:'고사실'},rooms[1]];
+  exam(doc,'rooms',{term:2,rooms:list});
+  const id=exam(doc,'allocate',[entry]).slots[0].id;
+  const r=exam(doc,'rooms',{term:2,rooms:[{...list[0],location:'본관'},list[1],{...rooms[1],capacity:2}]});
+  assert.equal(r.stale,false);
+  const study=r.slots[0].groups.find(g=>g.name==='나');
+  assert.deepEqual([study.people.length,study.capacity],[3,2]);
+  assert.equal(r.slots[0].groups.find(g=>g.name==='가').location,'본관');
+  const moved=exam(doc,'group',{slot:id,from:'가',to:'다',ids:['10117']});
+  assert.deepEqual(moved.slots[0].groups.filter(g=>g.kind==='고사실').map(g=>[g.name,g.people.length]),[['다',1]]);
+  assert.throws(()=>exam(doc,'group',{slot:id,from:'나',to:'가',ids:['10118']}),/실/);
+  assert.equal(exam(doc,'rooms',{term:2,rooms:[{...list[0],name:'라'},list[1],rooms[1]]}).stale,true);
+});
+test('S47 결시 표시를 작업 파일에 저장하고 결시생 명단 엑셀로 낸다',async t=>{
+  const doc=exams(),file=saved(t);
+  exam(doc,'rooms',{term:2,rooms});
+  const id=exam(doc,'allocate',[entry]).slots[0].id;
+  assert.throws(()=>exam(doc,'absent',{slot:id,student:'10118',reason:'질병 결시'}),/학생/);
+  assert.throws(()=>exam(doc,'absent',{slot:id,student:'10117',reason:'늦잠'}),/사유/);
+  exam(doc,'absent',{slot:id,student:'10117',reason:'질병 결시'});
+  work.writeDoc(file,{...work.readDoc(file),...doc});
+  const r=exam(work.readDoc(file),'get');
+  assert.deepEqual(r.absent,{[id]:{10117:'질병 결시'}});
+  const book=new Excel.Workbook();
+  await book.xlsx.load(await absentBook(r.slots,r.absent).xlsx.writeBuffer());
+  assert.deepEqual(book.worksheets[0].getRow(2).values.slice(1),['2027-10-01',1,'가','2학기 · 화학Ⅱ','10117','학생017','질병 결시']);
+  assert.throws(()=>absentBook(r.slots,exam(doc,'absent',{slot:id,student:'10117',reason:null}).absent),/결시/);
 });
 test('S47 고사실 출석부 엑셀 다시 읽기',async()=>{
   const book=new Excel.Workbook();

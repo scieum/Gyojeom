@@ -32,6 +32,16 @@ try {
   assert.equal(await page.inputValue('#pin-1'), '1');
   ok(`2: 자동 편성 뒤에도 역학과 에너지 1반은 A, 나머지 분반 ${doc.section.length - 1}개도 모두 놓임`);
 
+  // 막힘의 원인 (피그마 160:8537): 모든 분반을 A타임에 두면 띠가 원인 분반을 짚고 그 분반 칸에 빨간 테두리
+  for (const x of doc.section) x.block = 1;
+  createRequire(import.meta.url)('../lib/work.js').writeDoc(workFile, doc);
+  await go(page, '#/work');
+  await go(page, '#/work/blocks');
+  const why = await page.locator('#blocks-blocked').innerText();
+  assert.match(why, /이 모두 A타임이라, (둘 다|모두) 고른 \d+명이 막혀요/);
+  assert.ok(await page.locator('.blk-group:not([hidden]) .blk-cause').count() >= 2);
+  ok('3: ' + why.trim());
+
   await page.screenshot({ path: path.join(tmp, 's17.png'), fullPage: true });
   console.log(`\nS17 완료 조건 통과. 화면 캡처: ${path.join(tmp, 's17.png')}`);
 } finally {

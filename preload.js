@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('gyojeom', {
   ai: (action, ...args) => ipcRenderer.invoke(`ai:${action}`, ...args), // status · set · login · cancel · install · ask · ping · usage
   curriculumAi: (action, ...args) => ipcRenderer.invoke(`curriculum:ai-${action}`, ...args), // file · prompt · draft · discard · save
   backup: (file, action, index) => ipcRenderer.invoke('work:backup', file, action, index),
+  versions: (file, action, arg) => ipcRenderer.invoke('work:versions', file, action, arg), // list · diff · save · restore
   transfer: (action, input) => ipcRenderer.invoke('transfer', action, input),
   listRecent: () => ipcRenderer.invoke('recent:list'),
   pickWork: () => ipcRenderer.invoke('work:pick'),
@@ -26,7 +27,7 @@ contextBridge.exposeInMainWorld('gyojeom', {
   releasePlan: (file, sem) => ipcRenderer.invoke('curriculum:release-plan', file, sem),
   applyPlan: (workFile, sem, weekly, base, rank, labels) => ipcRenderer.invoke('curriculum:apply-plan', workFile, sem, weekly, base, rank, labels),
   importCurriculum: (workFile) => ipcRenderer.invoke('curriculum:import', workFile),
-  startCurriculum: (workFile, how) => ipcRenderer.invoke('curriculum:start', workFile, how),
+  startCurriculum: (workFile, how, opts) => ipcRenderer.invoke('curriculum:start', workFile, how, opts),
   saveSubject: (workFile, input) => ipcRenderer.invoke('curriculum:save-subject', workFile, input),
   removeSubject: (workFile, id) => ipcRenderer.invoke('curriculum:remove-subject', workFile, id),
   resetCurriculum: (workFile) => ipcRenderer.invoke('curriculum:reset', workFile),
@@ -36,11 +37,17 @@ contextBridge.exposeInMainWorld('gyojeom', {
   exportCurriculum: (workFile, kind) => ipcRenderer.invoke('curriculum:export', workFile, kind),
   intakePreview: workFile => ipcRenderer.invoke('curriculum:intake-preview', workFile),
   getCurriculumYear: (workFile, year) => ipcRenderer.invoke('curriculum:year', workFile, year),
+  // 편제표 더 보기 (src/curriculum-more.mjs): previous · resolve · cca-total · rules · rule · rules-reset · checked · hours-preview
+  curriculumMore: (action, ...args) => (['previous', 'resolve', 'cca-total', 'rules', 'rule', 'rules-reset', 'checked', 'hours-preview'].includes(action)
+    ? ipcRenderer.invoke(`curriculum:${action}`, ...args) : Promise.reject(new Error(action))),
   uploadPair: file=>ipcRenderer.invoke('enroll:pair',file),
   annualPlan: (file,options)=>ipcRenderer.invoke('curriculum:annual',file,options),
   uploadEnroll: (filePath, opts) => ipcRenderer.invoke('enroll:upload', filePath, opts),
   pathOf: (file) => webUtils.getPathForFile(file), // 끌어다 놓은 파일의 경로
   schoolTask: (...args) => ipcRenderer.invoke('school:task', ...args),
+  // 성적 읽기·순위 계산·자동 배정 중 진행 소식. 돌려준 함수를 부르면 그만 듣는다
+  onSchoolProgress: (fn) => { const on = (_e, step) => fn(step); ipcRenderer.on('school:progress', on); return () => ipcRenderer.removeListener('school:progress', on); },
+  stopSchoolTask: () => ipcRenderer.send('school:stop'),
   planVersions: (file,request) => ipcRenderer.invoke('work:plan-versions',file,request),
   timetableTask: (...args) => ipcRenderer.invoke('timetable:task', ...args),
   saveTimetablePdf: (opts) => ipcRenderer.invoke('timetable:pdf', opts),
@@ -63,4 +70,5 @@ contextBridge.exposeInMainWorld('gyojeom', {
   setConfirmed: (filePath, on) => ipcRenderer.invoke('work:confirm', filePath, on),
   getStudentPlan: (filePath, no) => ipcRenderer.invoke('assign:student', filePath, no),
   moveStudent: (filePath, no, subjectId, sectionId) => ipcRenderer.invoke('assign:move', filePath, no, subjectId, sectionId),
+  later: (action, ...args) => ipcRenderer.invoke(`later:${action}`, ...args), // '나중' 기능: assign-view · move-many · balance · summary · show-file
 });

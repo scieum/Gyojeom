@@ -240,3 +240,86 @@ test('개설반수 기본값: 비면 학급 수, 교차 과목은 절반(올림)
   assert.strictEqual(autoClasses({ note: '교차', classes: 3 }, 8), 3);
   assert.strictEqual(autoClasses({ note: '교차' }, null), null);
 });
+
+// D8 편제표 남은 기능 (docs/audit-2026-12-29/curriculum.md '기능 없음(큰 작업)')
+test('D8: 나이스 파일 읽기 실패 — 어느 단계에서 막혔는지', async () => {
+  const bad = path.join(tmp, 'bad.txt');
+  fs.writeFileSync(bad, 'x');
+  await assert.rejects(c.readCurriculumFile(bad), (e) => e.steps.map((x) => x.state).join() === 'bad,skip,skip,skip');
+  const ExcelJS = require('exceljs');
+  const wb = new ExcelJS.Workbook();
+  wb.addWorksheet('s').addRow(['과목', '학점', '1-1']);
+  const f = path.join(tmp, 'nosem.xlsx');
+  await wb.xlsx.writeFile(f);
+  await assert.rejects(c.readCurriculumFile(f), (e) => e instanceof ParseError && e.steps.map((x) => x.state).join() === 'ok,ok,bad,skip');
+});
+
+test('D8: 학점이 애매한 교차·무학기 과목만 묻고, 고른 대로 학기를 나눔', async () => {
+  const f = path.join(tmp, 'ask.xlsx');
+  await makeCurriculumXlsx(f);
+  const cur = c.newCurriculum(2025, await c.readCurriculumFile(f), 'ask.xlsx');
+  cur.ask = cur.subjects.filter((x) => c.ambiguousOptions(x)).map((x) => x.id);
+  const ask = c.curriculumSummary(cur).ask;
+  assert.deepEqual(ask.map((x) => [x.name, x.options.join('/')]), [['음악', '3 · 0/0 · 3/반마다 번갈아'], ['미술', '3 · 0/0 · 3/반마다 번갈아']]); // 학생 선택 무학기는 묻지 않음
+  assert.deepEqual(c.ambiguousOptions({ note: '무학기', credit: 4, sems: [0, 0, 4, 4, 0, 0] }).map((o) => [o.label, o.note]), [['2 · 2', '무학기'], ['4 · 0', ''], ['0 · 4', '']]);
+  assert.deepEqual(c.resolveAmbiguous(cur, [{ id: ask[0].id, pick: 0 }]), ['학점이 애매한 과목을 모두 골라 주세요.']);
+  assert.deepEqual(c.resolveAmbiguous(cur, [{ id: ask[0].id, pick: 0 }, { id: ask[1].id, pick: 2 }]), []);
+  const [music, art] = ['음악', '미술'].map((n) => cur.subjects.find((x) => x.name === n));
+  assert.deepEqual([music.sems.join(), music.note, art.sems.join(), art.note], ['3,0,0,0,0,0', '', '3,3,0,0,0,0', '교차']);
+  assert.equal(cur.file_totals, null); // 학기가 바뀌었으니 나이스 합계와는 비교하지 않음
+  assert.equal(c.curriculumSummary(cur).ask.length, 0);
+});
+
+test('D8: 지난해 편제표 고르기 — 여러 해 목록, 함께 가져올 것', () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'list-'));
+  const from = c.emptyCurriculum(2024);
+  from.groups = [{ name: '2-1 A그룹', sem: 2, min: 1, max: 1, credits: 4 }];
+  from.classes = 8;
+  from.cca[0].sems = [2, 2, 2, 2, 2, 2];
+  c.upsertSubject(from, { area: '학교지정', category: '국어', type: '공통과목', name: '공통국어1', credit: 4, sems: [4, 0, 0, 0, 0, 0] });
+  c.upsertSubject(from, { area: '학생선택', group: '2-1 A그룹', category: '과학', type: '일반선택', name: '화학', credit: 4, sems: [0, 0, 0, 0, 0, 0] });
+  from.subjects[0].dept = '국어';
+  c.writeCurriculum(path.join(dir, '2024학년도_입학_편제표.gyojeom'), from);
+  c.writeCurriculum(path.join(dir, '2025학년도_입학_편제표.gyojeom'), c.emptyCurriculum(2025));
+  assert.deepEqual(c.listPreviousCurricula(dir, 2026).map((x) => [x.year, x.subjects]), [[2025, 0], [2024, 2]]);
+  const copy = c.copyCurriculum(from, 2026, { groups: false, details: false, cca: false });
+  assert.deepEqual([copy.subjects.map((x) => x.name), copy.groups.length, copy.classes, copy.subjects[0].dept, copy.cca[0].sems.join()], [['공통국어1'], 0, undefined, undefined, '1,1,1,1,1,1']);
+});
+
+test('D8: 창체 칸에서 학기 합 고치기 — 자율·자치에서 늘리고 줄임', () => {
+  const cur = c.emptyCurriculum(2026);
+  assert.deepEqual(c.setCcaTotal(cur, 2, 4), []);
+  assert.deepEqual(cur.cca.map((r) => r.sems[2]), [2, 1, 1]);
+  c.setCcaTotal(cur, 2, 3);
+  assert.deepEqual(cur.cca.map((r) => r.sems[2]), [1, 1, 1]); // 되돌리면 처음과 같다
+  c.setCcaTotal(cur, 2, 1);
+  assert.deepEqual(cur.cca.map((r) => r.sems[2]), [0, 0, 1]);
+  assert.match(c.setCcaTotal(cur, 2, 10)[0], /0~9/);
+});
+
+test('D8: 과목 기준표 — 편제표 과목 먼저, 고치기와 처음 값으로 되돌리기', () => {
+  const cur = c.emptyCurriculum(2026);
+  c.upsertSubject(cur, { area: '학교지정', category: '수학', type: '융합선택', name: '실용 통계', credit: 4, sems: [0, 0, 0, 0, 2, 2], note: '무학기' });
+  const rows = c.ruleRows(cur);
+  assert.deepEqual([rows[0].name, rows[0].mine, rows[0].base, rows[0].min, rows[0].max], ['실용 통계', true, 4, 3, 5]);
+  assert.equal(rows.length, c.OPTIONS.subjects.length); // 실용 통계는 목록에도 있어 한 번만
+  assert.deepEqual(c.setRule(cur, { name: '실용 통계', field: 'min', value: '6' }), ['실용 통계: 최소 운영 학점이 최대보다 커요.']);
+  assert.deepEqual(c.setRule(cur, { name: '실용 통계', field: 'dept', value: '수학' }), []);
+  assert.deepEqual(c.setRule(cur, { area: '국어', value: '10' }), []);
+  assert.deepEqual(c.setRule(cur, { name: '물리학', field: 'base', value: '3' }), ['이 편제표에 있는 과목만 고칠 수 있어요.']);
+  c.setRule(cur, { name: '실용 통계', field: 'max', value: '4' });
+  assert.equal(c.ruleRows(cur)[0].max, 4);
+  c.resetRules(cur);
+  assert.deepEqual([c.ruleRows(cur)[0].max, c.ruleRows(cur)[0].dept, c.standardsOf(cur).required.국어], [5, '수학', 8]);
+});
+
+test('D8: 교육청 제출 파일 — 점검 전 잠김, 점검 뒤 고치면 다시 잠김, 저장 완료', () => {
+  const cur = c.emptyCurriculum(2026);
+  assert.equal(c.submitState(cur).checked, false);
+  assert.equal(c.markChecked(cur), true);
+  assert.equal(c.markChecked(cur), false); // 그대로면 다시 쓰지 않음
+  c.markSubmitted(cur, path.join('C:', 'x', '2026학년도_입학_편제표_검토용.xlsx'));
+  assert.deepEqual([c.submitState(cur).checked, c.submitState(cur).savedFile], [true, '2026학년도_입학_편제표_검토용.xlsx']);
+  c.setCcaTotal(cur, 0, 4);
+  assert.deepEqual(c.submitState(cur), { checked: false, checkedAt: null, savedAt: null, savedFile: null });
+});

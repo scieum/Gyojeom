@@ -119,6 +119,7 @@ function workSummary(filePath) {
     joint: joint.jointSummary(doc, cur, schoolInfo.regionName(school)),
     school,
     curriculumIssues: cur ? curriculum.checkCurriculum(cur).filter((i) => i.status === 'fail' || i.status === 'guide').length : null,
+    curriculumSubmit: cur ? curriculum.submitState(cur) : null, // 교육청 제출 파일: 점검 전이면 잠김 (피그마 161:16065)
     credits: studentCredits(doc, cur),
   };
 }
@@ -126,6 +127,11 @@ handle('work:get', (_, file) => workSummary(file));
 handle('work:backup', (event, file, action, index) => require('./lib/backup').backup({
   home: app.getPath('userData'), dialog, win: BrowserWindow.fromWebContents(event.sender), validate: workSummary,
 }, file, action, index));
+// 작업 파일 자동 버전: 목록·지금과 다른 점·이름 붙여 저장·되돌리기 (decisions 28)
+handle('work:versions', (event, file, action, arg) => {
+  try { return require('./lib/versions').versions(file, action, arg); }
+  catch (e) { return { error: e.code ? fileMessage(e) : e.message }; }
+});
 
 // S9 편성안 확정 / 확정 풀기
 handle('work:confirm', async (event, filePath, on) => {
@@ -436,7 +442,16 @@ handle('export:neis', async (event, filePath, opts) => {
   }
   // 학교마다 다른 과정·계열·학과는 다음에 또 쓰도록 작업 파일에 남긴다 (편성은 바꾸지 않음)
   doc.work.neis = o;
-  const files = await exporter.writeNeis(doc, folder, o);
+  let files;
+  try { files = await exporter.writeNeis(doc, folder, o); }
+  catch (e) {
+    // 피그마 '저장 실패'(161:15476): 제목에 짧은 이유, 아래에 고른 폴더와 할 일을 나눠 보인다
+    const why = { EACCES: '이 폴더에 쓸 수 없어요', EPERM: '이 폴더에 쓸 수 없어요', EROFS: '이 폴더에 쓸 수 없어요', ENOSPC: '저장 공간이 부족해요',
+      EBUSY: '다른 프로그램이 파일을 쓰고 있어요', ENAMETOOLONG: '폴더 경로가 너무 길어요', ENOENT: '폴더를 찾지 못했어요' }[e.code];
+    if (!why) throw e;
+    const todo = e.code === 'EBUSY' ? '열어 둔 파일을 닫고 다시 저장해 주세요' : e.code === 'ENOSPC' ? '여유 공간을 만들거나 다른 폴더를 골라 주세요' : '다른 폴더를 골라 주세요';
+    return { error: fileMessage(e), reason: why, where: pick.filePaths[0], todo };
+  }
   // 올리기 체크리스트: 새로 저장하면 '올렸어요' 표시는 처음부터
   doc.work.neis_export = { folder, at: new Date().toISOString(), files, done: [] };
   w.writeDoc(filePath, doc);
@@ -473,9 +488,50 @@ handle('assign:student', (event, filePath, no) => {
 handle('assign:move', (event, filePath, no, subjectId, sectionId) => {
   const doc = w.readDoc(filePath);
   try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
+  const from = doc.assignment.find((a) => a.student_no === String(no) && a.subject_id === Number(subjectId))?.section_id ?? null;
   const why = schedule.moveStudent(doc, String(no), Number(subjectId), Number(sectionId));
   if (why) return { error: why };
+  if (from !== Number(sectionId)) later.logMove(doc, String(no), Number(subjectId), from, Number(sectionId)); // L4 옮긴 기록
   w.writeDoc(filePath, doc);
+  return { ok: true };
+});
+
+// '나중' 기능 L3·L4·L6·L7 (lib/later.js, 피그마 '나중 기능 (12-29)')
+const later = require('./lib/later');
+handle('later:assign-view', (event, filePath) => later.assignView(w.readDoc(filePath)));
+handle('later:move-many', (event, filePath, nos, subjectId, sectionId) => {
+  const doc = w.readDoc(filePath);
+  try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
+  const res = later.moveMany(doc, (nos ?? []).map(String), Number(subjectId), Number(sectionId));
+  if (res.moved.length) w.writeDoc(filePath, doc);
+  return res;
+});
+handle('later:balance', (event, filePath) => {
+  const doc = w.readDoc(filePath);
+  try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
+  if (!doc.assignment.length) return { error: '먼저 학생 배정을 해 주세요.' };
+  let grades = new Map(); // 진급반 성적이 있으면 함께 고르게 (없으면 성별만)
+  try {
+    const { list } = require('./lib/promotion').roster(doc, require('./lib/ranking').ranking(doc.promotion ?? {}));
+    grades = new Map(list.filter((s) => Number.isFinite(s.grade)).map((s) => [s.no, s.grade]));
+  } catch { /* 성적 없음 */ }
+  const res = later.balance(doc, grades);
+  if (res.swaps) w.writeDoc(filePath, doc);
+  return res;
+});
+handle('later:summary', async (event, filePath) => {
+  const doc = w.readDoc(filePath);
+  if (!doc.assignment.length) return { error: '먼저 학생 배정을 해 주세요.' };
+  const pick = await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender), {
+    defaultPath: `${doc.work.school_year}학년도_${doc.work.grade}학년_확인용_요약표.xlsx`, filters: [{ name: 'Excel', extensions: ['xlsx'] }],
+  });
+  if (pick.canceled || !pick.filePath) return { canceled: true };
+  await later.summaryBook(doc).xlsx.writeFile(pick.filePath);
+  return { ok: true, saved: pick.filePath };
+});
+handle('later:show-file', (event, filePath) => {
+  if (!fs.existsSync(filePath)) return { error: '파일을 찾지 못했어요.' };
+  shell.showItemInFolder(filePath);
   return { ok: true };
 });
 
@@ -687,16 +743,65 @@ handle('curriculum:year', (event, workFile, year) => {
 });
 
 // S21 편제표 시작: 빈 표 / 지난해(같은 폴더의 앞 입학년도) 편제표 복사
-handle('curriculum:start', (event, workFile, how) => {
+handle('curriculum:start', (event, workFile, how, opts) => {
   const doc = w.readDoc(workFile);
   const file = curriculum.curriculumPath(workFile, doc.work);
   const entryYear = curriculum.entryYearOf(doc.work);
   if (fs.existsSync(file)) return { error: '이미 편제표가 있어요. 과목표에서 고쳐 주세요.' };
   if (how === 'empty') { curriculum.writeCurriculum(file, curriculum.emptyCurriculum(entryYear)); return { ok: true }; }
-  const prev = curriculum.findPreviousCurriculum(path.dirname(workFile), entryYear);
+  // 지난해 편제표 고르기 창(피그마 161:16719)에서 고른 해와 함께 가져올 것. 고르지 않으면 가장 가까운 해를 모두
+  const list = curriculum.listPreviousCurricula(path.dirname(workFile), entryYear);
+  const prev = opts?.year ? list.find((x) => x.year === Number(opts.year)) : list[0];
   if (!prev) return { error: `작업 파일과 같은 폴더에 ${entryYear}학년도보다 앞선 입학년도 편제표가 없어요. 나이스 파일이나 빈 표로 시작해 주세요.` };
-  curriculum.writeCurriculum(file, curriculum.copyCurriculum(curriculum.readCurriculum(prev.file), entryYear));
+  curriculum.writeCurriculum(file, curriculum.copyCurriculum(curriculum.readCurriculum(prev.file), entryYear, opts ?? {}));
   return { ok: true, from: prev.year };
+});
+handle('curriculum:previous', (event, workFile) => {
+  const doc = w.readDoc(workFile);
+  return curriculum.listPreviousCurricula(path.dirname(workFile), curriculum.entryYearOf(doc.work)).map(({ year, subjects, changed }) => ({ year, subjects, changed }));
+});
+
+// 편제표를 읽어 fn(cur)로 고치고(오류 목록을 돌려줌) 오류가 없으면 저장한다
+function editCurriculum(workFile, fn) {
+  const file = curriculum.curriculumPath(workFile, w.readDoc(workFile).work);
+  const cur = curriculum.readCurriculum(file);
+  if (!cur) return { errors: ['먼저 편제표를 시작해 주세요.'] };
+  const errors = fn(cur);
+  if (errors.length) return { errors };
+  curriculum.writeCurriculum(file, cur);
+  return { ok: true };
+}
+// 나이스 파일을 읽은 뒤 학점이 애매한 과목 고르기 (피그마 136:2103)
+handle('curriculum:resolve', (event, workFile, picks) => editCurriculum(workFile, (cur) => curriculum.resolveAmbiguous(cur, picks ?? [])));
+// 과목표 아래 창체 칸에서 학기 합 고치기 (피그마 159:9239)
+handle('curriculum:cca-total', (event, workFile, sem, value) => editCurriculum(workFile, (cur) => curriculum.setCcaTotal(cur, sem, value)));
+// 과목 기준표 (피그마 136:4228)
+handle('curriculum:rules', (event, workFile) => {
+  const doc = w.readDoc(workFile);
+  const cur = curriculum.readCurriculum(curriculum.curriculumPath(workFile, doc.work));
+  return { entryYear: curriculum.entryYearOf(doc.work), rows: cur ? curriculum.ruleRows(cur) : null, standards: cur ? curriculum.standardsOf(cur) : null, areas: curriculum.REQUIRED_AREAS };
+});
+handle('curriculum:rule', (event, workFile, input) => editCurriculum(workFile, (cur) => curriculum.setRule(cur, input ?? {})));
+handle('curriculum:rules-reset', async (event, workFile) => {
+  const answer = await dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender), {
+    type: 'warning', buttons: ['되돌리기', '취소'], defaultId: 1, cancelId: 1,
+    message: '과목 기준표를 처음 값으로 되돌릴까요?',
+    detail: '기준 학점·필수 이수 학점과 과목마다 넣은 기준·최소·최대 학점이 2022 개정 총론 기본값으로 돌아가요. 담당교과는 그대로 둬요.',
+  });
+  if (answer.response !== 0) return { canceled: true };
+  return editCurriculum(workFile, (cur) => { curriculum.resetRules(cur); return []; });
+});
+// 점검 탭을 열면 점검표를 만든 것으로 본다 (교육청 제출 파일 잠김 풀림). 내용이 그대로면 다시 쓰지 않는다
+handle('curriculum:checked', (event, workFile) => {
+  const file = curriculum.curriculumPath(workFile, w.readDoc(workFile).work);
+  const cur = curriculum.readCurriculum(file);
+  if (cur && curriculum.markChecked(cur)) curriculum.writeCurriculum(file, cur);
+  return { ok: true };
+});
+// 시수취합용 파일 미리보기 (피그마 161:9006): 저장할 엑셀과 같은 줄
+handle('curriculum:hours-preview', (event, workFile) => {
+  const cur = curriculum.readCurriculum(curriculum.curriculumPath(workFile, w.readDoc(workFile).work));
+  return cur ? { entryYear: cur.entry_year, rows: require('./lib/curriculum-export').hoursRows(cur) } : { error: '먼저 편제표를 시작해 주세요.' };
 });
 
 // S21 과목 더하기·고치기
@@ -775,9 +880,18 @@ handle('curriculum:save-standards', (event, workFile, input) => {
 async function saveCurriculumFiles(event, workFile, kinds) {
   const win = BrowserWindow.fromWebContents(event.sender);
   const doc = w.readDoc(workFile);
-  const cur = curriculum.readCurriculum(curriculum.curriculumPath(workFile, doc.work));
+  const file = curriculum.curriculumPath(workFile, doc.work);
+  const cur = curriculum.readCurriculum(file);
   if (!cur) return { error: '먼저 편제표를 시작해 주세요.' };
-  return curriculumSave.save(cur, kinds, schoolInfo.readSchool(schoolPath())?.name, win, dialog);
+  const submit = [kinds].flat().includes('submit');
+  if (submit && !curriculum.submitState(cur).checked) return { error: '교육청 제출 파일(검토용)은 점검한 뒤에 저장할 수 있어요. 편제표의 점검 탭을 먼저 열어 주세요.' };
+  const res = await curriculumSave.save(cur, kinds, schoolInfo.readSchool(schoolPath())?.name, win, dialog);
+  if (submit && res.ok) { // 저장 완료 상태 (피그마 161:16280)
+    const now = curriculum.readCurriculum(file);
+    curriculum.markSubmitted(now, res.files.find((f) => f.endsWith('_검토용.xlsx')));
+    curriculum.writeCurriculum(file, now);
+  }
+  return res;
 }
 handle('curriculum:pdf', (event, file, kind) => saveCurriculumFiles(event, file, kind + '-pdf'));
 handle('curriculum:export', saveCurriculumFiles);
@@ -808,10 +922,13 @@ handle('curriculum:import', async (event, workFile) => {
   }
   try {
     const parsed = await curriculum.readCurriculumFile(pick.filePaths[0]);
-    curriculum.writeCurriculum(file, curriculum.newCurriculum(curriculum.entryYearOf(doc.work), parsed, path.basename(pick.filePaths[0])));
+    const cur = curriculum.newCurriculum(curriculum.entryYearOf(doc.work), parsed, path.basename(pick.filePaths[0]));
+    cur.ask = cur.subjects.filter((x) => curriculum.ambiguousOptions(x)).map((x) => x.id); // 학점이 애매한 과목만 묻는다 (136:2103)
+    curriculum.writeCurriculum(file, cur);
     return { ok: true };
   } catch (e) {
-    if (e instanceof enroll.ParseError) return { error: e.message };
+    // 읽기 실패: 파일 이름·크기와 어느 단계에서 막혔는지 (161:16500)
+    if (e instanceof enroll.ParseError) return { error: e.message, steps: e.steps, name: path.basename(pick.filePaths[0]), size: fs.statSync(pick.filePaths[0]).size };
     throw e;
   }
 });
@@ -846,6 +963,7 @@ app.on('window-all-closed', () => app.quit());
 // 진급반과 고사 자료는 작업 파일에서만 처리한다.
 handle('school:task', (event, ...args) =>
   require('./lib/school')(dialog, BrowserWindow.fromWebContents(event.sender), ...args));
+ipcMain.on('school:stop', () => require('./lib/school').stop()); // 성적 읽는 중 [멈추기]
 // 시간표는 학년도 시간표 파일과 같은 폴더의 학년 자료로 처리한다 (decisions 34).
 handle('work:plan-versions', (event,file,request) => {
   try { return require('./lib/plan-versions')(file,request,schoolInfo.readSchool(schoolPath())?.classes??[]); }
@@ -883,6 +1001,8 @@ handle('curriculum:ai-file', async (event) => {
 handle('curriculum:ai-prompt', (event, workFile) => require('./lib/curriculum-draft').PROMPT(curriculum.entryYearOf(w.readDoc(workFile).work)));
 handle('curriculum:ai-draft', (event, workFile, answer, name) => {
   const result = require('./lib/curriculum-draft').draftFromAi(answer, curriculum.entryYearOf(w.readDoc(workFile).work), String(name));
+  const old = readCurriculumSafe(workFile, w.readDoc(workFile)); // 지금 편제표의 학급수는 그대로 이어 쓴다 (과목표와 같은 위 칸)
+  if (old?.classes != null) result.draft.classes = old.classes;
   drafts.set(workFile, result.draft);
   return { summary: curriculum.curriculumSummary(result.draft), unsure: result.unsure, skipped: result.skipped };
 });
