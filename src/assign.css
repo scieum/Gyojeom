@@ -100,3 +100,6 @@
 
 #app #assign-id-query { width:232px; max-width:24vw; padding:0 10px; font-size:13px; }
 #assign-list tr[hidden] { display:none; }
+/* 빈 화면이 배정·미배정 판 가운데 오게 (피그마 348:22054 · 348:22242) */
+.as-body:has(.gyo-empty), .as-pad:has(> .gyo-empty) { display: flex; flex-direction: column; }
+.as-pad:has(> .gyo-empty) { flex: 1; }

@@ -6,6 +6,8 @@ let current = null; // 지금 열린 작업 { filePath, title, work }
 const GRID_COLS = [null, 'grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4', 'grid-cols-5', 'grid-cols-6', 'grid-cols-7', 'grid-cols-8', 'grid-cols-9', 'grid-cols-10', 'grid-cols-11', 'grid-cols-12'];
 const btn = 'inline-flex h-8 items-center rounded-lg bg-[#4c6ef5] px-3 text-[13px] font-semibold text-white hover:bg-[#3b5bdb] disabled:opacity-50'; // S19: 2차 시안 주요 버튼
 const btnGhost = 'inline-flex h-8 items-center rounded-lg border border-[#e0e0e0] bg-white px-3 text-[13px] font-semibold hover:bg-[#f3f3f3]';
+// 빈 화면 (피그마 '빈 화면과 고사실 정리' 348:21774): 움직이는 캐릭터 · 제목 · 설명 · 바로 가는 버튼. 모양은 brand/appearance.css .gyo-empty
+const emptyState = (id, title, sub, links = []) => `<div id="${id}" class="gyo-empty">${appearance.art('inspect', 120)}<h2>${title}</h2><p>${sub}</p>${links.length ? `<div class="gyo-empty-act">${links.map(([href, label], i) => `<a href="${href}" class="${i ? btnGhost : btn}">${label}</a>`).join('')}</div>` : ''}</div>`;
 
 function el(html) {
   const t = document.createElement('template');
@@ -1406,8 +1408,8 @@ async function showCredits() {
   if (readFailed(d)) return;
   const c = d.credits;
   const body = !c
-    ? `<div id="credits-empty" class="gyo-note">${appearance.art('inspect')}<p class="text-[#707070]">편제표와 수강신청 결과가 있어야 학생별 이수학점을 셀 수 있어요.
-        <a href="#/curriculum" class="text-[#4c6ef5] hover:underline">편제표</a> · <a href="#/work/upload/enroll" class="text-[#4c6ef5] hover:underline">수강신청 결과</a></p></div>`
+    ? emptyState('credits-empty', '편제표와 수강신청 결과가 있어야 해요', '학생마다 3년 동안 듣는 학점을 세려면 두 자료가 모두 필요해요.',
+      d.enroll.students ? [['#/curriculum', '편제표 보기']] : [['#/work/upload/enroll', '수강신청 결과 올리기'], ['#/curriculum', '편제표 보기']])
     : `<div class="mb-3 flex items-center gap-4"><p id="credits-summary" class="font-semibold">국·수·영 합 ${c.kmeMax}학점 초과 <span class="${c.over ? 'text-[#e03131]' : 'text-[#2f9e44]'}">${c.over}명</span> / ${c.rows.length}명</p>
         <label class="flex items-center gap-1 text-sm"><input type="checkbox" id="credits-over-only"> 초과 학생만 보기</label></div>
       <p class="mb-3 text-sm text-[#707070]">${c.entryYear}학년도 입학 편제표의 학교 지정 과목(3년) + 이번 학년도 수강신청 선택 과목 + 공동교육과정 과목을 더했어요. 다른 학년도에 고른 선택 과목은 아직 들어가지 않아요.</p>
@@ -1417,7 +1419,7 @@ async function showCredits() {
           ${c.areas.map((a) => `<td class="px-1 text-right">${r.areas[a] || ''}</td>`).join('')}
           <td class="px-2 text-right font-semibold ${r.over ? 'text-[#e03131]' : ''}">${r.kme}${r.over ? ' 초과' : ''}</td><td class="px-2 text-right">${r.total}</td><td class="px-2 text-right">${r.joint || ''}</td>
           <td class="text-xs text-[#f59f00]" title="${esc(r.unknown.join(', '))}">${r.unknown.length ? `학점 모름 ${r.unknown.length}` : ''}</td></tr>`).join('')}</tbody></table></div>`;
-  app.replaceChildren(el(`<section>${workHeader('학생별 이수학점')}<div class="gyo-panel">${body}</div></section>`));
+  app.replaceChildren(el(c ? `<section>${workHeader('학생별 이수학점')}<div class="gyo-panel">${body}</div></section>` : `<section class="gyo-full">${workHeader('학생별 이수학점')}${body}</section>`));
   document.getElementById('credits-over-only')?.addEventListener('change', (e) => {
     document.querySelectorAll('.credit-row').forEach((row) => { row.hidden = e.target.checked && row.dataset.over !== 'true'; });
   });
@@ -1718,7 +1720,7 @@ async function showSections(saved = false) {
   if (readFailed(d)) return;
   const s = d.sections;
   if (d.enroll.students === 0) {
-    app.replaceChildren(el(`<section>${workHeader('분반')}<p class="text-gray-500">먼저 <a class="fix-link" href="#/work/upload/enroll">수강신청 결과</a>를 올려 주세요.</p></section>`));
+    app.replaceChildren(el(`<section class="gyo-full">${workHeader('분반')}${emptyState('sections-empty', '수강신청 결과를 먼저 올려 주세요', '과목마다 신청한 학생 수를 보고 분반 수를 정해요.', [['#/work/upload/enroll', '수강신청 결과 올리기']])}</section>`));
     return;
   }
   const mobileGroups = s.groups.some((g) => g.mobile);
@@ -2011,7 +2013,8 @@ async function showAssign(error, move) {
   const list = u.length ? `<table class="as-table"><thead><tr><th>학생</th><th>과목</th><th>막힌 이유</th></tr></thead>
       <tbody id="assign-list">${u.map((x, i) => `<tr data-i="${i}" class="${x === pick ? 'as-on' : ''}"><td><b>${esc(x.name)}</b><small>${esc(idsFor(x.student_no))}</small></td><td>${esc(x.subject)}</td><td><span class="as-tag ${unassignedWhy(x).tone}">${unassignedWhy(x).tag}</span></td></tr>`).join('')}</tbody></table>` : '';
   const rest = !a.done
-    ? `<p id="assign-empty" class="text-gray-500">${d.blocks.placed ? '아직 배정하지 않았어요.' : '먼저 <a class="fix-link" href="#/work/blocks">분반을 시간 묶음에 놓아 주세요.</a>'}</p>`
+    ? (d.blocks.placed ? emptyState('assign-empty', '아직 학생을 배정하지 않았어요', '‘학생 배정’을 누르면 시간이 겹치지 않게 학생을 분반에 나눠 넣어요.')
+      : emptyState('assign-empty', '분반을 시간 묶음에 먼저 놓아 주세요', '분반이 어느 시간에 열리는지 정해야 학생을 겹치지 않게 넣을 수 있어요.', [['#/work/blocks', '시간 묶음 놓기']]))
     : pick ? '' : `${(a.coverage||[]).map(r=>`<p class="mt-2 text-sm" data-mixed-audit>${esc(r.group)} · ${r.times}교시 이수 ${r.complete}/${r.total}명 · 빈 교시 발생 ${r.gaps}명 · 중복 ${r.overlaps}명 · 정원 초과 ${r.over}분반${r.missingCaps?' · 정원 미입력 '+r.missingCaps+'분반':''}</p>`).join('')}
         <div id="later-assign"></div>
         <form id="move-form" class="mt-4 rounded border p-4">
@@ -2146,7 +2149,7 @@ async function showUnassigned() {
   if (readFailed(d)) return;
   const u = d.unassigned;
   let body;
-  if (!d.assign.done) body = '<p class="text-gray-500">먼저 <a class="fix-link" href="#/work/assign">학생 배정</a>을 해 주세요.</p>';
+  if (!d.assign.done) body = emptyState('unassigned-empty', '아직 학생을 배정하지 않았어요', '학생 배정을 마치면 넣지 못한 학생과 그 이유를 여기서 보여 줘요.', [['#/work/assign', '학생 배정하러 가기']]);
   else if (u.length === 0) body = `<div class="gyo-note">${appearance.art('complete')}<p id="unassigned-none" class="text-green-700">미배정 0명</p></div>`;
   else {
     const kinds = [...new Set(u.map((x) => unassignedWhy(x).chip))];
