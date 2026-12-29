@@ -1,5 +1,7 @@
 ﻿// Public releases, newest first. Dates use Korea Standard Time. Keep history available offline.
 export const releases = [
+  { version: '0.6.8', date: '2026-12-30', title: '이동반 작업표와 교과서·고사 관리 개선',
+    detail: '학생별 선택 과목과 타임별 인원을 보며 분반을 옮겨요. 교과서 수령, 고사 감독 배정과 지난 학년도 이수학점 확인을 개선했어요.' },
   { version: '0.6.7', date: '2026-12-29', title: '고사 감독 일람표',
     detail: '고사 출력물에 날짜마다 한 장씩 감독 일람표가 생겼어요. 고사실마다 교시별 정감독·자습감독·부감독을 보여 주고, 복도감독은 맡은 고사실에 걸쳐 칸을 합쳐요. 화면에서 인쇄하거나 엑셀로 저장할 수 있어요.' },
   { version: '0.6.6', date: '2026-12-29', title: '여러 양식의 수강신청 결과 읽기와 교점 양식',
