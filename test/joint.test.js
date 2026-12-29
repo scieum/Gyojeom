@@ -114,3 +114,31 @@ test('명단 파일(시·도마다 다른 양식): 학교명·학년·반·번�
     [false, '2101', ''], [true, '', ''], [false, '2102', '이름이 달라요 (우리 학교: 학생002)'], [false, '2102', ''],
   ]);
 });
+
+test('지난 학년도 수강신청: 이름(같은 이름이면 진급자료의 지난 학번)으로 이어 붙이고, 학교 지정은 빼고 선택 과목만 더한다 (피그마 395:522)', () => {
+  const c = require('../lib/curriculum');
+  const { studentCredits, matchPrior } = require('../lib/credits');
+  const cur = c.emptyCurriculum(2025);
+  c.upsertSubject(cur, { area: '학교지정', category: '국어', type: '공통과목', name: '공통국어1', credit: 8, sems: [4, 4, 0, 0, 0, 0] });
+  cur.groups.push({ name: '2-1 A그룹', sem: 2, min: 1, max: 1, credits: 4 });
+  c.upsertSubject(cur, { area: '학생선택', group: '2-1 A그룹', category: '과학', type: '일반선택', name: '물리학', credit: 4, sems: [0, 0, 0, 0, 0, 0] });
+  const doc = base();
+  doc.work.grade = 3;
+  doc.student.push({ student_no: '2103', name: doc.student[0].name, prev_no: '1207' }); // 2101과 같은 이름
+  doc.student[0].prev_no = '1105';
+  const parsed = { students: [{ student_no: '1105', name: doc.student[0].name }, { student_no: '1207', name: doc.student[0].name }, { student_no: '1301', name: '없는학생' }],
+    subjects: [{ id: 1, name: '물리학' }, { id: 2, name: '공통국어1' }],
+    enrollments: [{ student_no: '1105', subject_id: 1 }, { student_no: '1105', subject_id: 2 }, { student_no: '1207', subject_id: 1 }] };
+  const m = matchPrior(doc, parsed);
+  assert.deepEqual([m.matched, m.unmatched], [2, [{ no: '1301', name: '없는학생' }]]);
+  assert.deepEqual(m.picks['2101'], ['물리학', '공통국어1']);
+  const before = Object.fromEntries(studentCredits(doc, cur).rows.map((x) => [x.student_no, x]));
+  doc.prior_enroll = [{ grade: 2, file: '2학년.xlsx', at: '2026-12-29', ...m }];
+  const res = studentCredits(doc, cur);
+  const r = Object.fromEntries(res.rows.map((x) => [x.student_no, x]));
+  assert.equal(r['2101'].prior, 4); // 공통국어1(학교 지정)은 이미 셌으니 물리학 4만
+  assert.equal(r['2101'].areas.과학, before['2101'].areas.과학 + 4);
+  assert.equal(r['2101'].areas.국어, before['2101'].areas.국어);
+  assert.equal(r['2103'].prior, 4);
+  assert.deepEqual(res.prior.map((p) => [p.grade, p.year, p.file ?? null]), [[1, 2025, null], [2, 2026, '2학년.xlsx']]);
+});

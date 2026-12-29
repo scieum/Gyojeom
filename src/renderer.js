@@ -1414,7 +1414,18 @@ function openJointAdd(d) {
 }
 
 // S29 보강: 학생별 이수학점 — 교과(군)별 학점, 국·수·영 합 상한 초과 (공동교육과정 포함)
-async function showCredits() {
+// 지난 학년도 수강신청 (사용자 2026-12-29, 피그마 395:522): 앞 학년마다 상자 하나. 학교 지정은 편제표에서 자동, 선택 과목만 올린다
+const priorBox = (c, error) => !c.prior.length ? '' : `<div id="credits-prior" class="mb-4"><div class="mb-2 flex items-baseline gap-2"><h2 class="text-[14px]!">지난 학년도 수강신청</h2>
+    <span class="text-[12px] text-[#707070]">학교 지정 과목은 편제표에서 자동으로 넣어요. 지난 학년도에 고른 선택 과목만 올려요.</span></div>
+    ${error ? `<p id="credits-prior-error" role="alert" class="mb-2 rounded-lg bg-[#fff0f0] px-3 py-2 text-[13px] text-[#e03131]">${esc(error)}</p>` : ''}
+    <div class="grid grid-cols-2 gap-3">${c.prior.map((p) => p.file
+      ? `<div class="flex items-center gap-3 rounded-xl border border-[#e0e0e0] px-4 py-2.5"><div class="min-w-0 flex-1"><p class="flex min-w-0 items-baseline gap-2"><b class="shrink-0 text-[12px] text-[#2f9e44]">${p.grade}학년 때 · ${p.year}학년도</b><span class="truncate font-semibold">${esc(p.file)}</span></p>
+        <p class="truncate text-[12px] text-[#707070]" title="${esc(p.unmatched.map((u) => `${u.no} ${u.name}`).join(', '))}">학생 ${p.matched}명 이어 붙임${p.unmatched.length ? ` · ${p.unmatched.length}명 못 찾음` : ''}</p></div>
+        <button type="button" data-prior="${p.grade}" class="${btnGhost}">다시 올리기</button><button type="button" data-prior-remove="${p.grade}" class="text-[12px] text-[#707070] hover:underline">지우기</button></div>`
+      : `<div class="flex items-center gap-3 rounded-xl border border-dashed border-[#e0e0e0] px-4 py-2.5"><div class="min-w-0 flex-1"><p class="flex items-baseline gap-2"><b class="text-[12px] text-[#707070]">${p.grade}학년 때 · ${p.year}학년도</b><span class="text-[#707070]">아직 안 올렸어요</span></p>
+        <p class="text-[12px] text-[#adadad]">${p.grade}학년이 모두 학교 지정이면 안 올려도 돼요</p></div><button type="button" data-prior="${p.grade}" class="${btn}">파일 고르기</button></div>`).join('')}</div></div>`;
+
+async function showCredits(priorError) {
   if (!current) { location.hash = '#/'; return; }
   const d = await window.gyojeom.getWork(current.filePath);
   if (readFailed(d)) return;
@@ -1422,16 +1433,25 @@ async function showCredits() {
   const body = !c
     ? emptyState('credits-empty', '편제표와 수강신청 결과가 있어야 해요', '학생마다 3년 동안 듣는 학점을 세려면 두 자료가 모두 필요해요.',
       d.enroll.students ? [['#/curriculum', '편제표 보기']] : [['#/work/upload/enroll', '수강신청 결과 올리기'], ['#/curriculum', '편제표 보기']])
-    : `<div class="mb-3 flex items-center gap-4"><p id="credits-summary" class="font-semibold">국·수·영 합 ${c.kmeMax}학점 초과 <span class="${c.over ? 'text-[#e03131]' : 'text-[#2f9e44]'}">${c.over}명</span> / ${c.rows.length}명</p>
+    : `${priorBox(c, priorError)}<div class="mb-3 flex items-center gap-4"><p id="credits-summary" class="font-semibold">국·수·영 합 ${c.kmeMax}학점 초과 <span class="${c.over ? 'text-[#e03131]' : 'text-[#2f9e44]'}">${c.over}명</span> / ${c.rows.length}명</p>
         <label class="flex items-center gap-1 text-sm"><input type="checkbox" id="credits-over-only"> 초과 학생만 보기</label></div>
-      <p class="mb-3 text-sm text-[#707070]">${c.entryYear}학년도 입학 편제표의 학교 지정 과목(3년) + 이번 학년도 수강신청 선택 과목 + 공동교육과정 과목을 더했어요. 다른 학년도에 고른 선택 과목은 아직 들어가지 않아요.</p>
+      <p class="mb-3 text-sm text-[#707070]">${c.entryYear}학년도 입학 편제표의 학교 지정 과목(3년) + 이번 학년도 수강신청 선택 과목 + 지난 학년도 선택 과목 + 공동교육과정 과목을 더했어요.</p>
       <div class="overflow-x-auto"><table id="credits-table" class="w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1 pr-2">학번</th><th class="pr-2">이름</th>
-        ${c.areas.map((a) => `<th class="px-1 text-right">${esc(a)}</th>`).join('')}<th class="px-2 text-right">국·수·영</th><th class="px-2 text-right">계</th><th class="px-2 text-right">공동</th><th>확인</th></tr></thead>
+        ${c.areas.map((a) => `<th class="px-1 text-right">${esc(a)}</th>`).join('')}<th class="px-2 text-right">국·수·영</th><th class="px-2 text-right">계</th><th class="px-2 text-right">지난 학년도</th><th class="px-2 text-right">공동</th><th>확인</th></tr></thead>
         <tbody>${c.rows.map((r) => `<tr class="credit-row border-b" data-over="${r.over}" data-no="${esc(r.student_no)}"><td class="py-1 pr-2">${esc(r.student_no)}</td><td class="pr-2">${esc(r.name)}</td>
           ${c.areas.map((a) => `<td class="px-1 text-right">${r.areas[a] || ''}</td>`).join('')}
-          <td class="px-2 text-right font-semibold ${r.over ? 'text-[#e03131]' : ''}">${r.kme}${r.over ? ' 초과' : ''}</td><td class="px-2 text-right">${r.total}</td><td class="px-2 text-right">${r.joint || ''}</td>
+          <td class="px-2 text-right font-semibold ${r.over ? 'text-[#e03131]' : ''}">${r.kme}${r.over ? ' 초과' : ''}</td><td class="px-2 text-right">${r.total}</td><td class="px-2 text-right font-semibold text-[#364fc7]">${r.prior || ''}</td><td class="px-2 text-right">${r.joint || ''}</td>
           <td class="text-xs text-[#f59f00]" title="${esc(r.unknown.join(', '))}">${r.unknown.length ? `학점 모름 ${r.unknown.length}` : ''}</td></tr>`).join('')}</tbody></table></div>`;
   app.replaceChildren(el(c ? `<section>${workHeader('학생별 이수학점')}<div class="gyo-panel">${body}</div></section>` : `<section class="gyo-full">${workHeader('학생별 이수학점')}${body}</section>`));
+  for (const b of document.querySelectorAll('[data-prior]')) b.onclick = async () => {
+    const r = await window.gyojeom.priorEnroll(current.filePath, Number(b.dataset.prior));
+    if (!r.canceled) showCredits(r.error);
+  };
+  for (const b of document.querySelectorAll('[data-prior-remove]')) b.onclick = async () => {
+    if (!(await confirmBox({ id: 'prior-remove', title: `${b.dataset.priorRemove}학년 때 수강신청을 지울까요?`, lines: ['그 학년에 고른 선택 과목 학점이 빠져요. 다시 올리면 돌아와요.'], ok: '지우기' }))) return;
+    const r = await window.gyojeom.priorEnroll(current.filePath, Number(b.dataset.priorRemove), true);
+    showCredits(r.error);
+  };
   document.getElementById('credits-over-only')?.addEventListener('change', (e) => {
     document.querySelectorAll('.credit-row').forEach((row) => { row.hidden = e.target.checked && row.dataset.over !== 'true'; });
   });

@@ -287,6 +287,28 @@ async function pickExcel(win, given, title, extensions) {
   return pick.canceled || !pick.filePaths[0] ? { canceled: true } : { file: pick.filePaths[0] };
 }
 
+// 지난 학년도 수강신청 결과 (학생별 이수학점, 사용자 2026-12-29): 그 학년의 선택 과목만 이 작업 학생에게 이어 붙인다. remove면 지운다
+handle('credits:prior', async (event, filePath, grade, remove) => {
+  const doc = w.readDoc(filePath);
+  try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
+  if (!(Number.isInteger(grade) && grade >= 1 && grade < Number(doc.work.grade))) return { error: '이 작업보다 앞 학년만 올릴 수 있어요.' };
+  const others = (doc.prior_enroll ?? []).filter((p) => p.grade !== grade);
+  if (remove) { doc.prior_enroll = others; w.writeDoc(filePath, doc); return { ok: true }; }
+  const picked = await pickExcel(BrowserWindow.fromWebContents(event.sender), null, `${grade}학년 때 수강신청 결과 고르기`, ['xlsx']);
+  if (!picked.file) return picked;
+  try {
+    const parsed = await enroll.readEnrollFile(picked.file);
+    const m = require('./lib/credits').matchPrior(doc, parsed);
+    if (!m.matched) return { error: '이 작업 학생과 이름이 같은 학생이 없어요. 같은 학년 학생들의 파일인지 확인해 주세요.' };
+    doc.prior_enroll = [...others, { grade, file: path.basename(picked.file), at: new Date().toISOString(), ...m }].sort((a, b) => a.grade - b.grade);
+    w.writeDoc(filePath, doc);
+    return { ok: true };
+  } catch (e) {
+    if (e instanceof enroll.ParseError) return { error: e.message };
+    throw e;
+  }
+});
+
 // 교점 수강신청 양식 저장 (사용자 2026-12-29)
 handle('enroll:template', async (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);

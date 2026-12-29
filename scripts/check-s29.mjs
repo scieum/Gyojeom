@@ -146,6 +146,28 @@ try {
   await page.screenshot({ path: path.join(tmp, 's29-credits.png') });
   ok(`7: 학생별 이수학점 — ${doc.student.length}명, 국·수·영 합 상한 초과 ${expectOver}명, 초과만 보기`);
 
+  // 지난 학년도 수강신청 (피그마 395:522): 2학년 때 파일(그때 학번 1xxxx, 같은 이름)을 올리면 선택 과목 학점이 '지난 학년도' 칸에, 학교 지정은 빼고
+  await page.uncheck('#credits-over-only');
+  assert.equal(await page.locator('#credits-prior [data-prior]').count(), 2); // 3학년 작업: 1학년 때 · 2학년 때
+  const Excel = require('exceljs');
+  const priorBook = new Excel.Workbook();
+  const priorSheet = priorBook.addWorksheet('2학년');
+  priorSheet.addRow(['학번', '이름', doc.subject[0].name, '공통국어1']);
+  doc.student.slice(0, 3).forEach((st, i) => priorSheet.addRow(['1' + st.student_no.slice(1), st.name, 1, i === 0 ? 1 : null]));
+  priorSheet.addRow(['10999', '없는학생', 1, null]);
+  const priorFile = path.join(tmp, '2학년_수강신청결과.xlsx');
+  await priorBook.xlsx.writeFile(priorFile);
+  await ctx.app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] }); }, priorFile);
+  await page.click('#credits-prior [data-prior="2"]');
+  await page.locator('#credits-prior', { hasText: '학생 3명 이어 붙임 · 1명 못 찾음' }).waitFor();
+  const first = page.locator(`.credit-row[data-no="${doc.student[0].student_no}"] td`);
+  const cells = await first.allInnerTexts();
+  assert.equal(cells[cells.length - 3], '4'); // 지난 학년도 칸: 선택 과목 4, 공통국어1(학교 지정)은 빼고
+  await page.setViewportSize({ width: 1000, height: 720 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: path.join(tmp, 's29-prior.png') });
+  ok('8: 지난 학년도 수강신청 — 이름으로 3명 이어 붙이고 1명 못 찾음, 선택 과목 학점만 지난 학년도 칸에');
+
   console.log(`\nS29 완료 조건 통과. 화면 캡처: ${path.join(tmp, 's29.png')}`);
 } finally {
   await ctx.app.close();
