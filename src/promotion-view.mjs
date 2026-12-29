@@ -4,7 +4,7 @@ const board = window.promotionBoard;
 // 진행 소식(school:progress)은 한 화면만 듣는다. 새로 그리면 앞의 것은 끊는다
 let unlisten = () => {};
 const listen = (fn) => { unlisten(); unlisten = fn ? window.gyojeom.onSchoolProgress(fn) : () => {}; };
-const ui = { pending: null, paper: { rank: true, radar: true, line: true, table: true, avg: false, land: false }, one: true, sort: 'gradeRank', query: '', subject: '', open: '', expanded: false, all: false, room: 0, panel: null, student: null, undo: null, compare: null, adding: '', pair: [] };
+const ui = { pending: null, paper: { rank: true, radar: true, line: true, table: true, avg: false, land: false }, one: true, sort: 'gradeRank', query: '', subject: '', open: '', expanded: false, all: false, room: 0, panel: null, student: null, undo: null, compare: null, adding: '' };
 const TABS = { '#/promote/scores': 'scores', '#/promote/subjects': 'subjects', '#/promote/rank': 'rank', '#/promote/rules': 'rules', '#/promote': 'board', '#/promote/export': 'export', '#/promote/student': 'student', '#/promote/paper': 'paper', '#/promote/print': 'print' };
 const f1 = (n) => (n == null ? '—' : n.toFixed(1));
 const f2 = (n) => (n == null ? '—' : n.toFixed(2));
@@ -272,7 +272,7 @@ export async function renderPromote(data, ctx) {
     const limits = rules?.limits ?? {};
     const gender = Math.max(...['남', '여'].map((k) => (limits[k]?.length ? limits[k].length : n)));
     const subjects = Object.keys(limits).filter((k) => k !== '남' && k !== '여').length;
-    return `<div class="pm-cond"><b>배정 조건</b><span>과목별 가능 반 ${subjects} · 성별 가능 반 ${gender} · 분리 필요 학생 ${(rules?.pairs ?? []).length}쌍</span><span class="pm-legend">${dot('남')}남 ${dot('여')}여</span>${tail}</div>`;
+    return `<div class="pm-cond"><b>배정 조건</b><span>과목별 가능 반 ${subjects} · ${rules?.school === '남' || rules?.school === '여' ? rules.school + '고' : '성별 가능 반 ' + gender} · 분리 필요 학생 ${(rules?.pairs ?? []).length}쌍</span><span class="pm-legend">${dot('남')}남 ${dot('여')}여</span>${tail}</div>`;
   };
   // 자동 배정 중 (161:9593): 프로그램 안쪽이 단계와 반별 인원을 보낸다. [멈추기]를 누르면 결과를 버린다
   function assigning(rules) {
@@ -319,39 +319,36 @@ export async function renderPromote(data, ctx) {
   if (tab === 'rules') {
     const rules = structuredClone(data.rules ?? {});
     rules.count ??= 3; rules.limits ??= {}; rules.pairs ??= [];
-    const fields = [['sports', '운동부', 'sportMode'], ['twins', '쌍둥이', 'twinMode'], ['together', '같은 반 희망']];
+    // 학생 쌍과 명단 (피그마 363:19297): 분리 필요도 운동부·쌍둥이·같은 반 희망처럼 두 학번씩, 엑셀 한 번으로 네 칸
+    const fields = [['pairs', '분리 필요 (필수)'], ['sports', '운동부', 'sportMode'], ['twins', '쌍둥이', 'twinMode'], ['together', '같은 반 희망']];
     const rooms = () => Array.from({ length: Math.max(0, Math.min(99, rules.count | 0)) }, (_, i) => i + 1);
     const chips = (key) => rooms().map((n) => { const on = !rules.limits[key]?.length || rules.limits[key].includes(n); return `<button type="button" class="pm-chip ${on ? 'on' : ''}" data-key="${esc(key)}" data-n="${n}" aria-pressed="${on}">${n}</button>`; }).join('');
-    const who = (no) => `<b>${esc(people.get(no)?.name ?? '?')}</b><span>${esc(idText(no))}</span>`;
     const male = list.filter((s) => s.gender === '남').length, female = list.filter((s) => s.gender === '여').length;
     const limited = () => Object.keys(rules.limits).filter((k) => k !== '남' && k !== '여');
     const modeSelect = (id) => `<select aria-label="${id === 'sportMode' ? '운동부' : '쌍둥이'} 배정 방법" id="${id}">${[['info', '명단만'], ['apart', '분리 필수'], ['same', '같은 반 희망']].map(([v, l]) => `<option value="${v}" ${rules[id] === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
     const section = (title, sub, body) => `<section class="pm-rule"><div><h2>${title}</h2><p>${sub}</p></div><div>${body}</div></section>`;
     const read = () => ({ ...rules, sportMode: $('sportMode').value, twinMode: $('twinMode').value,
       ...Object.fromEntries(fields.map(([k]) => [k, $(k).value.split('\n').filter((l) => l.trim()).map((l) => l.trim().split(/[,\s]+/))])) });
-    const save = () => quiet('rules', read());
+    // 다시 그리기 전에 칸에 적은 것을 rules에 받아 둔다 (안 그러면 칩·학교 유형을 누를 때 적은 학번이 지워진다)
+    const sync = () => Object.assign(rules, read());
+    const save = () => quiet('rules', sync());
     function draw() {
+      const school = rules.school ?? '공학';
       const options = data.subjects.filter((c) => !limited().includes(c.key));
       const adding = ui.adding && options.find((c) => c.key === ui.adding) ? ui.adding : options[0]?.key;
-      const pick = (side) => { const no = ui.pair[side]; return no ? `<button type="button" class="pm-picked" data-unpick="${side}">${dot(people.get(no)?.gender)}${who(no)}</button>` : `<input id="pair-${side}" class="pm-search" placeholder="${side ? '두 번째' : '첫 번째'} 학생 찾기" aria-label="${side ? '두 번째' : '첫 번째'} 학생 찾기"><div class="pm-suggest" id="suggest-${side}"></div>`; };
       $('pm-rules').innerHTML = section('진급반 수', `${data.grade}학년 반 수`, `<div class="pm-row"><input id="count" class="pm-in pm-count" type="number" min="1" max="99" value="${rules.count}"><b>반</b><span class="pm-hint">반마다 ${rules.count > 0 ? Math.round(list.length / rules.count) : '—'}명쯤 돼요</span></div>`)
         + section('과목별 배정 가능 반', '이 과목을 고른 학생은 고른 반에만 가요', limited().map((k) => `<div class="pm-row"><b class="pm-name">${esc(nameOf(k))}</b><span class="pm-count-n">${data.subjects.find((c) => c.key === k)?.count ?? 0}명</span>${chips(k)}<button type="button" class="pm-x" data-drop="${esc(k)}" aria-label="${esc(nameOf(k))} 빼기">×</button></div>`).join('')
           + (ui.adding !== '' && options.length ? `<div class="pm-add"><div class="pm-row"><select id="add-subject" aria-label="과목">${options.map((c) => `<option value="${esc(c.key)}" ${c.key === adding ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select><span class="pm-hint">${options.find((c) => c.key === adding)?.count ?? 0}명</span></div>
             <div class="pm-row">${rooms().map((n) => `<label class="pm-box"><input type="checkbox" class="pm-check" data-room="${n}">${n}반</label>`).join('')}</div>
             <div class="pm-row"><span class="pm-hint" id="add-note">반을 골라 주세요</span><button type="button" id="add-cancel" class="pm-text">취소</button><button type="button" id="add-ok" class="${btnGhost}">넣기</button></div></div>`
             : `<div class="pm-row">${options.length ? '<button type="button" id="add-limit" class="pm-soft">+ 과목 더하기</button>' : ''}<span class="pm-hint">${data.subjects.length ? `${data.grade}학년 수강신청 결과에서 읽었어요` : '수강신청 결과를 올리면 과목이 보여요'}</span></div>`))
-        + section('성별 배정 가능 반', '남학생·여학생이 갈 수 있는 반', `<div class="pm-row"><b class="pm-name">${dot('남')}남학생</b><span class="pm-count-n">${male}명</span>${chips('남')}</div><div class="pm-row"><b class="pm-name">${dot('여')}여학생</b><span class="pm-count-n">${female}명</span>${chips('여')}</div>`)
-        + section('분리 필요 학생', '같은 반이 되면 안 되는 두 학생', rules.pairs.map((p, i) => `<div class="pm-row pm-pair">${who(p[0])}<i>↔</i>${who(p[1])}<button type="button" class="pm-x" data-unpair="${i}" aria-label="이 쌍 빼기">×</button></div>`).join('')
-          + (ui.pair.length ? `<div class="pm-add pm-row"><div class="pm-find">${pick(0)}</div><i>↔</i><div class="pm-find">${pick(1)}</div><button type="button" id="pair-cancel" class="pm-text">취소</button></div>` : '<button type="button" id="add-pair" class="pm-soft">+ 학생 쌍 더하기</button>'))
-        + section('그 밖의 고려 사항', '운동부·쌍둥이·같은 반 희망', `<div class="pm-row"><button type="button" id="rule-template" class="pm-soft">양식 내려받기</button><button type="button" id="rule-import" class="pm-soft">엑셀 올리기</button><span class="pm-hint">운동부는 한 줄에 한 명, 나머지는 두 학번씩 적어요</span></div>
+        + section('성별 배정 가능 반', '남학생·여학생이 갈 수 있는 반', `<div class="pm-row" role="group" aria-label="학교 유형">${[['공학', '남녀공학'], ['남', '남고'], ['여', '여고']].map(([v, l]) => `<button type="button" class="pm-kind ${school === v ? 'on' : ''}" data-school="${v}" aria-pressed="${school === v}">${l}</button>`).join('')}</div>`
+          + (school === '공학' ? `<div class="pm-row"><b class="pm-name">${dot('남')}남학생</b><span class="pm-count-n">${male}명</span>${chips('남')}</div><div class="pm-row"><b class="pm-name">${dot('여')}여학생</b><span class="pm-count-n">${female}명</span>${chips('여')}</div>`
+            : `<p class="pm-hint">${school}학생 ${list.length}명 · ${school}학생만 있는 학교라 성별로 반을 나누지 않아요</p>`))
+        + section('학생 쌍과 명단', '분리 필요·운동부·쌍둥이·같은 반 희망', `<div class="pm-row"><button type="button" id="rule-template" class="pm-soft">양식 내려받기</button><button type="button" id="rule-import" class="pm-soft">엑셀 올리기</button><span class="pm-hint">한 파일로 네 칸을 한 번에 채워요</span></div>
           <p id="rule-status" role="status" class="pm-hint"></p><div class="pm-fields">${fields.map(([key, label, modeId]) => `<div><div class="pm-row"><label for="${key}"><b>${label}</b></label>${modeId ? modeSelect(modeId) : ''}</div>
-          <textarea rows="3" id="${key}" placeholder="${key === 'sports' ? '20101' : '20101 20102'}">${esc((rules[key] || []).map((p) => p.join(' ')).join('\n'))}</textarea></div>`).join('')}</div>
+          <textarea rows="3" id="${key}" placeholder="${key === 'sports' ? '20101' : '20101 20102'}" title="${key === 'sports' ? '한 줄에 한 명' : '한 줄에 두 학번'}">${esc((rules[key] || []).map((p) => p.join(' ')).join('\n'))}</textarea></div>`).join('')}</div>
           ${data.preferred && placed ? `<p class="pm-hint">같은 반 희망 ${data.preferred - data.unmet.length}/${data.preferred}쌍 반영</p>${data.unmet.length ? `<details><summary>미반영 명단</summary>${data.unmet.map((pair) => pair.map((no) => esc(no + ' ' + (people.get(no)?.name ?? ''))).join(' · ')).join('<br>')}</details>` : ''}` : ''}`);
-      for (const side of [0, 1]) $('pair-' + side)?.addEventListener('input', (e) => {
-        const q = e.target.value.trim();
-        $('suggest-' + side).innerHTML = q ? list.filter((s) => (s.name + idText(s.no)).includes(q) && !ui.pair.includes(s.no)).slice(0, 6).map((s) => `<button type="button" data-pick="${side}" data-no="${esc(s.no)}">${dot(s.gender)}${esc(s.name)}<span>${esc(s.no)}${s.room ? ' · ' + s.room + '반' : ''}</span></button>`).join('') : '';
-      });
-      if (ui.pair.length) $(ui.pair[0] ? 'pair-1' : 'pair-0')?.focus();
     }
     page('', button('assign', '자동 배정', true), `${data.warning ? `<p class="pm-banner bad">${esc(data.warning)}</p>` : ''}<div id="pm-rules" class="pm-rules"></div>`);
     draw();
@@ -359,6 +356,7 @@ export async function renderPromote(data, ctx) {
     box.addEventListener('click', async (e) => {
       const t = e.target.closest('button');
       if (!t) return;
+      sync();
       const d = t.dataset;
       if (d.n) {
         const all = rooms(), n = +d.n;
@@ -367,11 +365,7 @@ export async function renderPromote(data, ctx) {
         if (!on.length) return; // 갈 수 있는 반이 하나는 있어야 한다
         if (on.length === all.length && (d.key === '남' || d.key === '여')) delete rules.limits[d.key]; else rules.limits[d.key] = on;
       } else if (d.drop) delete rules.limits[d.drop];
-      else if (d.unpair) rules.pairs.splice(+d.unpair, 1);
-      else if (d.pick) { ui.pair[+d.pick] = d.no; if (ui.pair[0] && ui.pair[1]) { rules.pairs.push([ui.pair[0], ui.pair[1]]); ui.pair = []; } else { draw(); return; } }
-      else if (d.unpick) { ui.pair[+d.unpick] = ''; draw(); return; }
-      else if (t.id === 'add-pair') { ui.pair = ['', '']; draw(); return; }
-      else if (t.id === 'pair-cancel') { ui.pair = []; draw(); return; }
+      else if (d.school) { if (d.school === '공학') delete rules.school; else { rules.school = d.school; delete rules.limits['남']; delete rules.limits['여']; } } // 남고·여고면 성별로 반을 나누지 않는다
       else if (t.id === 'add-limit') { ui.adding = data.subjects.find((c) => !limited().includes(c.key))?.key ?? ''; draw(); return; }
       else if (t.id === 'add-cancel') { ui.adding = ''; draw(); return; }
       else if (t.id === 'add-ok') {
@@ -384,6 +378,7 @@ export async function renderPromote(data, ctx) {
     });
     box.addEventListener('change', (e) => {
       const t = e.target;
+      sync();
       if (t.id === 'add-subject') { ui.adding = t.value; draw(); return; }
       if (t.dataset.room) {
         const on = [...box.querySelectorAll('[data-room]:checked')].map((x) => +x.dataset.room);
@@ -404,8 +399,6 @@ export async function renderPromote(data, ctx) {
         status.textContent = '확인 필요 — ' + res.issues.join(' / ');
         if (!confirm(status.textContent + '\n이 행은 빼고 일치하는 명단만 입력할까요?')) return;
       }
-      const known = new Set(rules.pairs.map((p) => [...p].sort().join()));
-      for (const ids of res.pairs) if (!known.has([...ids].sort().join())) rules.pairs.push(ids);
       const typed = Object.fromEntries(fields.map(([k]) => [k, $(k).value]));
       for (const [k] of fields) {
         const lines = typed[k].split('\n').filter((l) => l.trim());
@@ -415,7 +408,7 @@ export async function renderPromote(data, ctx) {
       }
       rules.sportMode = $('sportMode').value; rules.twinMode = $('twinMode').value;
       draw();
-      $('rule-status').textContent = (res.issues.length ? '제외한 항목 — ' + res.issues.join(' / ') + ' · ' : '') + [...fields, ['pairs', '분리 필수']].map(([k, l]) => l + ' ' + res[k].length + (k === 'sports' ? '명' : '쌍')).join(' · ') + (res.duplicates ? ' · 중복 ' + res.duplicates + '건 제외' : '') + ' — 기존 입력과 합쳤어요.';
+      $('rule-status').textContent = (res.issues.length ? '제외한 항목 — ' + res.issues.join(' / ') + ' · ' : '') + fields.map(([k, l]) => l.replace(' (필수)', '') + ' ' + res[k].length + (k === 'sports' ? '명' : '쌍')).join(' · ') + (res.duplicates ? ' · 중복 ' + res.duplicates + '건 제외' : '') + ' — 기존 입력과 합쳤어요.';
       save();
     }
     // 자동 배정은 반 배정 탭에서 돌린다 (자동 배정 중 화면 161:9593)

@@ -125,23 +125,15 @@
 #app .pm-count { width: 64px; min-height: 36px; }
 .pm-x { width: 24px; color: #adadad; font-size: 16px; }
 .pm-x:hover { color: #e03131; }
-.pm-pair b { font-size: 13px; }
-.pm-pair span, .pm-picked span { color: #707070; font-size: 12px; margin-right: 8px; }
-.pm-pair i, .pm-add > i { color: #adadad; font-style: normal; margin-right: 8px; }
 .pm-add { padding: 12px; border-radius: 8px; background: #f3f3f3; display: grid; gap: 12px; }
 .pm-add.pm-row { display: flex; }
 .pm-add .pm-text { margin-left: auto; white-space: nowrap; }
-#add-pair { justify-self: start; }
 .pm-add #add-ok { background: #fff; }
 .pm-box { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; width: 48px; font-size: 13px; }
-.pm-find { position: relative; }
-.pm-suggest { position: absolute; top: 36px; left: 0; z-index: 5; min-width: 220px; border-radius: 8px; background: #fff; box-shadow: 0 0 0 1px #e0e0e0; }
-.pm-suggest:empty { display: none; }
-.pm-suggest button { display: flex; align-items: center; width: 100%; height: 32px; padding: 0 12px; font-size: 13px; color: #707070; }
-.pm-suggest button span { margin-left: 8px; color: #707070; font-size: 12px; }
-.pm-suggest button:hover { background: #f3f3f3; }
-.pm-picked { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 8px; background: #fff; box-shadow: 0 0 0 2px #141414; font-size: 13px; }
-.pm-fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.pm-fields { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+/* 학교 유형 (피그마 363:19297): 고른 것은 회색 바탕, 나머지는 테두리 */
+.pm-kind { height: 28px; padding: 0 10px; border: 1px solid #e0e0e0; border-radius: 8px; background: #fff; font-size: 13px; white-space: nowrap; }
+.pm-kind.on { border-color: #f3f3f3; background: #f3f3f3; font-weight: 600; }
 .pm-fields textarea { width: 100%; padding: 8px; border-radius: 8px; background: #f0f0f0; font-size: 13px; }
 .pm-fields select { min-height: 28px !important; margin-left: auto; font-size: 12px; }
 

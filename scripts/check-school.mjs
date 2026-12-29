@@ -39,6 +39,17 @@ try {
   await page.click('#rule-import');
   await page.waitForFunction(()=>document.querySelector('#together')?.value==='10117 10118');
   assert.equal(await page.inputValue('#sports'),'10117');
+  assert.equal(await page.inputValue('#pairs'),''); // 분리 필요도 같은 구역의 학번 쌍 칸 (피그마 363:19297)
+  // 학교 유형: 남고면 성별 줄 대신 안내, 남녀공학으로 돌리면 다시 남학생·여학생 줄
+  await page.fill('#twins','10117 10118'); // 적기만 하고 바로 버튼을 눌러도 적은 학번이 남아야 한다
+  await page.click('[data-school="남"]');
+  await page.waitForFunction(()=>document.querySelector('#pm-rules').innerText.includes('남학생만 있는 학교라'));
+  assert.equal(await page.locator('[data-key="남"]').count(),0);
+  assert.equal(await page.inputValue('#twins'),'10117 10118');
+  await page.click('[data-school="공학"]');
+  await page.waitForSelector('[data-key="여"]');
+  await page.fill('#twins','');
+  await page.locator('#twins').dispatchEvent('change');
   await page.fill('#count','1');
   await page.locator('#count').dispatchEvent('change');
   await page.waitForFunction(()=>document.querySelector('#together')?.value==='10117 10118');
