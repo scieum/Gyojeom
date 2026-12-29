@@ -45,8 +45,11 @@ export function readFailBox(info) {
 }
 
 // ── 지난해 편제표 고르기 창 (161:16719). 고르면 { year, groups, details, cca }, 취소하면 null
-export async function chooseCopy(file) {
-  const list = await more('previous', file);
+export async function chooseCopy(file, target = null) {
+  const result = await more('previous', file, Boolean(target));
+  if (result.error) return result;
+  const list = target ? result.rows : result;
+  if (target && !list.length) return { error: '같은 폴더에 과목이 있는 다른 입학년도 편제표가 없어요.' };
   if (!list.length) return {}; // 앞선 편제표가 없으면 시작하기가 그 안내를 보여 준다
   return new Promise((resolve) => {
     const dialog = document.createElement('dialog');
@@ -54,16 +57,17 @@ export async function chooseCopy(file) {
     dialog.id = 'copy-dialog';
     dialog.setAttribute('aria-labelledby', 'copy-title');
     const box = (name, label, on) => `<label class="cm-check"><input type="checkbox" name="${name}" ${on ? 'checked' : ''}>${label}</label>`;
-    dialog.innerHTML = `<form method="dialog"><h2 id="copy-title">지난해 편제표 복사</h2><p class="cm-muted">가져올 편제표를 골라요. 복사한 뒤 바뀐 과목만 고치면 돼요.</p>
+    dialog.innerHTML = `<form method="dialog"><h2 id="copy-title">${target ? '다른 학년 편제표 불러오기' : '지난해 편제표 복사'}</h2><p class="cm-muted">${target ? esc(target) + '학년도 입학 편제표를 교체해요. 기존 표는 같은 폴더에 백업하고 원본은 그대로 둬요.' : '가져올 편제표를 골라요. 복사한 뒤 바뀐 과목만 고치면 돼요.'}</p>
       <div class="cm-years">${list.map((x, i) => `<label class="cm-year"><input type="radio" name="year" value="${x.year}" ${i ? '' : 'checked'}><b>${x.year}학년도 입학 · ${day(x.changed)} 고침</b><span>${x.subjects}과목</span></label>`).join('')}</div>
       <p class="cm-label">함께 가져올 것</p>${box('groups', '선택 그룹(택 n · 그룹 학점)', true)}${box('details', '개설반수 · 담당교과', false)}${box('cca', '창체 학기별 시수', true)}
-      <footer><button type="button" id="copy-cancel" class="cm-btn-ghost">취소</button><button id="copy-confirm" class="cm-btn" value="copy">복사하기</button></footer></form>`;
+      <footer><button type="button" id="copy-cancel" class="cm-btn-ghost">취소</button><button id="copy-confirm" class="cm-btn" value="copy">${target ? '백업 후 교체' : '복사하기'}</button></footer></form>`;
     document.body.append(dialog);
     const form = dialog.querySelector('form');
     dialog.querySelector('#copy-cancel').onclick = () => dialog.close();
     dialog.onclose = () => {
       const ok = dialog.returnValue === 'copy';
       const v = { year: Number(form.year.value), groups: form.groups.checked, details: form.details.checked, cca: form.cca.checked };
+      if (target) Object.assign(v, { target, stamp: result.stamp, changed: list.find(x => x.year === v.year)?.changed });
       dialog.remove();
       resolve(ok ? v : null);
     };

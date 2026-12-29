@@ -163,6 +163,19 @@
 
 /* 교사 수로 자동 채우기 (피그마 292:16374·292:16673) */
 .tt-count { width: 48px; text-align: center; }
+#tt-name-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,176px),1fr)); gap:8px; margin:16px 0 8px; }
+.tt-name-slot label span { flex:none; width:15px; font-variant-numeric:tabular-nums; }
+.tt-name-slot { min-width:0; }
+.tt-name-slot label { display:flex; align-items:center; gap:12px; padding:0 12px; height:32px; border-radius:8px; color:#707070; font-size:12px; background:#f0f0f0; }
+.tt-name-slot label:focus-within { outline:2px solid #141414; }
+#app #tt-name-grid .tt-name-slot input { min-width:0; width:100%; background:transparent; padding:0 !important; font-size:13px; color:#141414; outline:none; }
+.tt-name-slot input::placeholder { color:#707070; }
+.tt-name-slot select { width:100%; margin-top:4px; }
+#tt-add-form > .tt-row { justify-content:flex-end; }
+.tt-main:has(#tt-add-form:not([hidden])) > .tt-top { min-height:46px; }
+#tt-add-form .tt-soft { padding-inline:13px; }
+.tt-main:has(#tt-add-form) > .tt-top .tt-soft { min-width:86px; justify-content:center; }
+#tt-takes th.c { white-space:nowrap; }
 .tt-tag { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 8px; background: #f3f3f3; color: #707070; font-size: 12px; line-height: 18px; }
 .tt-note { margin: 0; font-size: 13px; line-height: 20px; color: #707070; }
 

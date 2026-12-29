@@ -351,6 +351,22 @@ const CASES = [
     async after(ctx) { await ctx.page.click('#curriculum-ai-discard'); },
   },
   {
+    // 피그마 292:16374: 사회 교사 10명의 이름을 입력하기 전
+    name: 'timetable-names', ref: 'timetable-names.png', max: 0.021, region: { x: 357, y: 57, width: 634, height: 654 },
+    async setup(ctx) {
+      const { teachingFixture } = await import('./check-teaching-auto.mjs');
+      await go(ctx.page, '#/');
+      const work = await newWork(ctx, '2032', '2');
+      teachingFixture(path.dirname(work), 2032);
+      await go(ctx.page, '#/timetable');
+      await ctx.page.click('[data-pick="사회(역사/도덕 포함)"]');
+      await ctx.page.fill('#tt-count', '10');
+      await ctx.page.locator('#tt-count').blur();
+      assert.equal(await ctx.page.locator('#tt-name-grid input').count(),10);
+      await ctx.page.mouse.move(5, 715);
+    },
+  },
+  {
     // 피그마 292:16673: 시간표 교과 담당에서 사회 교사 3명으로 자동 채운 뒤 (오른쪽 판만. 왼쪽 교과 목록은 자료가 달라 보지 않는다)
     name: 'timetable-auto', ref: 'timetable-auto.png', max: 0.021, region: { x: 357, y: 57, width: 634, height: 654 },
     async setup(ctx) {

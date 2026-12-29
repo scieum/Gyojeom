@@ -66,11 +66,12 @@ async function showHome(error, badPath) {
   document.getElementById('open-other').addEventListener('click', pickAndOpen);
   document.getElementById('check-update').onclick = checkUpdate;
   if (document.getElementById('profile-open')) ui.home();
-  const list = await window.gyojeom.listRecent();
   const box = document.getElementById('recent');
-  if (!box) return;
-  // 이번 학년도 1·2·3학년 작업은 늘 위에 보인다. 누르면 열고, 없으면 바로 만든다 (폴더를 묻지 않음)
   const year = pickedYear();
+  const [home, deletion] = await Promise.all([window.gyojeom.homeFiles(year), import('./home-delete.mjs')]);
+  if (!box?.isConnected) return;
+  const list = home.list ?? home;
+  // 이번 학년도 1·2·3학년 작업은 늘 위에 보인다. 누르면 열고, 없으면 바로 만든다 (폴더를 묻지 않음)
   const has = (g) => (list.error ? [] : list).find((x) => !x.error && Number(x.work.school_year) === year && Number(x.work.grade) === g);
   const yearBtn = (id, label, d) => `<button type="button" id="${id}" data-d="${d}" aria-label="${label}" class="year-step flex h-7 w-7 items-center justify-center rounded-lg text-[#707070] hover:bg-[#f3f3f3]">${d < 0 ? '‹' : '›'}</button>`;
   const quick = `<div class="mb-2 flex items-center gap-1"><h2 id="quick-year">${year}학년도 작업</h2>${yearBtn('year-prev', '이전 학년도', -1)}${yearBtn('year-next', '다음 학년도', 1)}</div><div id="quick-works" class="mb-8 grid grid-cols-3 gap-3">${[1, 2, 3].map((g) => `<button type="button" class="quick-work rounded-xl border border-[#e0e0e0] bg-white px-4 py-4 text-left hover:bg-[#f9f9f9]" data-grade="${g}">
@@ -85,6 +86,10 @@ async function showHome(error, badPath) {
     if (res.error) showHome(res.error); else { current = res; location.hash = hash; }
   };
   const bindQuick = () => {
+    deletion.bind(box, home, has, (file) => {
+      if (current?.filePath === file) current = null;
+      showHome();
+    });
     box.querySelectorAll('.year-step').forEach((b) => b.addEventListener('click', () => { schoolYearPick = year + Number(b.dataset.d); showHome(); }));
     box.querySelectorAll('.quick-work').forEach((b) => b.addEventListener('click', () => start(Number(b.dataset.grade), '#/work')));
     box.querySelectorAll('.quick-curriculum').forEach((b) => b.addEventListener('click', () => start(Number(b.dataset.grade), '#/curriculum')));
@@ -540,6 +545,7 @@ async function showCurriculum(error, edit) {
         ${edit ? '' : `<button type="button" id="subject-add" class="${btnGhost}">과목 더하기</button>`}
         <button id="curriculum-import" class="${btnGhost}">편제표 엑셀 다시 읽기</button>
         <button id="curriculum-ai" class="${btnGhost}">다른 양식 편제표 읽기 (AI)</button>
+        <button type="button" id="curriculum-copy" class="${btnGhost}">다른 학년 편제표 불러오기</button>
         <span class="ml-auto max-w-[320px] truncate text-[12px] text-[#707070]" title="${esc(s.file)}">${esc(s.file)}</span></div>
       ${s.fileTotals && s.fileTotals.join() !== s.totals.join() ? `<p id="curriculum-mismatch" class="px-4 pb-3 text-[#e03131]">나이스 파일의 학기별 합계(${s.fileTotals.join('·')})와 계산한 합계가 달라요. 교차·무학기 과목을 확인해 주세요.</p>` : ''}
     </div>
@@ -581,10 +587,13 @@ async function showCurriculum(error, edit) {
   const on = (id, fn) => document.getElementById(id)?.addEventListener('click', fn);
   on('curriculum-import', async (e) => { e.preventDefault(); e.target.disabled = true; startTried = 'import'; const res = await window.gyojeom.importCurriculum(current.filePath); curriculumReadFail = res.steps ? res : null; showCurriculum(res.error); });
   on('curriculum-copy', async () => { // 지난해 편제표 고르기 창 (161:16719)
-    const opts = await more.chooseCopy(current.filePath);
+    const file = current.filePath;
+    const opts = await more.chooseCopy(file, s ? c.entryYear : null);
     if (!opts) return;
+    if (opts.error) return showCurriculum(opts.error);
     startTried = 'copy';
-    const res = await window.gyojeom.startCurriculum(current.filePath, 'copy', opts);
+    const res = await window.gyojeom.startCurriculum(file, s ? 'replace' : 'copy', opts);
+    if (res.ok) curriculumOnly = null;
     showCurriculum(res.error);
   });
   if (s) { if (!edit) more.bindAsk(current.filePath, s, (err) => showCurriculum(err)); more.bindCca(current.filePath, s, (err) => showCurriculum(err)); }

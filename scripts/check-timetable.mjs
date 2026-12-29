@@ -24,10 +24,10 @@ try {
   const work = JSON.parse(fs.readFileSync(workFile, 'utf8'));
   work.student = [{ student_no: '10101', name: '가나다', new_class: 1, new_student_no: '20101' }, { student_no: '10102', name: '라마바', new_class: 2, new_student_no: '20201' }];
   fs.writeFileSync(workFile, JSON.stringify(work));
-  const addTeacher = async (name, std) => {
+  const addTeacher = async (name) => {
     await page.click('#tt-add');
-    await page.fill('#tt-new-name', name);
-    await page.fill('#tt-new-standard', std);
+    await page.locator('#tt-name-grid input').last().fill(name);
+    assert.equal(await page.locator('#tt-new-standard').count(),0);
     await page.click('#tt-new-ok');
     await page.locator('#tt-takes th', { hasText: name.split(' ')[1] }).waitFor();
   };
@@ -40,12 +40,12 @@ try {
 
   await go(page, '#/timetable');
   await page.locator('.tt-item[data-pick="국어"]').click();
-  await addTeacher('국어 김○○', '18');
-  await addTeacher('국어 박○○', '18');
+  await addTeacher('국어 김○○');
+  await addTeacher('국어 박○○');
   await take('문학', '국어 김○○', '1');
   await take('문학', '국어 박○○', '1');
   await page.locator('.tt-item[data-pick="수학"]').click();
-  await addTeacher('수학 이○○', '18');
+  await addTeacher('수학 이○○');
   await take('대수', '수학 이○○', '2');
   assert.equal(await page.locator('.tt-item[data-pick="수학"] .n').count(), 0);
   await page.screenshot({ path: path.join(tmp, 'timetable-subjects.png') });

@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld('gyojeom', {
   versions: (file, action, arg) => ipcRenderer.invoke('work:versions', file, action, arg), // list · diff · save · restore
   transfer: (action, input) => ipcRenderer.invoke('transfer', action, input),
   listRecent: () => ipcRenderer.invoke('recent:list'),
+  homeFiles: year => ipcRenderer.invoke('home:list', year),
+  trashHomeFile: id => ipcRenderer.invoke('home:trash', id),
   pickWork: () => ipcRenderer.invoke('work:pick'),
   getSchool: () => ipcRenderer.invoke('school:get'),
   saveSchool: (input) => ipcRenderer.invoke('school:save', input),

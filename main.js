@@ -84,6 +84,57 @@ handle('school:save', (event, input) => {
 // 작업 파일은 폴더를 묻지 않고 문서\Gyojeom에 둔다(사용자 결정). 확인 장치는 GYOJEOM_WORK_DIR로 바꾼다.
 const workDir = () => process.env.GYOJEOM_WORK_DIR || path.join(app.getPath('documents'), 'Gyojeom');
 
+// 홈에 표시한 파일만 삭제한다. 확인 창이 열린 사이 파일이 바뀌면 다시 선택하도록 한다.
+const homeFiles = new WeakMap();
+function fileStamp(file) {
+  const stat = fs.lstatSync(file, { bigint: true });
+  return stat.isFile() ? [stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join('/') : null;
+}
+handle('home:list', ({ sender }, year) => {
+  if (w.validateWork({ schoolYear: year, grade: 1 })) return { error: '학년도를 확인해 주세요.' };
+  const files = new Map();
+  homeFiles.set(sender, files);
+  const mark = (file, title, kind) => {
+    if (!path.isAbsolute(file) || path.extname(file).toLowerCase() !== '.gyojeom') return;
+    const stamp = fileStamp(file);
+    if (!stamp) return;
+    const id = require('node:crypto').randomUUID();
+    files.set(id, { file, stamp });
+    return { id, title, kind, file };
+  };
+  const list = w.loadRecent(recentPath()).map(toItem);
+  const curricula = {};
+  for (const item of list) {
+    if (!item.error) item.target = mark(item.filePath, w.workTitle(item.work), 'work');
+  }
+  for (const grade of [1, 2, 3]) {
+    const item = list.find(x => !x.error && Number(x.work.school_year) === year && Number(x.work.grade) === grade);
+    const base = item?.filePath ?? path.join(workDir(), w.workFileName({ schoolYear: year, grade }));
+    const entry = year - grade + 1;
+    const file = curriculum.curriculumPath(base, { school_year: year, grade });
+    try {
+      if (Number(curriculum.readCurriculum(file)?.entry_year) === entry)
+        curricula[grade] = mark(file, entry + '학년도 입학 편제표', 'curriculum');
+    } catch { /* 확인할 수 없는 파일은 삭제 대상으로 두지 않는다 */ }
+  }
+  return { list, curricula };
+});
+handle('home:trash', async ({ sender }, id) => {
+  const files = homeFiles.get(sender);
+  const item = files?.get(id);
+  if (!item || fileStamp(item.file) !== item.stamp) return { error: '파일이 바뀌었어요. 첫 화면을 다시 열어 확인해 주세요.' };
+  files.delete(id);
+  try { await shell.trashItem(item.file); }
+  catch {
+    files.set(id, item);
+    return { error: '휴지통으로 옮기지 못했어요. 파일 사용 여부와 폴더 권한을 확인해 주세요.' };
+  }
+  // 최근 작업은 실제로 남아 있는 경로만 다시 기록한다.
+  try { fs.writeFileSync(recentPath(), JSON.stringify(w.loadRecent(recentPath()), null, 2)); }
+  catch { /* 목록을 읽을 때도 사라진 경로를 제외한다 */ }
+  return { ok: true };
+});
+
 handle('work:create', async (event, input) => {
   const error = w.validateWork(input);
   if (error) return { error };
@@ -764,6 +815,18 @@ handle('curriculum:start', (event, workFile, how, opts) => {
   const doc = w.readDoc(workFile);
   const file = curriculum.curriculumPath(workFile, doc.work);
   const entryYear = curriculum.entryYearOf(doc.work);
+  if (how === 'replace') {
+    if (!opts?.stamp || fileStamp(file) !== opts.stamp || Number(opts.target) !== entryYear)
+      return { error: '현재 편제표가 바뀌었어요. 다시 확인해 주세요.' };
+    const source = curriculum.listPreviousCurricula(path.dirname(workFile), entryYear, true)
+      .find(x => x.year === opts.year && x.subjects && x.changed === opts.changed);
+    if (!source) return { error: '가져올 편제표가 없거나 변경됐어요. 다시 골라 주세요.' };
+    const copy = curriculum.copyCurriculum(curriculum.readCurriculum(source.file), entryYear, opts);
+    const backup = file.replace(/\.gyojeom$/, ' (불러오기 전 ' + Date.now() + ').gyojeom');
+    fs.copyFileSync(file, backup, fs.constants.COPYFILE_EXCL);
+    curriculum.writeCurriculum(file, copy);
+    return { ok: true, from: source.year, backup };
+  }
   if (fs.existsSync(file)) return { error: '이미 편제표가 있어요. 과목표에서 고쳐 주세요.' };
   if (how === 'empty') { curriculum.writeCurriculum(file, curriculum.emptyCurriculum(entryYear)); return { ok: true }; }
   // 지난해 편제표 고르기 창(피그마 161:16719)에서 고른 해와 함께 가져올 것. 고르지 않으면 가장 가까운 해를 모두
@@ -773,9 +836,12 @@ handle('curriculum:start', (event, workFile, how, opts) => {
   curriculum.writeCurriculum(file, curriculum.copyCurriculum(curriculum.readCurriculum(prev.file), entryYear, opts ?? {}));
   return { ok: true, from: prev.year };
 });
-handle('curriculum:previous', (event, workFile) => {
+handle('curriculum:previous', (event, workFile, includeLater = false) => {
   const doc = w.readDoc(workFile);
-  return curriculum.listPreviousCurricula(path.dirname(workFile), curriculum.entryYearOf(doc.work)).map(({ year, subjects, changed }) => ({ year, subjects, changed }));
+  const rows = curriculum.listPreviousCurricula(path.dirname(workFile), curriculum.entryYearOf(doc.work), includeLater)
+    .map(({ year, subjects, changed }) => ({ year, subjects, changed }));
+  if (!includeLater) return rows;
+  return { rows: rows.filter(x => x.subjects), stamp: fileStamp(curriculum.curriculumPath(workFile, doc.work)) };
 });
 
 // 편제표를 읽어 fn(cur)로 고치고(오류 목록을 돌려줌) 오류가 없으면 저장한다
