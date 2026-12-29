@@ -1233,7 +1233,7 @@ async function showJoint(error) {
   const d = await window.gyojeom.getWork(current.filePath);
   if (readFailed(d)) return;
   const j = d.joint;
-  const chip = (t) => `<span class="inline-flex rounded-md bg-[#f3f3f3] px-2 py-1 text-xs font-semibold">${JOINT_SHORT[t] ?? esc(t)}</span>`;
+  const chip = (t) => `<span data-joint-type="${esc(t)}" class="joint-chip inline-flex whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold">${JOINT_SHORT[t] ?? esc(t)}</span>`;
   const status = (x, cls = 'joint-received') => `<button type="button" class="${cls} inline-flex items-center gap-1.5 whitespace-nowrap text-xs ${x.received ? 'text-[#2f9e44]' : 'text-[#707070]'}" aria-pressed="${x.received}" data-id="${x.id}" title="눌러서 받음·기다림 바꾸기"><span class="h-1.5 w-1.5 rounded-full ${x.received ? 'bg-[#2f9e44]' : 'bg-[#adadad]'}" aria-hidden="true"></span>${x.received ? '받음' : '기다림'}</button>`;
   let action = '';
   let body;
@@ -1243,14 +1243,14 @@ async function showJoint(error) {
     const other = rows.filter((r) => r.other); // 학교명이 다른 줄 (도교육청 명단에 섞인 다른 학교 학생)
     const bad = rows.filter((r) => r.problem);
     const good = rows.filter((r) => !r.problem && !r.other);
-    const by = Object.keys(JOINT_SHORT).map((t) => [JOINT_SHORT[t], good.filter((r) => r.type === t).length]).filter(([, n]) => n);
+    const by = Object.keys(JOINT_SHORT).map((t) => [t, good.filter((r) => r.type === t).length]).filter(([, n]) => n);
     action = `<button type="button" id="joint-upload" class="${btnGhost}">다시 올리기</button><button type="button" id="joint-apply" class="${btn}" ${good.length ? '' : 'disabled'}>명단 반영하기</button>`;
     const rowHtml = (r, drop) => `<tr class="border-t ${drop ? 'bg-[#fff0f0]' : ''}"><td class="px-4 text-[#707070]">${r.row}</td><td class="${drop ? 'font-semibold text-[#e03131]' : ''}">${esc(r.student_no)}</td><td>${esc(r.name)}</td><td>${esc(r.subject)}</td>
       ${drop ? `<td class="text-[#e03131]">${esc(r.problem)}</td><td class="pr-4 text-right"><button type="button" class="jp-drop inline-flex h-7 items-center rounded-lg bg-[#f3f3f3] px-3 font-semibold hover:bg-[#e9e9e9]" data-row="${r.row}">빼기</button></td>` : `<td>${chip(r.type)}</td><td>${esc(r.when)}</td>`}</tr>`;
     body = `${banner(bad.length ? 'warn' : 'ok', 'joint-read', `<p class="font-semibold">${rows.length - other.length}명 읽었어요${other.length ? ` · 다른 학교 ${other.length}명은 뺐어요` : ''}${bad.length ? ` · 확인할 줄 ${bad.length}개` : ''}</p>`, `${esc(jointPreview.file)} · ${uploadedAt(jointPreview.at)}`)}
       ${bad.length ? `<h2 class="mb-4">확인할 줄</h2><div class="mb-4 min-h-0 shrink overflow-auto rounded-xl border border-[#e0e0e0]"><table id="joint-preview-bad" class="w-full"><thead class="${stuHead}"><tr><th class="w-[64px] px-4">줄</th><th class="w-[80px]">학번</th><th class="w-[96px]">이름</th><th class="w-[212px]">과목</th><th>무엇이 문제인지</th><th></th></tr></thead>
         <tbody class="[&_td]:h-[52px]">${bad.map((r) => rowHtml(r, true)).join('')}</tbody></table></div>` : ''}
-      <details class="min-h-0 overflow-auto rounded-lg bg-[#f3f3f3]"><summary class="${stuSummary}"><span class="h-2 w-2 shrink-0 rounded-full bg-[#2f9e44]" aria-hidden="true"></span><b class="text-[#2f9e44]">문제없는 줄 ${good.length}개</b> <span class="ml-1 text-xs text-[#707070]">${by.map(([k, n]) => `${k} ${n}`).join(' · ')}</span>${stuChevron}</summary>
+      <details class="min-h-0 overflow-auto rounded-lg bg-[#f3f3f3]"><summary class="${stuSummary}"><span class="h-2 w-2 shrink-0 rounded-full bg-[#2f9e44]" aria-hidden="true"></span><b class="text-[#2f9e44]">문제없는 줄 ${good.length}개</b> <span class="ml-1 text-xs text-[#707070]">${by.map(([k, n]) => `<span data-joint-type="${esc(k)}">${JOINT_SHORT[k]}</span> ${n}`).join(' · ')}</span>${stuChevron}</summary>
         <div class="p-2"><table id="joint-preview-good" class="w-full rounded-lg bg-white"><thead><tr class="text-left"><th class="px-4">줄</th><th>학번</th><th>이름</th><th>과목</th><th>종류</th><th>요일·시간</th></tr></thead><tbody>${good.map((r) => rowHtml(r, false)).join('')}</tbody></table></div></details>`;
   } else if (!j.list.length) {
     body = `${error ? banner('bad', 'joint-read-error', `<p class="font-semibold">${esc(error)}</p>`) : ''}
@@ -1279,14 +1279,14 @@ async function showJoint(error) {
       <h2 class="text-[18px]">${esc(picked[0].name || picked[0].student_no)}</h2><p class="mb-4 mt-1 text-xs text-[#707070]">${esc(picked[0].student_no)} · 공동교육과정 ${picked.length}과목</p>
       <p class="mb-3 text-xs text-[#707070]">듣는 과목</p>
       ${picked.map((x) => `<div class="mb-2 rounded-xl border border-[#e0e0e0] p-3" data-id="${x.id}"><div class="flex items-center"><b>${esc(x.subject)}</b><span class="ml-auto">${status(x, 'jd-received')}</span></div>
-        <p class="text-xs text-[#707070]">${JOINT_SHORT[x.type]}${x.type === '학교 간 공동교육과정' && j.region ? ` · ${esc(j.region)}` : ''}${x.school ? ` · ${esc(x.school)}` : ''}</p>
+        <p class="my-1 text-xs text-[#707070]">${chip(x.type)}${x.type === '학교 간 공동교육과정' && j.region ? ` · ${esc(j.region)}` : ''}${x.school ? ` · ${esc(x.school)}` : ''}</p>
         <p class="text-xs">${esc(x.when)}${x.credit ? ` · ${x.credit}학점` : ''}</p>
         <label class="mt-2 flex items-center gap-2 text-xs">교과(군)<select class="jd-category flex h-7 min-h-0 flex-1 text-xs" data-id="${x.id}"><option value="">고르기</option>${j.categories.map((c) => `<option ${c === x.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
         <button type="button" class="joint-remove mt-2 text-xs text-[#e03131] hover:underline" data-id="${x.id}">지우기</button></div>`).join('')}
       <button type="button" id="joint-all-received" class="${btn} mt-auto w-full shrink-0 justify-center" ${picked.every((x) => x.received) ? 'disabled' : ''}>성적 받음으로 표시</button></aside>`;
     const left = `${error ? banner('bad', 'joint-read-error', `<p class="font-semibold">${esc(error)}</p>`) : ''}
       <div class="mb-4 flex items-center gap-2 ${wide ? 'flex-wrap' : 'overflow-hidden'}">${[['all', '전체', j.list.length], ...j.types.map((t) => [t, JOINT_SHORT[t], count(t)]).filter(([, , n]) => n)].map(([v, label, n]) =>
-        `<button type="button" class="joint-filter h-7 shrink-0 rounded-lg border px-2 ${jointFilter === v ? 'border-[#f3f3f3] bg-[#f3f3f3] font-semibold' : 'border-[#e0e0e0] bg-white'}" data-v="${esc(v)}">${label} <span class="text-[#707070]">${n}</span></button>`).join('')}
+        `<button type="button" class="joint-filter h-7 shrink-0 rounded-lg border px-2" data-v="${esc(v)}" data-joint-type="${esc(v)}" aria-pressed="${jointFilter === v}">${label} <span>${n}</span></button>`).join('')}
         ${wide ? `<span id="joint-count" class="ml-auto text-xs text-[#707070]">받음 ${j.received} · 기다림 ${j.list.length - j.received}</span>` : ''}</div>${table}`;
     // 피그마 '학생 고름': 오른쪽 자세히 칸은 제목 줄 아래부터 판 끝까지, 목록은 그 왼쪽
     body = wide ? left : `<div class="flex min-h-0 flex-1"><div class="flex min-w-0 flex-1 flex-col pb-4 pr-[17px] pt-4">${left}</div>${detail}</div>`;
@@ -1339,7 +1339,7 @@ function openJointAdd(d) {
       <div id="j-hits" class="-mt-1 hidden rounded-lg border border-[#e0e0e0] p-1"></div>
       <label class="block text-[12px] text-[#707070]">과목 이름<input id="j-subject" class="mt-1 block w-full text-[13px] text-[#141414]" list="j-subjects" autocomplete="off"></label>
       <datalist id="j-subjects">${[...new Set([...d.enroll.subjects.map((x) => x.name), ...j.known.map((x) => x.name)])].map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist>
-      <div><p class="text-[12px] text-[#707070]">종류</p><div class="mt-1 inline-flex gap-1 rounded-lg bg-[#f3f3f3] p-1">${j.types.map((t, i) => `<button type="button" class="j-type rounded-md px-3 py-1 ${i === 0 ? 'bg-white font-semibold' : 'text-[#707070]'}" data-v="${esc(t)}" aria-pressed="${i === 0}">${JOINT_SHORT[t]}</button>`).join('')}</div></div>
+      <div><p class="text-[12px] text-[#707070]">종류</p><div class="mt-1 inline-flex gap-1 rounded-lg bg-[#f3f3f3] p-1">${j.types.map((t, i) => `<button type="button" class="j-type rounded-md px-3 py-1" data-v="${esc(t)}" data-joint-type="${esc(t)}" aria-pressed="${i === 0}">${JOINT_SHORT[t]}</button>`).join('')}</div></div>
       <label class="block text-[12px] text-[#707070]">교과(군)<select id="j-category" class="mt-1 flex w-full text-[13px] text-[#141414]"><option value="">고르기</option>${j.categories.map((c) => `<option>${esc(c)}</option>`).join('')}</select></label>
       <div class="grid grid-cols-[1fr_96px] gap-3"><label class="block text-[12px] text-[#707070]">개설(거점)학교<input id="j-school" class="mt-1 block w-full text-[13px] text-[#141414]"></label>
         <label class="block text-[12px] text-[#707070]">학점<select id="j-credit" class="mt-1 flex w-full text-[13px] text-[#141414]"><option value="">-</option>${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<option>${n}</option>`).join('')}</select></label></div>
@@ -1355,7 +1355,7 @@ function openJointAdd(d) {
   dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   dlg.querySelectorAll('.j-type').forEach((b) => b.addEventListener('click', () => {
     type = b.dataset.v;
-    dlg.querySelectorAll('.j-type').forEach((x) => { const on = x === b; x.classList.toggle('bg-white', on); x.classList.toggle('font-semibold', on); x.classList.toggle('text-[#707070]', !on); x.setAttribute('aria-pressed', String(on)); });
+    dlg.querySelectorAll('.j-type').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
   }));
   // 학생 찾기: 이름이나 학번 일부로 세 명까지 (창이 화면 높이를 넘지 않게)
   $('j-no').addEventListener('input', () => {

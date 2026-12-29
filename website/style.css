@@ -74,11 +74,17 @@ details p{color:var(--gray);margin-top:12px;line-height:1.65}
 .end img{margin:auto auto 7px}
 .end h2{margin-bottom:38px}
 footer .wrap{font-size:14px;gap:24px}
-footer a:first-child{margin-right:auto}
+footer .wrap{height:auto;min-height:84px;flex-wrap:wrap;padding:24px 0;row-gap:16px}
+footer .maker{margin:0 auto 0 0}
+footer .maker span{margin-right:8px;color:var(--blue);font-weight:600}
+footer .maker strong{color:#141414}
+footer .instagram{white-space:nowrap;text-decoration:underline;text-underline-offset:4px}
 @media(max-width:850px){
  :root{scroll-padding-top:68px}
  .bar{height:68px;justify-content:space-between;gap:12px}
- nav,figure+figure:before,#guide img,footer a:not(:first-child){display:none}
+ nav,figure+figure:before,#guide img,footer .wrap>a:not(:first-child){display:none}
+ footer .wrap{justify-content:space-between;column-gap:8px;font-size:13px}
+ footer .maker{order:1;width:100%}
  .logo,footer img{width:110px}
  .small{width:105px;height:40px}
  .hero{display:block;text-align:center;padding:41px 0 54px;min-height:0}

@@ -30,6 +30,8 @@ try {
   // D4: 직접 더하기 창 (학생 찾기 · 종류 · 교과(군) · 개설학교 · 학점 · 요일·시간)
   await page.click('#joint-add-open');
   await page.locator('#joint-add-dialog').waitFor();
+  const colors = await page.locator('.j-type').evaluateAll(items => items.map(el => getComputedStyle(el).backgroundColor));
+  assert.equal(new Set(colors).size, 4);
   await page.fill('#j-no', '20199');
   await page.fill('#j-subject', subject);
   await page.click('#joint-add');
@@ -40,6 +42,7 @@ try {
   await page.type('#j-no', '20101');
   await page.click('.j-hit[data-no="20101"]');
   await page.click('.j-type[data-v="온라인 공동교육과정"]');
+  assert.equal(await page.locator('.j-type[aria-pressed="true"]').innerText(), '온라인');
   await page.selectOption('#j-category', '과학');
   await page.fill('#j-school', '○○고등학교');
   await page.selectOption('#j-day', '화');
@@ -47,6 +50,9 @@ try {
   await page.selectOption('#j-credit', '4');
   await page.click('#joint-add');
   await page.locator('#joint-table').waitFor();
+  for (const selector of ['#joint-table .joint-chip', '.joint-filter[data-v="온라인 공동교육과정"]']) {
+    assert.equal(await page.locator(selector).first().evaluate(el => getComputedStyle(el).backgroundColor), colors[1]);
+  }
   assert.equal(await page.locator('#joint-add-dialog').count(), 0);
   // 피그마 D4: 과목 칸은 한 줄, '수강신청에서 뺌'은 요일·시간 아래 (교과(군)는 자세히 칸에서 고침)
   assert.match(await page.locator('.joint-row').first().innerText(), new RegExp(`20101[\\s\\S]*${subject}[\\s\\S]*온라인[\\s\\S]*○○고등학교[\\s\\S]*화 7~8교시[\\s\\S]*수강신청에서 뺌[\\s\\S]*4[\\s\\S]*기다림`));
