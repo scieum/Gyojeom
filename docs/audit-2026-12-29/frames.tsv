@@ -1,0 +1,147 @@
+공통	115:334	/settings/ai
+공통	134:515	/settings/ai (로그인 기다림)
+공통	135:433	/ (최근 작업)
+공통	135:526	/ (빈 화면)
+공통	135:575	/work/new
+공통	135:643	/work/versions
+공통	135:804	/work/backup
+공통	162:11098	/ (작업 파일 열기 실패)
+공통	162:11194	/work/assign (Ctrl K 찾기)
+공통	162:11300	/settings/school (학교 정보)
+공통	162:11441	/help (도움말)
+공통	162:11589	/settings/ai (연결 끊기 확인)
+공통	162:11636	/settings/ai (인터넷 없음)
+공통	162:11774	/settings/ai (구독 한도 다 참)
+공통	172:13191	/settings/profile (캐릭터 색상)
+공통	180:14723	/settings/school (공동교육과정 이름)
+학생 자료	136:478	/work/upload/enroll (올리기 전)
+학생 자료	136:584	/work/upload/enroll (읽기 성공)
+학생 자료	136:740	/work/upload/promote
+학생 자료	158:5107	/work/upload/enroll (읽는 중)
+학생 자료	158:5219	/work/upload/enroll (읽기 실패)
+학생 자료	158:5369	/work/upload/enroll (다시 올리기 확인)
+학생 자료	158:5449	/work/upload/promote (진급자료 먼저)
+학생 자료	158:5671	/work/upload/promote (짝 안 맞음)
+학생 자료	180:13298	/work/upload/joint (비었을 때)
+학생 자료	180:13441	/work/upload/joint (명단 있음)
+학생 자료	180:13772	/work/upload/joint (학생 고름)
+학생 자료	180:14103	/work/upload/joint (명단 올린 직후)
+학생 자료	180:14248	/work/upload/joint (직접 더하기 창)
+학생 자료	180:14522	/work/upload/joint (이동반과 겹침)
+분반	136:3032	/work/sections
+분반	136:3268	/work/blocks
+분반	159:5932	/work/sections (반 인원 고르는 중)
+분반	159:6214	/work/sections (정원 고침)
+분반	159:6481	/work/sections (선택 묶음 고치기)
+분반	159:6713	/work/sections (묶음 바꿈 확인)
+분반	160:8191	/work/blocks (계산 중)
+분반	160:8305	/work/blocks (손으로 놓기)
+분반	160:8537	/work/blocks (막히는 학생 있음)
+분반	160:8746	/work/headcount (배정 전 예상)
+분반	160:8990	/work/headcount (배정 뒤 실제)
+배정	115:441	/work/assign
+배정	136:5314	/work/unassigned
+배정	136:5462	/work/confirm (확정 전)
+배정	136:5584	/work/confirm (확정됨)
+배정	161:12713	/work/assign (계산 중)
+배정	161:12827	/work/assign (옮길 수 없음: 시간 겹침)
+배정	161:12999	/work/assign (옮길 수 없음: 최대 인원)
+배정	161:13171	/work/unassigned (다시 확인 필요)
+배정	161:13335	/work/confirm (확정 가능)
+배정	161:13475	/work/confirm (확정 확인)
+배정	161:13533	/work/confirm (확정 풀기 확인)
+내보내기	136:3464	/work/export
+내보내기	161:15281	/work/export (저장 완료)
+내보내기	161:15476	/work/export (저장 실패)
+내보내기	161:15671	/work/export (덮어쓰기 확인)
+내보내기	161:15870	/work/export (확정 전 잠김)
+진급반	118:408	/promote
+진급반	119:408	/promote/student
+진급반	136:3645	/promote/scores (비었을 때)
+진급반	136:3849	/promote/scores (올린 뒤)
+진급반	136:5704	/promote/subjects
+진급반	136:6226	/promote/rank
+진급반	136:8785	/promote/rules
+진급반	136:9105	/promote (학생 고름)
+진급반	158:8647	/promote/scores (읽는 중)
+진급반	158:8873	/promote/scores (올리기 실패)
+진급반	159:6957	/promote/subjects (성취도 환산표 고치는 중)
+진급반	159:7297	/promote/subjects (학년별 반영 비율 고치는 중)
+진급반	159:7628	/promote/rank (계산 중)
+진급반	159:7927	/promote/rank (z점수 석차순)
+진급반	160:7093	/promote/rules (과목별 가능 반 고치는 중)
+진급반	160:7393	/promote/rules (분리 필요 학생 더하는 중)
+진급반	161:9593	/promote (자동 배정 중)
+진급반	161:10463	/promote (남녀 고르게 나눈 뒤)
+진급반	161:11196	/promote (분리 필요 학생 점검)
+진급반	161:11960	/promote (같은 이름 점검)
+진급반	161:13784	/promote (과목 고름: 물리학)
+진급반	161:14544	/promote (학생 옮기기)
+진급반	162:10240	/promote/export (진급자료 미리보기)
+진급반	162:10619	/promote/student (인쇄 미리보기)
+진급반	162:10840	/promote/print (학급 전체 인쇄 미리보기)
+고사	138:810	/exam
+고사	138:1095	/exam/rooms
+고사	138:1427	/exam/schedule
+고사	138:3954	/exam/assign
+고사	138:4292	/exam/roster (고사실)
+고사	138:4612	/exam/roster (자습실)
+고사	164:12210	/exam/schedule (겹침 자세히)
+고사	164:12468	/exam/assign (손으로 옮기는 중)
+고사	164:12745	/exam/assign (자리 넘침)
+고사	165:12830	/exam/roster (전체 인쇄 미리보기)
+고사	165:13182	/exam/roster (감독 교사 칸)
+고사	165:13439	/exam/roster (결시생 표시 · 가정)
+편제표	116:378	/curriculum
+편제표	116:650	/curriculum/groups
+편제표	116:840	/curriculum/check
+편제표	116:961	/curriculum/year
+편제표	136:953	/curriculum (비었을 때)
+편제표	136:2103	/curriculum (나이스 파일 읽은 뒤)
+편제표	136:4228	/curriculum/rules
+편제표	136:6645	/curriculum/print
+편제표	136:7823	/curriculum/export
+편제표	158:5904	/curriculum (학기순 정렬)
+편제표	158:6810	/curriculum (과목 고치는 중)
+편제표	158:7728	/curriculum (교차·무학기 과목)
+편제표	159:8281	/curriculum (공동·학교 밖·고시외 과목)
+편제표	159:9239	/curriculum (창체 시수 입력 중)
+편제표	159:10116	/curriculum/groups (A 그룹 펼침)
+편제표	160:7667	/curriculum/check (점검 중)
+편제표	160:7840	/curriculum/check (지도 필요 펼침)
+편제표	160:8004	/curriculum/check (모두 충족, 펼침)
+편제표	161:8091	/curriculum/print (세로 편제표)
+편제표	161:8647	/curriculum/print (가로 편제표)
+편제표	161:9006	/curriculum/export (시수취합용 파일 미리보기)
+편제표	161:16065	/curriculum/export (교육청 제출 파일 잠김)
+편제표	161:16280	/curriculum/export (교육청 제출 파일 저장 완료)
+편제표	161:16500	/curriculum (나이스 파일 읽기 실패)
+편제표	161:16719	/curriculum (지난해 편제표 고르기 창)
+시간표	138:1730	/timetable/teachers
+시간표	138:2878	/timetable/rules
+시간표	138:4951	/timetable
+시간표	138:6021	/timetable/teacher
+시간표	138:7090	/timetable/student
+시간표	162:12103	/timetable (자동으로 짜는 중)
+시간표	162:12277	/timetable (다 짠 뒤 지키지 못한 곳)
+시간표	162:12500	/timetable/teachers (시수 초과 경고)
+시간표	164:11642	/timetable (칸 끌어 옮기는 중)
+시간표	164:11927	/timetable/room (특별실 겹침)
+시간표	165:12097	/timetable/print (학급 시간표 인쇄)
+시간표	165:12375	/timetable/print (학생별 시간표 인쇄)
+시간표	165:12653	/timetable/export (시간표 내보내기)
+시간표	207:14092	/timetable/subjects (교과별 담당 정하기)
+시간표	208:14240	/timetable/homeroom (담임 넣기)
+시간표	218:14540	/timetable/teachers (교사 조건 넣기)
+시간표	218:14930	/timetable/rules (전교 공통 시간)
+시간표	219:14871	/timetable/print (교사 시간표 인쇄)
+시간표	219:15164	/timetable/print (전체 교사 시간표)
+진급반 · 자동 배정안 비교 (예시)	212:14372	/promote/compare · A안 성적 균형
+진급반 · 자동 배정안 비교 (예시)	212:14599	/promote/compare · B안 인원 균형
+진급반 · 자동 배정안 비교 (예시)	212:14826	/promote/compare · C안 같은 반 희망 우선
+(단독)	223:15071	/settings/help · 교점 업데이트와 버전 기록
+AI 기능 (12-29)	227:15171	/curriculum/check (AI로 풀어 보기)
+AI 기능 (12-29)	227:15214	AI에 보낼 내용 (확인 창)
+AI 기능 (12-29)	227:15257	/help (AI에게 묻기)
+AI 기능 (12-29)	227:15310	/curriculum (다른 양식 편제표 읽기)
+AI 기능 (12-29)	227:16106	/curriculum/plans (AI 의견)
