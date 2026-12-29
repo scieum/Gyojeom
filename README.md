@@ -113,5 +113,6 @@ docs/          기획 문서, 결정 기록, 디자인 하네스
 3. 확인은 새 임시 폴더에 `/S /EXTRACTONLY /D=임시폴더의절대경로`로 풀고 `node scripts/check-windows.mjs "풀린 Gyojeom.exe 경로"`를 돌려요.
 4. `node scripts/sign-release.cjs "변경 사항"`으로 업데이트 정보에 서명해요. 변경 사항은 한 줄에 한 항목으로 적어요(줄바꿈으로 나누면 업데이트 묻는 창의 "주요 업데이트 내용"에 한 줄씩 보여요). 개인 키는 배포 PC의 `%LOCALAPPDATA%\GyojeomPublisher`에만 두고 저장소에 넣지 않아요. 키를 바꾸면 이전 버전이 새 서명을 믿지 않아요.
 5. GitHub Releases 태그 `v메이저.마이너.패치`에 `Gyojeom-Setup.exe`를 올리고, 공개 파일의 SHA-256·크기를 비교한 뒤 `website/downloads/channel.json`, `release.js`, 상세페이지, `src/updates.mjs`, 이 README의 버전 기록을 고쳐요. 설치 파일은 Git에 넣지 않아요.
+6. 커밋을 main에 푸시한 뒤 `node scripts/publish-pages.cjs`로 홈페이지(gh-pages)에 공개해요. 자동 업데이트는 gh-pages의 `downloads/channel.json`을 읽으므로 **이 단계를 빼면 아무에게도 새 버전 안내가 가지 않아요.** 스크립트는 Release 설치 파일의 크기·SHA-256이 서명된 정보와 같을 때만 올리고, 이미 같으면 아무것도 하지 않아요(`--dry-run`으로 미리 확인). 배포는 한 작업에서만 끝까지 해요.
 
 홈페이지 미리보기: `python -m http.server 4187 --bind 127.0.0.1 --directory website` · 시연 영상 재녹화(FFmpeg 필요): `node scripts/record-demo.mjs`
