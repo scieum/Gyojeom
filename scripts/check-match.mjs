@@ -540,6 +540,20 @@ const CASES = [
       await ctx.page.waitForTimeout(1800);
     },
   })),
+  // 수강신청 올리기 빈 화면 (피그마 377:19995 한 번에 · 377:20140 학기별): 올리는 방법은 작업마다 이 PC에 기억(localStorage)
+  ...[['enroll-one-empty', 'one', '#enroll-drop'], ['enroll-split-empty', 'split', '#enroll-drop-2']].map(([name, mode, id]) => ({
+    name, ref: name + '.png', max: 0.021, region: PANEL,
+    async setup(ctx) {
+      if (!current) await CASES[0].setup(ctx);
+      await ctx.page.evaluate(([k, v]) => localStorage.setItem(k, v), ['enroll-mode:' + current, mode]);
+      await go(ctx.page, '#/work/credits');
+      await go(ctx.page, '#/work/upload/enroll');
+      await ctx.page.locator(id).waitFor();
+      await ctx.page.mouse.move(5, 715);
+      await ctx.page.waitForTimeout(1800);
+    },
+    async after(ctx) { await ctx.page.evaluate((k) => localStorage.removeItem(k), 'enroll-mode:' + current); },
+  })),
   {
     // 피그마 348:24618: 고사실이 없을 때 '교실 한 번에 불러오기'를 막 누른 상태 (2학년 교실 8실 모두 고름, 목록은 비어 있음)
     name: 'exam-rooms-import', ref: 'exam-rooms-import.png', max: 0.021, region: PANEL,
