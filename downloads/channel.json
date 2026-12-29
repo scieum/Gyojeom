@@ -1,4 +1,4 @@
 {
-  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.6.0\",\"bytes\":120478375,\"sha256\":\"5238a7dc5d8da288e2cc1f1c973f8c4ed094b627326848964933b9fc89e55312\",\"notes\":\"진급반 구·신학번 연동과 나이스 양식 사본 저장, 이동반 수동 배정, 고사실 더하기와 감독교사 복무 일정 반영을 추가했습니다.\"}",
-  "signature": "iyl3CpY9B2gkXSdSK2HTxkDoNa5LjM8+4yN7mP+98BXf7o4JoV3hc7Eihe9Qjl8EuPAhuR1oghmq9kfFSYkhDQ=="
+  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.6.1\",\"bytes\":120473775,\"sha256\":\"54f76371d41954b4951edac4777208207a2fb42df00cf2cd984f05c298bd82ce\",\"notes\":\"새 버전이 나오면 사이드바 위쪽 [업데이트] 버튼으로 바로 받고 다시 열 수 있어요. 지금 나이스 교과학습발달상황 엑셀(성적 파일)을 읽고, 교사 이름 입력·홈 파일 삭제·다른 학년 편제표 복사를 추가했으며 선택 그룹·편제표 표를 정리했습니다.\"}",
+  "signature": "MW+UIY2K9BMrTzbjw/NmWA1U0uz9Ch9HNg8RpCzasBrLKUsiAsLBbD3eGMC7ibCAQYTjNJHJ+HUssjmEBK0qDw=="
 }
