@@ -1,5 +1,7 @@
 ﻿// Public releases, newest first. Dates use Korea Standard Time. Keep history available offline.
 export const releases = [
+  { version: '0.5.0', date: '2026-12-29', title: '작업 버전 복원과 고사 관리',
+    detail: '저장한 작업을 이전 버전으로 되돌리고, 여러 양식의 수강신청 결과를 읽을 수 있어요. 시간표 전체 시수와 고사별 결시생·따로 시험 명단도 확인할 수 있어요.' },
   { version: '0.4.0', date: '2026-12-29', title: '시간표와 AI에게 묻기',
     detail: '교사 조건을 반영해 시간표를 계산·인쇄하고, 다른 양식 편제표(.xls·PDF)를 읽고, 점검 결과를 AI에게 물을 수 있어요.' },
   { version: '0.3.0', date: '2026-12-29', title: '백업과 자료 공유',

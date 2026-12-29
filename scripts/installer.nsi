@@ -13,6 +13,11 @@ ShowInstDetails nevershow
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Korean"
+VIProductVersion "${VERSION}.0"
+VIAddVersionKey /LANG=1042 "ProductName" "교점(Gyojeom)"
+VIAddVersionKey /LANG=1042 "FileDescription" "교점 Windows 설치 프로그램"
+VIAddVersionKey /LANG=1042 "ProductVersion" "${VERSION}"
+VIAddVersionKey /LANG=1042 "FileVersion" "${VERSION}.0"
 Var VerifyOnly
 Var DesktopChoice
 Var FileChoice
