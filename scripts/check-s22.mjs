@@ -32,8 +32,8 @@ try {
   await page.locator('#curriculum-table').waitFor();
   await page.click('.gyo-title a[href="#/curriculum/groups"]');
   await page.locator('#groups-list').waitFor();
-  assert.equal(await page.locator('.groups-sem[aria-pressed="true"]').innerText(), '2-1 1'); // 그룹이 있는 첫 학기
-  assert.match(await page.locator('#groups-sems').innerText(), /2-2 1/);
+  assert.equal(await page.locator('.groups-sem[aria-pressed="true"]').innerText(), '2-1'); // 그룹이 있는 첫 학기
+  assert.doesNotMatch(await page.locator('#groups-sems').innerText(), /d-d d/); // 학기 칩에 그룹 수 없음
   assert.match(await page.locator('#groups-school').innerText(), /학교 지정[\s\S]*과목 · \d+학점/);
   await page.click('.gyo-gcard[data-open="2-1 A그룹"]');
   await card('2-1 A그룹').locator('.g-pick').waitFor();
@@ -46,7 +46,7 @@ try {
   await card('2-1 A그룹').locator('.g-move[data-sem="4"]').click();
   await saved();
   assert.deepEqual(groupNames(), ['3-1 A그룹', '2-2 B그룹']);
-  assert.equal(await page.locator('.groups-sem[aria-pressed="true"]').innerText(), '3-1 1');
+  assert.equal(await page.locator('.groups-sem[aria-pressed="true"]').innerText(), '3-1');
   await page.click('.gyo-title a[href="#/curriculum"]');
   await page.locator('#curriculum-table').waitFor();
   assert.deepEqual([await total(2), await total(4)], [4, 8]);

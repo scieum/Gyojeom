@@ -684,7 +684,7 @@ async function showCurriculumGroups(notice) {
   const dept = (x) => x.dept || x.category.replace(/\(.*\)/, '');
   const pick = (g) => (g.min === g.max ? `${g.min}` : `${g.min}~${g.max}`);
   const schoolSum = `${school.length}과목 · ${school.reduce((a, x) => a + x.sems[sem], 0)}학점`;
-  const chips = `<div id="groups-sems" class="flex h-7 gap-2">${SEM_NAMES.map((n, i) => `<button type="button" data-sem="${i}" aria-pressed="${i === sem}" class="groups-sem h-7 rounded-lg px-[10px] text-[13px] ${i === sem ? 'bg-[#f3f3f3] font-semibold' : 'border border-[#e0e0e0]'}">${n}${perSem[i] ? ` <span class="font-normal text-[#707070]">${perSem[i]}</span>` : ''}</button>`).join('')}</div>`;
+  const chips = `<div id="groups-sems" class="flex h-7 gap-2">${SEM_NAMES.map((n, i) => `<button type="button" data-sem="${i}" aria-pressed="${i === sem}" class="groups-sem h-7 rounded-lg px-[10px] text-[13px] ${i === sem ? 'bg-[#f3f3f3] font-semibold' : 'border border-[#e0e0e0]'}">${n}</button>`).join('')}</div>`; // 학기 칩에는 그룹 수를 쓰지 않는다 (사용자 2026-12-29, 피그마 116:650)
   const box = (v) => `<span class="gyo-gbox">${esc(v)}</span>`;
   const head = `<thead><tr><th class="pl-4 text-left">과목</th><th class="g-dept w-[92px] pl-1 text-left">담당교과</th><th class="w-12">학점</th><th class="w-20 pr-4">개설반수</th></tr></thead>`;
   const viewRow = (x, credit, classes) => `<tr><td class="pl-4">${esc(x.name)}</td><td class="pl-1 text-[#707070]">${esc(dept(x))}</td><td class="text-center">${credit}</td><td class="pr-4 text-center">${classes ?? ''}</td></tr>`;
