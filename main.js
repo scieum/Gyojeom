@@ -298,6 +298,7 @@ handle('enroll:pair',async(event,file)=>{
     w.assertEditable(doc);
     if(JSON.stringify(doc)!==JSON.stringify(before))return {error:'자료가 바뀌었어요. 다시 시도해 주세요.'};
     api.alignRoster(doc,parsed);
+    delete doc.work.enroll_files; // 두 학기를 함께 바꿨으니 학기별 기록은 지운다
     enroll.applyEnroll(doc,parsed,selected.filePaths.map(f=>path.basename(f)).join(' · '));
     if(doc.promote_row.length)promote.matchPromote(doc);
     doc.work.enroll_at=new Date().toISOString();
@@ -328,8 +329,15 @@ handle('enroll:upload', async (event, filePath, opts = {}) => {
   }
 
   try {
-    const parsed = await enroll.readEnrollFile(pick.filePaths[0]);
-    enroll.applyEnroll(doc, parsed, path.basename(pick.filePaths[0]));
+    const name = path.basename(pick.filePaths[0]);
+    let parsed = await enroll.readEnrollFile(pick.filePaths[0]);
+    if (parsed.grade && parsed.grade !== Number(doc.work.grade)) throw new enroll.ParseError(`이 파일은 ${parsed.grade}학년 수강신청이에요. 이 작업은 ${doc.work.grade}학년이에요.`);
+    const sem = [1, 2].includes(opts.semester) ? opts.semester : null; // 학기별로 나눠 올리기: 그 학기만 바꾼다
+    if (sem) {
+      parsed = require('./lib/annual-enroll').mergeSemester(doc, parsed, sem);
+      doc.work.enroll_files = { ...doc.work.enroll_files, [sem]: { name, at: new Date().toISOString() } };
+    } else delete doc.work.enroll_files;
+    enroll.applyEnroll(doc, parsed, sem ? [1, 2].map((n) => doc.work.enroll_files[n] && `${n}학기 ${doc.work.enroll_files[n].name}`).filter(Boolean).join(' · ') : name);
     if (doc.promote_row.length) promote.matchPromote(doc); // 먼저 올려 둔 진급자료로 짝짓기 (S12)
     doc.work.enroll_at = new Date().toISOString();
     w.writeDoc(filePath, doc);

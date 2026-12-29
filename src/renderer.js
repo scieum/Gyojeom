@@ -1616,7 +1616,7 @@ async function showEnroll(error, context, failedFile) {
   const has = s.students > 0;
   const missing = new Set(d.curriculumMatch?.missing ?? []);
   let action = '';
-  let body;
+  let body, fileRow = '';
   if (error) {
     action = `<button id="enroll-pick" class="${btn}">다른 파일 고르기</button>`;
     body = `${banner('bad', 'enroll-error', `<p class="font-semibold text-[#141414]">파일을 읽지 못했어요 · ${esc(error)}</p>`, `${failedFile ? `${esc(failedFile)} · ` : ''}줄을 고친 파일을 다시 올리거나, 그 학생을 지우고 올려요`)}
@@ -1631,36 +1631,60 @@ async function showEnroll(error, context, failedFile) {
   } else {
     action = `<button id="enroll-pick" class="${btnGhost}">다시 올리기</button>`;
     const groups = [...new Set(s.subjects.map((x) => x.group))];
-    body = `<div class="mb-4 flex items-center gap-2">${fileIcon}<b>${esc(s.file)}</b><span class="text-xs text-[#707070]">${uploadedAt(s.at)}</span>
-        <p id="enroll-summary" class="ml-auto text-[15px] font-semibold">학생 ${s.students}명 · 과목 ${s.subjects.length}개</p></div>
-      ${curriculumMatchBox(d.curriculumMatch, s.subjects)}
+    fileRow = `<div class="mb-4 flex items-center gap-2">${fileIcon}<b>${esc(s.file)}</b><span class="text-xs text-[#707070]">${uploadedAt(s.at)}</span>
+        <p id="enroll-summary" class="ml-auto text-[15px] font-semibold">학생 ${s.students}명 · 과목 ${s.subjects.length}개</p></div>`;
+    body = `${curriculumMatchBox(d.curriculumMatch, s.subjects)}
       ${s.warnings.length ? banner('warn', 'enroll-warnings', `<p class="font-semibold">신청 과목 수 확인 ${s.warnings.length}건</p><p>묶음별로 선택한 과목 수를 확인하세요. 잘못된 신청은 원본에서 고친 뒤 다시 올려 주세요.</p><ul class="max-h-24 list-disc overflow-auto pl-5">${s.warnings.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`) : ''}
       <div class="${stuTable}"><table class="w-full">
         <thead class="${stuHead}"><tr><th class="px-4">과목</th><th class="px-4 text-right">신청 인원</th></tr></thead>
         <tbody id="enroll-table">${groups.map((g) => `<tr class="enroll-group border-t bg-white"><td colspan="2" class="h-8 px-4 py-0! text-[12px] font-semibold text-[#141414]">${esc(g)}</td></tr>
           ${s.subjects.filter((x) => x.group === g).map((x) => `<tr class="subject-row border-t"><td class="px-4 ${missing.has(x.name) ? 'text-[#f59f00]' : ''}">${esc(x.name)}</td><td class="px-4 text-right">${x.count}명</td></tr>`).join('')}`).join('')}</tbody></table></div>`;
   }
-  action=(action||'')+`<button type="button" id="enroll-pair" class="${btnGhost}">두 학기 함께 올리기</button>`;
+  // 올리는 방법: 한 번에 / 학기별로 나눠 (사용자 2026-12-29, 피그마 377:19995 · 377:20140 · 377:20304). 고른 방법은 이 PC에 작업마다 기억
+  const modeKey = 'enroll-mode:' + current.filePath;
+  const split = !error && localStorage.getItem(modeKey) === 'split';
+  if (!error) {
+    const modeBtn = (v, label) => `<button type="button" data-enroll-mode="${v}" aria-pressed="${(v === 'split') === split}" class="h-7 rounded-md px-3 text-[13px] ${(v === 'split') === split ? 'bg-white font-semibold' : 'text-[#707070]'}">${label}</button>`;
+    const modeRow = `<div id="enroll-mode" class="mb-4 flex shrink-0 items-center gap-3"><span class="text-[13px] text-[#707070]">올리는 방법</span><div role="group" aria-label="올리는 방법" class="inline-flex gap-0.5 rounded-lg bg-[#f3f3f3] p-1">${modeBtn('one', '한 번에 올리기')}${modeBtn('split', '학기별로 나눠 올리기')}</div>
+      <span class="ml-auto text-[12px] text-[#707070]">${split ? '학기마다 따로 올려요. 다시 올려도 다른 학기는 그대로예요.' : '두 학기가 든 파일 하나, 또는 학기 파일 두 개를 한 번에 올려요.'}</span></div>`;
+    if (split) {
+      const semZone = (n) => `<div id="enroll-drop-${n}" class="flex min-h-0 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#e0e0e0] p-6 text-center [&_.gyo-art]:w-[96px]!">${appearance.art('upload')}<h2 class="mt-2 text-[15px]">${n}학기 수강신청 결과</h2><p class="text-[#707070]">아직 안 올렸어요</p><button type="button" id="enroll-pick-${n}" class="${btn} mt-2">파일 고르기</button></div>`;
+      const semCard = (x) => x.subjects
+        ? `<div class="flex items-center gap-3 rounded-xl border border-[#e0e0e0] px-5 py-3.5"><div class="min-w-0 flex-1"><p class="text-[12px] font-semibold text-[#2f9e44]">${x.semester}학기</p><p class="truncate font-semibold">${esc(x.file ?? '')}</p>
+          <p class="truncate text-[12px] text-[#707070]">학생 ${x.students}명 · 과목 ${x.subjects}개${x.at ? ` · ${uploadedAt(x.at)}` : ''}</p></div><button type="button" id="enroll-pick-${x.semester}" class="${btnGhost}">다시 올리기</button></div>`
+        : `<div id="enroll-drop-${x.semester}" class="flex items-center gap-3 rounded-xl border-2 border-dashed border-[#e0e0e0] px-5 py-3.5"><div class="min-w-0 flex-1"><p class="text-[12px] font-semibold text-[#707070]">${x.semester}학기</p><p class="text-[#707070]">아직 안 올렸어요</p></div><button type="button" id="enroll-pick-${x.semester}" class="${btn}">파일 고르기</button></div>`;
+      body = has ? `<div id="enroll-semesters" class="mb-4 grid shrink-0 grid-cols-2 gap-4">${s.semesters.map(semCard).join('')}</div>${body}` : `<div id="enroll-semesters" class="grid min-h-0 flex-1 grid-cols-2 gap-4">${[1, 2].map(semZone).join('')}</div>`;
+      action = '';
+    } else body = fileRow + body;
+    body = modeRow + body;
+  } else body = fileRow + body;
+  if (!split) action=(action||'')+`<button type="button" id="enroll-pair" class="${btnGhost}">두 학기 함께 올리기</button>`;
   app.replaceChildren(el(stuPage(workHeader('학생 자료', { action }), body)));
-  document.getElementById('enroll-pair').onclick=async()=>{
+  for (const b of document.querySelectorAll('[data-enroll-mode]')) b.onclick = () => { localStorage.setItem(modeKey, b.dataset.enrollMode); showEnroll(); };
+  const pairBtn = document.getElementById('enroll-pair');
+  if (pairBtn) pairBtn.onclick=async()=>{
     if(has&&!await confirmBox({id:'pair-replace',title:'두 학기 신청을 함께 바꿀까요?',lines:['두 파일에 없는 과목과 배정은 제외돼요. 같은 학번의 진급반을 유지해요.'],ok:'파일 선택'}))return;
     const res=await window.gyojeom.uploadPair(current.filePath);
     if(res.ok)renderSide();
     if(!res.canceled)showEnroll(res.error);
   };
-  const upload = async (given, name) => {
-    if (has && !(await confirmBox({ id: 'reupload', title: '수강신청 결과를 다시 올릴까요?', lines: ['분반 수와 배정은 그대로 둬요.', '신청이 바뀐 학생만 "다시 확인 필요"로 보여요.', '지금 상태는 버전으로 남아요.'], ok: '다시 올리기' }))) return; // 지금 상태는 작업 파일 자동 버전에 이미 남아 있다 (lib/versions.js)
+  const upload = async (given, name, sem) => {
+    if ((sem ? s.semesters[sem - 1].subjects > 0 : has) && !(await confirmBox({ id: 'reupload', title: '수강신청 결과를 다시 올릴까요?', lines: ['분반 수와 배정은 그대로 둬요.', '신청이 바뀐 학생만 "다시 확인 필요"로 보여요.', '지금 상태는 버전으로 남아요.'], ok: '다시 올리기' }))) return; // 지금 상태는 작업 파일 자동 버전에 이미 남아 있다 (lib/versions.js)
     document.getElementById('enroll-pick')?.setAttribute('disabled', '');
     // 피그마 '읽는 중': 제목 줄의 다시 올리기는 흐리게 막아 둔다
     if (!has) document.getElementById('enroll-pair')?.insertAdjacentHTML('beforebegin', `<button type="button" class="${btnGhost} text-[#adadad]" disabled>다시 올리기</button>`);
     document.getElementById('enroll-pair')?.setAttribute('disabled', '');
     document.querySelector('#app .gyo-panel').innerHTML = readingView('enroll-reading', name);
-    const res = await window.gyojeom.uploadEnroll(current.filePath, { path: given, confirmed: true });
+    const res = await window.gyojeom.uploadEnroll(current.filePath, { path: given, confirmed: true, semester: sem });
     if (res.ok) renderSide();
     if (res.canceled) showEnroll(); else showEnroll(res.error, res.context, res.file);
   };
-  document.getElementById('enroll-pick').addEventListener('click', () => upload());
+  document.getElementById('enroll-pick')?.addEventListener('click', () => upload());
   bindDrop('enroll-drop', upload);
+  for (const n of [1, 2]) {
+    document.getElementById(`enroll-pick-${n}`)?.addEventListener('click', () => upload(undefined, undefined, n));
+    bindDrop(`enroll-drop-${n}`, (given, name) => upload(given, name, n));
+  }
 }
 
 // S3·D4 진급반 자료 — 상태: 올리기 전 / 진급자료 먼저(수강신청 기다림) / 짝 안 맞음(두 칸) / 짝 다 맞음
