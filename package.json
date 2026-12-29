@@ -82,7 +82,8 @@
     "check:school-info": "npm run css && node scripts/check-school-info.mjs",
     "check:design": "node scripts/check-design.mjs",
     "check:match": "npm run css && node scripts/check-match.mjs",
-    "check:ai": "npm run css && node scripts/check-ai.mjs"
+    "check:ai": "npm run css && node scripts/check-ai.mjs",
+    "check:textbook": "npm run css && node scripts/check-textbook.mjs"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.5",

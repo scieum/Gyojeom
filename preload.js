@@ -51,6 +51,7 @@ contextBridge.exposeInMainWorld('gyojeom', {
   uploadPair: file=>ipcRenderer.invoke('enroll:pair',file),
   enrollTemplate: () => ipcRenderer.invoke('enroll:template'),
   priorEnroll: (file, grade, remove) => ipcRenderer.invoke('credits:prior', file, grade, remove),
+  textbook: (file, action, arg) => ipcRenderer.invoke('textbook', file, action, arg),
   annualPlan: (file,options)=>ipcRenderer.invoke('curriculum:annual',file,options),
   uploadEnroll: (filePath, opts) => ipcRenderer.invoke('enroll:upload', filePath, opts),
   pathOf: (file) => webUtils.getPathForFile(file), // 끌어다 놓은 파일의 경로

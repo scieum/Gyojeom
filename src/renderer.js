@@ -217,6 +217,7 @@ const MENU = [
   { key: 'assign', name: '배정', tabs: [['#/work/assign', '학생 배정'], ['#/work/unassigned', '미배정'], ['#/work/confirm', '확정']] },
   { key: 'timetable', name: '시간표', tabs: [['#/timetable', '교과 담당'], ['#/timetable/teachers', '교사·시수'], ['#/timetable/rules', '조건'], ['#/timetable/classes', '학급별'], ['#/timetable/teacher', '교사별'], ['#/timetable/student', '학생별'], ['#/timetable/rooms', '교실별']] },
   { key: 'exam', name: '고사', tabs: [['#/exam', '기간'], ['#/exam/rooms', '고사실'], ['#/exam/schedule', '시간표'], ['#/exam/assign', '고사실 배정'], ['#/exam/roster', '출석부']] },
+  { key: 'textbooks', name: '교과서', tabs: [['#/work/textbooks', '수령 안내'], ['#/work/textbooks/list', '수령 목록'], ['#/work/textbooks/changed', '주문 뒤 바뀐 학생']] }, // 사용자 2026-12-29, 피그마 401:21242
   { key: 'export', name: '내보내기', href: '#/work/export' },
 ];
 const MORE = [{ key: 'versions', name: '버전', href: '#/work/versions' }, { key: 'backup', name: '백업', href: '#/work/backup' }, { key: 'ai', name: 'AI 연결', href: '#/settings/ai' }, { key: 'profile', name: '프로필', href: '#/settings/profile' }];
@@ -2457,6 +2458,11 @@ function route() {
   else if (h === '#/work/upload/promote') showPromote();
   else if (h === '#/work/upload/joint') showJoint();
   else if (h === '#/work/credits') showCredits();
+  else if (h.startsWith('#/work/textbooks') && current) {
+    import('./textbook.mjs').then(({ openTextbook }) => {
+      if (location.hash === h && current) openTextbook({ app, path: current.filePath, esc, btn, btnGhost, workHeader }, h);
+    });
+  }
   else if (h === '#/work/sections') showSections();
   else if (h === '#/work/blocks') showBlocks();
   else if (h === '#/work/assign') showAssign(null, pendingStudent);

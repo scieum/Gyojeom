@@ -309,6 +309,32 @@ handle('credits:prior', async (event, filePath, grade, remove) => {
   }
 });
 
+// 교과서 (사용자 2026-12-29): 보기 · 교과서 없음 · 주문 기준 · 학생별 주문 때/지금 · 반별 수령 목록 · 학생별 수령 확인표 저장
+handle('textbook', async (event, filePath, action, arg = {}) => {
+  const tb = require('./lib/textbook');
+  const doc = w.readDoc(filePath);
+  const view = () => tb.textbookView(doc, readCurriculumSafe(filePath, doc));
+  if (action === 'get') return view();
+  if (action === 'save-classes' || action === 'save-slips') {
+    const v = view();
+    if (!v.students.length) return { error: '수강신청 결과를 먼저 올려 주세요.' };
+    const kind = action === 'save-classes' ? '반별 교과서 수령 목록' : '학생별 교과서 수령 확인표';
+    const pick = await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender), { title: kind + ' 저장', defaultPath: path.join(path.dirname(filePath), `${v.year}학년도 ${v.grade}학년 ${kind}.xlsx`), filters: [{ name: '엑셀', extensions: ['xlsx'] }] });
+    if (pick.canceled || !pick.filePath) return { canceled: true };
+    try { await (action === 'save-classes' ? tb.classBook(v) : tb.slipBook(v)).xlsx.writeFile(pick.filePath); } catch (e) { return { error: fileMessage(e, 'excel') }; }
+    return { ok: true, file: path.basename(pick.filePath) };
+  }
+  try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
+  if (action === 'none') tb.setNone(doc, String(arg.key), !!arg.none);
+  else if (action === 'use') tb.setUse(doc, String(arg.student_no), arg.use);
+  else if (action === 'base') {
+    if (arg.version) { const v = require('./lib/versions').docAt(doc, arg.version); tb.setBase(doc, v.doc, `‘${v.name}’ 버전`, v.at); }
+    else tb.setBase(doc, doc, '지금 상태');
+  } else return { error: '할 일을 확인해 주세요.' };
+  w.writeDoc(filePath, doc);
+  return view();
+});
+
 // 교점 수강신청 양식 저장 (사용자 2026-12-29)
 handle('enroll:template', async (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
