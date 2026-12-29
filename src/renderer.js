@@ -1646,7 +1646,8 @@ async function showEnroll(error, context, failedFile) {
   if (!error) {
     const modeBtn = (v, label) => `<button type="button" data-enroll-mode="${v}" aria-pressed="${(v === 'split') === split}" class="h-7 rounded-md px-3 text-[13px] ${(v === 'split') === split ? 'bg-white font-semibold' : 'text-[#707070]'}">${label}</button>`;
     const modeRow = `<div id="enroll-mode" class="mb-4 flex shrink-0 items-center gap-3"><span class="text-[13px] text-[#707070]">올리는 방법</span><div role="group" aria-label="올리는 방법" class="inline-flex gap-0.5 rounded-lg bg-[#f3f3f3] p-1">${modeBtn('one', '한 번에 올리기')}${modeBtn('split', '학기별로 나눠 올리기')}</div>
-      <span class="ml-auto text-[12px] text-[#707070]">${split ? '학기마다 따로 올려요. 다시 올려도 다른 학기는 그대로예요.' : '두 학기가 든 파일 하나, 또는 학기 파일 두 개를 한 번에 올려요.'}</span></div>`;
+      <span class="ml-auto text-[12px] text-[#707070]">${split ? '학기마다 따로 올려요. 다시 올려도 다른 학기는 그대로예요.' : '두 학기가 든 파일 하나, 또는 학기 파일 두 개를 한 번에 올려요.'}</span></div>
+      <p id="enroll-formats" class="-mt-1 mb-4 shrink-0 text-[12px] text-[#707070]">나이스·압핀·학생과목선택 내역 같은 다른 양식도 그대로 읽어요.</p>`; // 피그마 377:19995 '다른 양식 안내'
     if (split) {
       const semZone = (n) => `<div id="enroll-drop-${n}" class="flex min-h-0 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#e0e0e0] p-6 text-center [&_.gyo-art]:w-[96px]!">${appearance.art('upload')}<h2 class="mt-2 text-[15px]">${n}학기 수강신청 결과</h2><p class="text-[#707070]">아직 안 올렸어요</p><button type="button" id="enroll-pick-${n}" class="${btn} mt-2">파일 고르기</button></div>`;
       // 파일 상자는 두 줄로 낮게 (윗줄 '2학기 · 파일 이름', 아랫줄 학생·과목·올린 시각, 사용자 2026-12-29)
@@ -1663,8 +1664,15 @@ async function showEnroll(error, context, failedFile) {
     } else body = fileRow + body + (has ? subjectTable(s.subjects, 'enroll-table') : '');
     body = modeRow + body;
   } else body = fileRow + body; // 읽기 실패: 표 없이 문제가 있는 곳만
+  // 교점 양식 받기는 제목 줄에 늘 보이게 (사용자 2026-12-29: 아래쪽에 두면 잘 안 보임, 피그마 377:19995)
+  action = (action || '') + `<button type="button" id="enroll-template" class="${btnGhost}">교점 양식 받기 ↓</button>`;
   if (!split) action=(action||'')+`<button type="button" id="enroll-pair" class="${btnGhost}">두 학기 함께 올리기</button>`;
   app.replaceChildren(el(stuPage(workHeader('학생 자료', { action }), body)));
+  document.getElementById('enroll-template').onclick = async () => {
+    const r = await window.gyojeom.enrollTemplate();
+    if (r.ok) ui.saved(`${r.file}을(를) 저장했어요. 학생마다 한 줄, 신청한 과목 칸에 1을 적어 올려요.`);
+    else if (r.error) ui.saved(r.error);
+  };
   for (const b of document.querySelectorAll('[data-enroll-mode]')) b.onclick = () => { localStorage.setItem(modeKey, b.dataset.enrollMode); showEnroll(); };
   const pairBtn = document.getElementById('enroll-pair');
   if (pairBtn) pairBtn.onclick=async()=>{

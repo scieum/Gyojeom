@@ -287,6 +287,16 @@ async function pickExcel(win, given, title, extensions) {
   return pick.canceled || !pick.filePaths[0] ? { canceled: true } : { file: pick.filePaths[0] };
 }
 
+// 교점 수강신청 양식 저장 (사용자 2026-12-29)
+handle('enroll:template', async (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const pick = await dialog.showSaveDialog(win, { title: '교점 수강신청 양식 저장', defaultPath: path.join(app.getPath('downloads'), '교점_수강신청_양식.xlsx'), filters: [{ name: '엑셀', extensions: ['xlsx'] }] });
+  if (pick.canceled || !pick.filePath) return { canceled: true };
+  try { await enroll.writeEnrollTemplate(pick.filePath); } catch (e) { return { error: fileMessage(e, 'excel') }; }
+  shell.showItemInFolder(pick.filePath);
+  return { ok: true, file: path.basename(pick.filePath) };
+});
+
 handle('enroll:pair',async(event,file)=>{
   const win=BrowserWindow.fromWebContents(event.sender);
   const selected=await dialog.showOpenDialog(win,{title:'1학기와 2학기 수강신청 파일을 함께 선택',properties:['openFile','multiSelections'],filters:[{name:'엑셀',extensions:['xlsx']}]});

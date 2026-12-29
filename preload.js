@@ -49,6 +49,7 @@ contextBridge.exposeInMainWorld('gyojeom', {
   curriculumMore: (action, ...args) => (['previous', 'resolve', 'cca-total', 'rules', 'rule', 'rules-reset', 'checked', 'hours-preview'].includes(action)
     ? ipcRenderer.invoke(`curriculum:${action}`, ...args) : Promise.reject(new Error(action))),
   uploadPair: file=>ipcRenderer.invoke('enroll:pair',file),
+  enrollTemplate: () => ipcRenderer.invoke('enroll:template'),
   annualPlan: (file,options)=>ipcRenderer.invoke('curriculum:annual',file,options),
   uploadEnroll: (filePath, opts) => ipcRenderer.invoke('enroll:upload', filePath, opts),
   pathOf: (file) => webUtils.getPathForFile(file), // 끌어다 놓은 파일의 경로

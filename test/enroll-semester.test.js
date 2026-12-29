@@ -70,3 +70,33 @@ test('과목명 줄 아래 단위(학점) 줄, 학년·반·번호·성명/단�
   assert.deepEqual(p.students.map((s) => [s.student_no, s.name]), [['20101', '학생001'], ['20102', '학생002']]);
   assert.equal(p.enrollments.length, 4);
 });
+
+test('교점 공식 양식은 만들어서 그대로 다시 읽힌다', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'enroll-sem-'));
+  t.after(() => fs.rmSync(dir, { recursive: true }));
+  const file = path.join(dir, '교점_수강신청_양식.xlsx');
+  await enroll.writeEnrollTemplate(file);
+  const p = await enroll.readEnrollFile(file);
+  assert.deepEqual(p.students.map((s) => [s.student_no, s.name]), [['20101', '홍길동'], ['20102', '김교점']]);
+  assert.deepEqual(p.subjects.map((s) => [s.name, s.semester, s.pick]), [['물리학', 1, 2], ['화학', 1, 2], ['생명과학', 1, 2], ['경제', 2, 1], ['세계사', 2, 1]]);
+  assert.equal(p.enrollments.length, 6);
+  assert.deepEqual(p.warnings, []);
+});
+
+test('여러 머리글: 영어(Student ID·Name), 학년·학급·번호와 √, 학점 줄이 위, 배정·신청 수 칸, 타임 글자', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'enroll-sem-'));
+  t.after(() => fs.rmSync(dir, { recursive: true }));
+  const read = async (rows) => {
+    const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet('s'); rows.forEach((r) => ws.addRow(r));
+    const file = path.join(dir, `${Math.random()}.xlsx`); await wb.xlsx.writeFile(file); return enroll.readEnrollFile(file);
+  };
+  const names = (p) => p.subjects.map((s) => s.name);
+  const en = await read([['Student ID', 'Name', 'Physics', 'Chemistry'], ['20101', 'Kim', 1, null], ['20102', 'Lee', null, 1]]);
+  assert.deepEqual([names(en), en.students.map((s) => s.name), en.enrollments.length], [['Physics', 'Chemistry'], ['Kim', 'Lee'], 2]);
+  const ko = await read([['학년', '학급', '번호', '성명', '물리학', '화학'], ['2', '1', '1', '학생001', '√', ''], ['2', '1', '2', '학생002', '', '√']]);
+  assert.deepEqual([names(ko), ko.students.map((s) => s.student_no)], [['물리학', '화학'], ['20101', '20102']]);
+  const up = await read([['', '', '단위', 4, 4], ['학번', '이름', '', '물리학', '화학'], ['20101', '학생001', '', 1, 1]]);
+  assert.deepEqual(up.subjects.map((s) => [s.name, s.group]), [['물리학', '선택 과목 [택2]'], ['화학', '선택 과목 [택2]']]); // 숫자 줄은 선택 묶음이 아님
+  const counted = await read([['학번', '이름', '물리학', '화학', '경제', '배정', '신청'], ['20101', '학생001', 'A', 'B', null, 2, 2], ['20102', '학생002', null, 'A', 'B', 2, 2]]);
+  assert.deepEqual([names(counted), counted.enrollments.length], [['물리학', '화학', '경제'], 4]);
+});
