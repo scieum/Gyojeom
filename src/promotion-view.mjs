@@ -195,11 +195,12 @@ export async function renderPromote(data, ctx) {
     const num = (v) => (v.trim() === '' ? null : Number(v));
     function cards() {
       const card = (key, title, summary, hint, inner) => (ui.open === key
-        ? `<div class="pm-card open"><div class="pm-card-head"><b>${title}</b><span>${hint}</span><button type="button" class="pm-soft" data-reset="${key}">처음 값으로</button><button type="button" class="pm-chev up" data-toggle="${key}" aria-label="접기"></button></div>${inner}</div>`
+        ? `<div class="pm-card open"><div class="pm-card-head"><b>${title}</b><span>${hint}</span><button type="button" class="pm-soft" data-reset="${key}">기본값으로</button><button type="button" class="pm-chev up" data-toggle="${key}" aria-label="접기"></button></div>${inner}</div>`
         : `<button type="button" class="pm-card" data-toggle="${key}"><b>${title}</b><span>${summary}</span><i class="pm-chev"></i></button>`);
       const field = (id, v) => `<input id="${id}" class="pm-in" type="number" value="${v ?? ''}">`;
       const conv = conversions.length ? `<div class="pm-conv"><span>성취도</span><span>등급</span><span>원점수</span><span>z점수</span><span></span>
-        ${conversions.map((c, i) => `<b>${esc(c.level)}</b>${field('grade' + i, c.grade)}${field('raw' + i, c.raw)}${field('z' + i, c.z)}<span>${i === Math.min(1, conversions.length - 1) ? '바꾸면 순위를 다시 계산해요' : ''}</span>`).join('')}</div>` : '<p class="pm-hint">성취도만 있는 과목이 없어요.</p>';
+        ${conversions.map((c, i) => `<b>${esc(c.level)}</b>${field('grade' + i, c.grade)}${field('raw' + i, c.raw)}${field('z' + i, c.z)}<span>${i === Math.min(1, conversions.length - 1) ? '바꾸면 순위를 다시 계산해요' : ''}</span>`).join('')}</div>
+        <p class="pm-hint mt-3">${data.scale === 9 ? '성적 파일이 9등급제라 엑셀 매크로 값을 기본값으로 넣었어요.' : '성적 파일이 5등급제라 5등급제 기본값이에요. 9등급제 파일이면 엑셀 매크로 값(A 1·100·1.7 · B 3·80·0.74 · C 5·50·−0.74)이 들어가요.'}</p>` : '<p class="pm-hint">성취도만 있는 과목이 없어요.</p>';
       const [p1, p2] = pct();
       const weight = `<div class="pm-weight"><b>1학년</b>${field('weight0', p1)}<span>%</span><b>2학년</b>${field('weight1', p2)}<span>%</span><em class="${p1 + p2 === 100 ? 'ok' : 'warn'}">합 ${p1 + p2}%</em></div>
         <div class="pm-split-bar"><i data-w="${p1}"></i><i data-w="${p2}"></i></div><div class="pm-split-label"><span>1학년 ${p1}%</span><span>2학년 ${p2}%</span></div>`;
@@ -220,7 +221,7 @@ export async function renderPromote(data, ctx) {
       const t = e.target.closest('[data-toggle],[data-reset],[data-quick]');
       if (!t) return;
       if (t.dataset.toggle) { ui.open = ui.open === t.dataset.toggle ? '' : t.dataset.toggle; cards(); return; }
-      if (t.dataset.reset === 'conv') conversions.forEach((c) => { c.grade = c.raw = c.z = null; });
+      if (t.dataset.reset === 'conv') conversions.forEach((c) => Object.assign(c, { grade: null, raw: null, z: null }, data.defaults?.find((d) => d.level === c.level))); // 등급제에 맞춘 기본값 (369:19554)
       if (t.dataset.reset === 'weight') weights.splice(0, 2, 1, 1);
       if (t.dataset.quick) {
         const i = +t.dataset.quick;

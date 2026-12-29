@@ -376,3 +376,19 @@ test('지금 나이스 원본 양식: 띄어 쓴 머리글·합친 칸·쪽마�
     ['20102','김둘','공통국어1',4,4,'C'],['20101','강하나','체육1',2,null,'A']]); // 교양교과(이수 P)는 순위에 안 써서 뺀다
   assert.deepEqual([rows[0].raw,rows[0].mean,rows[0].size],[77,67.2,210]);
 });
+test('성취도 환산 기본값: 9등급제는 엑셀 매크로 값, 5등급제는 A~E, 정하지 않았으면 기본값으로 계산',()=>{
+  const { defaultConversions } = require('../lib/ranking');
+  const row=(no,subject,grade,level)=>({no,name:'학생'+no,year:1,term:1,group:'국어',subject,units:2,grade,level,key:'1 · 1 · 국어 · '+subject,raw:null,mean:null,sd:null});
+  const five=[row('10101','국어',1,'A'),row('10101','체육',null,'A'),row('10102','국어',5,'E'),row('10102','체육',null,'E')];
+  assert.deepEqual(defaultConversions(five).map(c=>[c.level,c.grade,c.raw,c.z]),[['A',1,100,1.7],['E',5,20,-1.7]]);
+  const nine=[row('10101','국어',7,'C'),row('10101','체육',null,'B'),row('10102','체육',null,'D')];
+  assert.deepEqual(defaultConversions(nine).map(c=>[c.level,c.grade,c.raw,c.z]),[['B',3,80,0.74],['D',null,null,null]]);
+  // 아무 값도 안 정했으면(빈 칸) 기본값으로 체육도 순위에 들어간다
+  const r=ranking({rows:five,conversions:[{level:'A',grade:null,raw:null,z:null},{level:'E',grade:null,raw:null,z:null}]});
+  assert.equal(r.skipped,0);
+  assert.equal(r.scale,5);
+  assert.equal(r.students.find(s=>s.no==='10101').grade,1);
+  // 직접 정한 값이 기본값보다 앞선다
+  const mine=ranking({rows:five,conversions:[{level:'A',grade:3,raw:null,z:null},{level:'E',grade:3,raw:null,z:null}]});
+  assert.equal(mine.students.find(s=>s.no==='10101').grade,2);
+});
