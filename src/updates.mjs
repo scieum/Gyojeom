@@ -1,5 +1,7 @@
 ﻿// Public releases, newest first. Dates use Korea Standard Time. Keep history available offline.
 export const releases = [
+  { version: '0.6.7', date: '2026-12-29', title: '고사 감독 일람표',
+    detail: '고사 출력물에 날짜마다 한 장씩 감독 일람표가 생겼어요. 고사실마다 교시별 정감독·자습감독·부감독을 보여 주고, 복도감독은 맡은 고사실에 걸쳐 칸을 합쳐요. 화면에서 인쇄하거나 엑셀로 저장할 수 있어요.' },
   { version: '0.6.6', date: '2026-12-29', title: '여러 양식의 수강신청 결과 읽기와 교점 양식',
     detail: '이름 칸이 성명·이름·name, 학점 줄이 학점·단위여도, 학년·반·번호로 나뉘어 있어도 수강신청 결과를 읽어요. 압핀 내보내기와 학생과목선택 내역도 그대로 읽고, 수강신청 결과 화면에서 교점 양식을 받을 수 있어요.' },
   { version: '0.6.5', date: '2026-12-29', title: '자동 업데이트 고침과 실패 안내 창',
