@@ -467,7 +467,7 @@ export function renderExam(data,opts) {
       if(JSON.stringify(keys)!==JSON.stringify(r.keys))separate.splice(i,1);
     }
     const dirty=changed(dates);
-    const roomDirty=lists.some((_,i)=>$('room'+i).value!==$('room'+i).defaultValue);
+    const roomDirty=lists.some((_,i)=>$('room'+i)&&$('room'+i).value!==$('room'+i).defaultValue); // 별도 고사실 칸은 없을 수 있다
     $('preview').hidden=tab!=='assign'||dirty||roomDirty;
     $('ex-state').textContent=roomDirty?'실 목록 편집 중':dirty?'일정 편집 중':initialState;
     $('annual').disabled=dirty||roomDirty;
@@ -481,7 +481,7 @@ export function renderExam(data,opts) {
     dis('allocate',roomDirty||!dates.length);
     $('add-date').disabled=roomDirty||!subjects.length;
     for(const el of $('dates').querySelectorAll('input,select,button')) el.disabled=roomDirty;
-    for(const i of [0,1]) $('room'+i).disabled=dirty;
+    for(const i of [0,1,2]) if($('room'+i))$('room'+i).disabled=dirty;
     $('ex-room-tools').disabled=dirty;
     conflict=draw(dates,roomDirty);
     if(conflict){
@@ -502,7 +502,7 @@ export function renderExam(data,opts) {
   });
   on('undo-rooms',()=>{
     $('ex-feedback').textContent='';
-    for(const i of [0,1]) $('room'+i).value=$('room'+i).defaultValue;
+    for(const i of [0,1,2]) if($('room'+i))$('room'+i).value=$('room'+i).defaultValue;
     refresh();
   });
   on('add-date',()=>{
