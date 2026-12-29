@@ -318,7 +318,7 @@ handle('textbook', async (event, filePath, action, arg = {}) => {
   if (action === 'save-classes' || action === 'save-slips') {
     const v = view();
     if (!v.students.length) return { error: '수강신청 결과를 먼저 올려 주세요.' };
-    const kind = action === 'save-classes' ? '반별 교과서 수령 목록' : '학생별 교과서 수령 확인표';
+    const kind = action === 'save-classes' ? '반별 교과서 수령 목록' : '학생별 교과서 수령 확인서';
     const pick = await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender), { title: kind + ' 저장', defaultPath: path.join(path.dirname(filePath), `${v.year}학년도 ${v.grade}학년 ${kind}.xlsx`), filters: [{ name: '엑셀', extensions: ['xlsx'] }] });
     if (pick.canceled || !pick.filePath) return { canceled: true };
     try { await (action === 'save-classes' ? tb.classBook(v) : tb.slipBook(v)).xlsx.writeFile(pick.filePath); } catch (e) { return { error: fileMessage(e, 'excel') }; }
@@ -330,6 +330,14 @@ handle('textbook', async (event, filePath, action, arg = {}) => {
   else if (action === 'base') {
     if (arg.version) { const v = require('./lib/versions').docAt(doc, arg.version); tb.setBase(doc, v.doc, `‘${v.name}’ 버전`, v.at); }
     else tb.setBase(doc, doc, '지금 상태');
+  } else if (action === 'base-file') { // 주문 때 받아 둔 수강신청 엑셀 (피그마 410:519): 수강신청 올리기와 같은 양식으로 읽는다
+    const picked = await pickExcel(BrowserWindow.fromWebContents(event.sender), arg.path, '주문 때 수강신청 엑셀 고르기', ['xlsx', 'xls']);
+    if (!picked.file) return picked;
+    try {
+      const parsed = await enroll.readEnrollFile(picked.file);
+      if (parsed.grade && parsed.grade !== Number(doc.work.grade)) return { error: `이 파일은 ${parsed.grade}학년 수강신청이에요. 이 작업은 ${doc.work.grade}학년이에요.` };
+      tb.baseFromFile(doc, parsed, `‘${path.basename(picked.file)}’ 파일`);
+    } catch (e) { return { error: e instanceof enroll.ParseError ? e.message : fileMessage(e, 'excel') }; }
   } else return { error: '할 일을 확인해 주세요.' };
   w.writeDoc(filePath, doc);
   return view();

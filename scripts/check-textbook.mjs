@@ -1,4 +1,4 @@
-// 교과서 확인: npm run check:textbook (피그마 401:20849 수령 안내 · 401:21242 수령 목록 · 401:21668 주문 뒤 바뀐 학생)
+// 교과서 확인: npm run check:textbook (피그마 401:20849 수령 안내 · 401:21242 수령 목록 · 401:21668 주문 뒤 바뀐 학생 · 410:519 주문 기준 정하기 · 408:22895 학생별 수령 확인서)
 // 가짜 학교: 수강신청·진급자료를 올리고 편제표(3학년 학교 지정 2과목)를 두어 교과서 탭 셋을 차례로 확인한다.
 import assert from 'node:assert';
 import fs from 'node:fs';
@@ -65,10 +65,12 @@ try {
   await page.locator('#textbook-base').waitFor();
   await page.click('#textbook-base');
   await page.locator('#textbook-base-dialog').waitFor();
-  await page.click('#textbook-base-dialog [data-base=""]');
+  await page.click('#textbook-base-dialog [data-way="now"]');
+  await page.click('#textbook-base-ok');
   await page.locator('#textbook-base-note').waitFor();
   const d = read(workFile);
-  const st = d.enrollment[0].student_no;
+  const d0 = d.enrollment[0];
+  const st = d0.student_no;
   const mine = new Set(d.enrollment.filter((e) => e.student_no === st).map((e) => e.subject_id));
   const other = d.subject.find((s) => !mine.has(s.id) && s.group === d.subject.find((x) => x.id === d.enrollment[0].subject_id).group);
   d.enrollment[0] = { ...d.enrollment[0], subject_id: other.id };
@@ -81,6 +83,30 @@ try {
   await page.locator(`[data-use="${st}:now"][aria-pressed="true"]`).waitFor();
   await page.screenshot({ path: path.join(tmp, 'textbook-changed.png') });
   ok('3: 주문 뒤 바뀐 학생 — 지금 상태로 기준, 바뀐 학생 1명, 지금 과목으로 바꾸기');
+
+  // 4. 주문 기준을 주문 때 수강신청 엑셀로: 처음 올린 수강신청 파일을 고르면 그 파일이 기준이 되고, 학생별 '지금'은 다시 주문 때로
+  await ctx.app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] }); }, enrollFile);
+  await page.click('#textbook-base');
+  await page.locator('#textbook-base-dialog [data-way="file"][aria-pressed="true"]').waitFor();
+  await page.screenshot({ path: path.join(tmp, 'textbook-base-dialog.png') });
+  await page.click('#textbook-base-pick');
+  await page.locator('#textbook-base-note', { hasText: '수강신청.xlsx' }).waitFor();
+  assert.match(await page.locator('#textbook-changed-summary').innerText(), /바뀐 학생 1명/);
+  await page.locator(`[data-use="${st}:base"][aria-pressed="true"]`).waitFor();
+  ok('4: 주문 기준 정하기 — 주문 때 수강신청 엑셀을 고르면 그 파일이 기준, 바뀐 학생 1명');
+
+  // 5. 학생별 수령 확인서: 바꾼 학생의 주문 때 과목에 ※ 표시와 설명
+  const slipFile = path.join(tmp, '확인서.xlsx');
+  await ctx.app.evaluate(({ dialog }, f) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: f }); }, slipFile);
+  await page.click('.gyo-title a:has-text("수령 목록")');
+  await page.click('#textbook-slips');
+  for (let i = 0, last = -1; i < 100; i++) { const size = fs.existsSync(slipFile) ? fs.statSync(slipFile).size : 0; if (size > 0 && size === last) break; last = size; await page.waitForTimeout(150); }
+  const slips = new Excel.Workbook();
+  await slips.xlsx.readFile(slipFile);
+  const lines = []; slips.eachSheet((ws) => ws.eachRow((r) => lines.push(r.values.map((c) => (c?.richText ? c.richText.map((t) => t.text).join('') : c)).filter(Boolean).join(' '))));
+  assert.ok(lines.some((t) => t.includes(`※ ${d.subject.find((x) => x.id === d0.subject_id).name}`) && t.includes('주문 때 과목')));
+  assert.equal(lines.filter((t) => t.startsWith('※ 표시 과목은 꼭 받아 가세요')).length, 1);
+  ok(`5: 학생별 수령 확인서 — ${slips.worksheets.length}반, ※ 주문 때 과목과 설명 1명`);
 
   console.log(`\n교과서 확인 완료. 화면 캡처: ${tmp}`);
 } finally {

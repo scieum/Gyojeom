@@ -66,6 +66,34 @@ test('반별 수령 목록 엑셀: 전체 + 반마다 시트, 묶음 머리 칸 
   assert.deepEqual([...ws.getRow(4).values].slice(1), [1, 20101, '학생1', 3, 1, 1, undefined, 1]);
   const slips = await reopen(tb.slipBook(v));
   const s = slips.getWorksheet('2-1');
-  assert.equal(s.getCell('A1').value, '2026학년도 2-1 교과서 수령 확인표');
-  assert.deepEqual(s.getRow(3).values.slice(1, 6), [1, 20101, '학생1', '문학, 물리학, 정치', 3]);
+  assert.equal(s.getCell('A2').value, '교과서 수령 확인서');
+  assert.equal(s.getCell('D2').value, '받을 교과서 3권');
+  assert.deepEqual([s.getCell('A4').value, s.getCell('C4').value, s.getCell('D4').value], ['1반 1번', 20101, '학생1']);
+  assert.deepEqual([7, 8, 9].map((r) => s.getCell(r, 2).value), ['문학', '물리학', '정치']);
+});
+
+test('학생별 수령 확인서: 주문 때 과목으로 받는 과목은 ※ 표시와 지금 과목, 아래 설명 · 학생 둘마다 쪽 나눔', async () => {
+  const { cur, doc } = setup();
+  tb.setBase(doc, doc, '지금 상태');
+  doc.enrollment[0] = { student_no: '20101', subject_id: 2 }; // 주문 뒤 물리학 → 화학
+  const x = new Excel.Workbook(); await x.xlsx.load(await tb.slipBook(tb.textbookView(doc, cur)).xlsx.writeBuffer());
+  const s = x.getWorksheet('2-1');
+  const texts = []; s.eachRow((r) => texts.push(r.values.map((c) => (c?.richText ? c.richText.map((t) => t.text).join('') : c)).filter(Boolean).join(' ')));
+  assert.ok(texts.some((t) => t.includes('※ 물리학') && t.includes('주문 때 과목') && t.includes('지금은 화학')));
+  assert.ok(texts.some((t) => t.startsWith('※ 표시 과목은 꼭 받아 가세요')));
+  assert.equal(texts.filter((t) => t.includes('※ 표시 과목은')).length, 1); // 바꾼 과목이 없는 학생2는 설명 없음
+  assert.ok(texts.some((t) => t.includes('자르는 선')));
+});
+
+test('주문 기준을 주문 때 수강신청 엑셀로: 묶음 이름을 고친 과목도 같은 과목으로 본다', () => {
+  const { cur, doc } = setup();
+  doc.subject[0] = { ...doc.subject[0], file_group: '1학기 선택', group: '1학기 [택1]' };
+  doc.subject[1] = { ...doc.subject[1], file_group: '1학기 선택', group: '1학기 [택1]' };
+  const parsed = { students: doc.student.map((s) => ({ student_no: s.student_no, name: s.name })),
+    subjects: [{ id: 11, name: '물리학', group: '1학기 선택' }, { id: 12, name: '화학', group: '1학기 선택' }, { id: 13, name: '정치', group: '2학기 [택1]' }],
+    enrollments: [{ student_no: '20101', subject_id: 12 }, { student_no: '20101', subject_id: 13 }, { student_no: '20102', subject_id: 12 }, { student_no: '20201', subject_id: 11 }] };
+  tb.baseFromFile(doc, parsed, '‘주문.xlsx’ 파일');
+  const v = tb.textbookView(doc, cur);
+  assert.equal(v.base.label, '‘주문.xlsx’ 파일');
+  assert.deepEqual(v.changed.map((c) => [c.student_no, c.before, c.now]), [['20101', ['화학'], ['물리학']]]);
 });
