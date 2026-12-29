@@ -200,7 +200,7 @@ body.ai-meter-on .gyo-full { height: calc(100vh - 46px); }
 .update-ask { width: 440px; max-width: 94vw; margin: auto; padding: 24px; border: 1px solid #e0e0e0; border-radius: 12px; background: #fff; color: #141414; box-shadow: 0 12px 32px rgb(16 19 44 / 16%); }
 .update-ask::backdrop { background: rgb(16 19 44 / 25%); }
 .update-ask > * + * { margin-top: 16px; }
-.update-ask .ua-hero { display: flex; align-items: center; gap: 16px; padding: 16px 20px 16px 12px; border-radius: 12px; background: #f5f6f8; }
+.update-ask .ua-hero { display: flex; align-items: center; gap: 16px; min-height: 133px; padding: 16px 20px 16px 12px; border-radius: 12px; background: #f5f6f8; } /* 캐릭터 100.8px라 시안 133px에 맞춘다 */
 .update-ask .ua-hero .gyo-art { width: 120px; }
 .update-ask .ua-chip { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 10px; background: #edf2ff; color: #4c6ef5; font-size: 12px; font-weight: 600; }
 .update-ask h2 { margin-top: 4px; font-size: 22px; line-height: 30px; font-weight: 700; }
@@ -216,6 +216,10 @@ body.ai-meter-on .gyo-full { height: calc(100vh - 46px); }
 .update-ask .ua-btns button:hover { background: #e6e6e6; }
 .update-ask .ua-btns .ua-primary { background: #4c6ef5; color: #fff; }
 .update-ask .ua-btns .ua-primary:hover { background: #3b5bdb; }
+/* 실패 창 (피그마 382:20690): 칩과 까닭 띠만 빨강 */
+.update-ask.ua-fail .ua-chip { background: #fff0f0; color: #e03131; }
+.update-ask.ua-fail .ua-warn { border-color: #ffc9c9; background: #fff0f0; color: #c92a2a; }
+.update-ask .ua-link { color: #4c6ef5; font-weight: 600; text-decoration: underline; }
 
 /* 고르기 목록의 묶음 제목 (373:20426): 보통 교과 / 전문 교과 · 계열 / 전문 교과 · 직업 계열 */
 #app .gyo-edit-select optgroup { padding-top: 4px; color: #707070; font-size: 11px; font-weight: 600; }

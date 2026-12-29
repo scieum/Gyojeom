@@ -24,16 +24,15 @@ function fixture(t){
       if(state.offline) throw Error('offline');
       if(url===FEED)return Response.json(state.feed);
       assert.match(url,/^https:\/\/github\.com\/scieum\/Gyojeom\/releases\/download\/v[\d.]+\/Gyojeom-Setup.exe$/);
-      const response=new Response(state.body);
-      Object.defineProperty(response,'url',{value:url});
-      return response;
+      return new Response(state.body); // Electron net.fetch처럼 response.url은 빈 값
     },
     async choose(){state.asks++;return state.choice;},
     async install(file){assert.deepEqual(fs.readFileSync(file),sample);state.installs++;},
     notify:event=>state.events.push(event),
-    status:x=>state.pill.push(x.state+(x.state==='downloading'?x.percent:''))
+    status:x=>{state.last=x;state.pill.push(x.state+(x.state==='downloading'?x.percent:''));}
   };
   state.pill=[];
+  state.opts=opts;
   state.run=(...args)=>createUpdater(opts)(...args);
   return state;
 }
@@ -105,4 +104,11 @@ test('알약으로 받다가 실패하면 알약은 다시 [업데이트]',async
   assert.equal(s.installs,0);
   assert.equal(s.pill.at(-1),'available');
   assert.ok(s.events.includes('failed'));
+  assert.deepEqual(s.last.fail,{stage:'download',version:'0.3.0',current:'0.2.0',mb:1}); // 화면 안 실패 창: 받다가 멈춤
+});
+test('설치에서 멈추면 실패 창은 설치가 안 됨',async t=>{
+  const s=fixture(t);
+  s.opts.install=async()=>{throw Error('blocked');};
+  await s.run(false,true);
+  assert.equal(s.last.fail.stage,'install');
 });

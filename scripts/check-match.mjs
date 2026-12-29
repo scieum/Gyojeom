@@ -500,6 +500,20 @@ const CASES = [
     },
     async after(ctx) { await updateSend(ctx, null); },
   })),
+  // 피그마 382:20690 업데이트 실패 창: 받다가 멈춤 · 설치가 안 됨
+  ...[['update-fail', 'download'], ['update-fail-install', 'install']].map(([name, stage]) => ({
+    name, ref: name + '.png', max: 0.021, region: PANEL,
+    async setup(ctx) {
+      if (!current) await CASES[0].setup(ctx);
+      fs.writeFileSync(path.join(path.dirname(current), '2026학년도_입학_편제표.gyojeom'), JSON.stringify(groupsFixture()));
+      await go(ctx.page, '#/curriculum/groups');
+      await ctx.page.locator('#groups-list').waitFor();
+      await updateSend(ctx, { state: 'available', version: '0.6.4', fail: { stage, version: '0.6.4', current: '0.6.2', mb: 121 } });
+      await ctx.page.locator('#update-fail[open]').waitFor();
+      await ctx.page.mouse.move(5, 715);
+    },
+    async after(ctx) { await updateSend(ctx, null); },
+  })),
   {
     name: 'update-compact', ref: 'update-compact.png', max: 0.021, region: { x: 0, y: 0, width: 48, height: 160 },
     async setup(ctx) {
