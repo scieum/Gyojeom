@@ -67,7 +67,7 @@
 #ex-room-dialog footer { display:flex; gap:8px; justify-content:flex-end; margin-top:20px; }
 #app #new-room-save { padding:0 16px; height:32px; background:#4c6ef5; color:#fff; border-radius:8px; font-weight:600; }
 /* 고사실 탭: 수강신청 안내는 막는 말이 아니라 노란 안내 띠 (피그마 348:22411) */
-.ex-tab-rooms #task-error:not(:empty) { display:flex; align-items:center; gap:8px; margin:12px 16px 0; padding:10px 16px; background:#fff8e6; color:#141414; }
+.ex-tab-rooms #task-error:not(:empty) { display:flex; align-items:center; gap:8px; margin:12px 16px 0; padding:10px 16px; background:#fff8e6; color:#141414; line-height:20px; }
 .ex-tab-rooms #task-error:not(:empty)::before { content:''; width:8px; height:8px; flex:none; border-radius:50%; background:#f59f00; }
 .ex-chips { display:flex; gap:8px; }
 .ex-chips button { height:28px; padding:0 8px; border:1px solid #e0e0e0; border-radius:8px; font-size:13px; }
@@ -95,7 +95,7 @@
 #ex-room-edit > h2 { margin:0; font-size:15px; }
 #ex-room-edit > p { margin:-10px 0 0; }
 #ex-room-edit footer { margin-top:0; }
-#ex-room-tools { display:flex; flex-direction:column; gap:14px; margin:0; padding:0 0 16px; border:0; border-bottom:1px solid #f0f0f0; }
+#ex-room-tools { display:flex; flex-direction:column; gap:14px; margin:0; padding:0 0 14px; border:0; border-bottom:1px solid #f0f0f0; }
 .ex-field { display:flex; align-items:center; flex-wrap:wrap; gap:12px; font-size:13px; }
 .ex-field > span:first-child { width:40px; color:#707070; }
 #ex-room-edit #ex-pick { gap:6px; margin:0; }
@@ -105,7 +105,8 @@
 #ex-pick label:has(:focus-visible) { outline:2px solid #4c6ef5; outline-offset:1px; }
 #app #ex-pick input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
 #app #ex-room-edit .ex-link { color:#4c6ef5; font-weight:600; }
-#ex-grid-in, #ex-cap-label { display:inline-flex; align-items:center; gap:8px; }
+#ex-grid-in, #ex-cap-label { display:inline-flex; align-items:center; gap:12px; }
+#app #ex-room-edit #ex-source { width:160px; }
 #ex-grid-in[hidden], #ex-cap-label[hidden] { display:none; }
 #ex-room-edit #ex-size { color:#4c6ef5; }
 .ex-act { display:flex; align-items:center; justify-content:flex-end; gap:8px; }
@@ -116,7 +117,7 @@
 #ex-width,#ex-height,#ex-columns,#ex-rows,#ex-cap { width:74px; }
 #app #ex-room-edit :is(#ex-width,#ex-height,#ex-cap) { width:52px; color:#141414; }
 .ex-rooms { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-.ex-rooms textarea { display:block; margin-top:6px; width:100%; min-height:104px; resize:vertical; border:1px solid #e0e0e0; border-radius:8px; padding:10px 12px; line-height:24px; }
+.ex-rooms textarea { display:block; margin-top:6px; width:100%; height:104px; resize:vertical; border:1px solid #e0e0e0; border-radius:8px; padding:10px 12px; line-height:24px; }
 .ex-work :disabled { cursor:default; }
 
 /* 시험 시간표: 둥근 테두리 표, 칸마다 과목과 인원 */
