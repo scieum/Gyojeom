@@ -102,7 +102,7 @@ footer a:first-child{margin-right:auto}
  .tabs{margin-bottom:25px}
  .tabs button{width:80px;font-size:14px;height:39px}
  #zoom{border-radius:6px}
- #zoom span,#play{font-size:12px;padding:5px 8px;bottom:6px}
+ #zoom span,#play{font-size:12px;padding:8px 12px;bottom:8px}
  #features .meta{font-size:12px}
  #guide{display:block;padding:45px 0 32px}
  #guide p{margin-top:18px}
