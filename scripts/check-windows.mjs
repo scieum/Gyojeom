@@ -50,6 +50,10 @@ try {
   await page.waitForSelector('#pm-board');
   await snap('rooms');
   await page.click('#nav-exam');
+  await page.waitForSelector('.ex-tab-period');
+  await go(page,'#/exam/rooms');
+  await page.waitForSelector('#ex-room-add');
+  if (!await page.isVisible('#ex-room-edit')) await page.click('#ex-room-list-edit');
   await page.waitForSelector('#save-rooms');
   console.log('Packaged app checked using 201 generated students.');
 }finally{await app.close();}
