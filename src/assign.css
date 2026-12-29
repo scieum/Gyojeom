@@ -16,7 +16,12 @@
 .as-bad { background: #fff0f0; color: #e03131; }
 .as-warn { background: #fff9db; color: #f59f00; }
 /* 오른쪽: 고른 학생과 옮길 분반 */
-.as-side { display: flex; flex-direction: column; border-left: 1px solid #e0e0e0; padding: 16px; }
+.as-side { display: flex; flex-direction: column; border-left: 1px solid #e0e0e0; padding: 16px; min-height: 0; overflow: auto; }
+#manual-changes { font-size: 13px; line-height: 1.55; }
+#manual-changes label, #manual-changes p, #manual-changes output:not(:empty) { display: block; margin-top: 12px; }
+#manual-changes select { width: 100%; margin-top: 4px; padding: 8px; border-radius: 8px; background: #f3f3f3; }
+#manual-changes output:not(:empty) { padding: 8px; background: #edf2ff; border-radius: 8px; white-space: pre-line; overflow-wrap: anywhere; }
+#move-go:disabled { opacity: .5; cursor: not-allowed; }
 #app .as-side h2 { font-size: 18px; line-height: 25px; font-weight: 700; }
 .as-sub { margin-top: 2px; font-size: 12px; line-height: 17px; color: #707070; }
 .as-why { margin-top: 16px; font-size: 14px; line-height: 20px; }

@@ -476,9 +476,21 @@ handle('export:open-folder', async (event, filePath) => {
 });
 
 // S8 한 학생의 분반 보기 / 같은 과목의 다른 분반으로 옮기기
+const manualAssign = require('./lib/manual-assign');
+handle('assign:manual', (event, filePath, no, subjectId, targetId, changes) => {
+  const doc = w.readDoc(filePath);
+  try { manualAssign.apply(doc,no,subjectId,targetId,changes); }
+  catch (e) { return { error:e.message }; }
+  w.writeDoc(filePath,doc);
+  return { ok:true };
+});
 handle('assign:student', (event, filePath, no) => {
   const doc = w.readDoc(filePath);
   const rows = schedule.studentPlan(doc, String(no).trim());
+  for (const row of rows) if (row.section_id == null) {
+    const targets = manualAssign.choices(doc,String(no).trim(),row.subject_id);
+    for (const option of row.options) Object.assign(option,targets.find(t=>t.id===option.id));
+  }
   if (!String(no).trim()) return { error: '수강신청 결과에 적힌 학번을 넣어 주세요.' };
   if (rows.length === 0) return { error: '그 학번으로 배정된 학생이 없어요. 수강신청 결과의 학번과 일치하는지 확인해 주세요.' };
   const st = doc.student.find((s) => s.student_no === String(no).trim());

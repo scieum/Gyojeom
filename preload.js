@@ -70,5 +70,6 @@ contextBridge.exposeInMainWorld('gyojeom', {
   setConfirmed: (filePath, on) => ipcRenderer.invoke('work:confirm', filePath, on),
   getStudentPlan: (filePath, no) => ipcRenderer.invoke('assign:student', filePath, no),
   moveStudent: (filePath, no, subjectId, sectionId) => ipcRenderer.invoke('assign:move', filePath, no, subjectId, sectionId),
+  assignManual: (...args) => ipcRenderer.invoke('assign:manual', ...args),
   later: (action, ...args) => ipcRenderer.invoke(`later:${action}`, ...args), // '나중' 기능: assign-view · move-many · balance · summary · show-file
 });

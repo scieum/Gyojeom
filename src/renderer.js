@@ -1977,27 +1977,21 @@ async function showAssign(error, move) {
   if (readFailed(d)) return;
   const a = d.assign, u = a.done ? d.unassigned : [];
   // 고른 미배정 학생: 미배정 화면·찾기 창에서 넘어온 학생, 없으면 첫 학생. 미배정이 아닌 학생을 찾았으면 학번 옮기기로
-  const pick = move?.no ? u.find((x) => x.student_no === move.no && (!move.subject || x.subject === move.subject)) : u[0];
+  const pick = move?.no ? u.find((x) => x.student_no === move.no && (move.subjectId != null ? x.subject_id === move.subjectId : !move.subject || x.subject === move.subject)) : u[0];
   const plan = pick ? await window.gyojeom.getStudentPlan(current.filePath, pick.student_no) : null;
-  const row = plan?.rows?.find((r) => r.section_id == null && r.subject === pick.subject && r.group === pick.group);
+  const row = plan?.rows?.find((r) => r.section_id == null && r.subject_id === pick.subject_id);
   const n = (o) => parseInt(o.label, 10);
   const full = (o) => o.max != null && o.load >= o.max;
-  let sel = row?.options.find((o) => String(o.id) === String(move?.to)) ?? row?.options.find((o) => !full(o)) ?? row?.options[0];
-  const time = (s) => s?.match(/\((.+)\)$/)?.[1];
-  const hint = (o) => {
-    if (move?.text?.includes('시간 겹침')) {
-      const t = time(o.label), with_ = plan.rows.filter((r) => r !== row && r.group === row.group && time(r.current) === t).map((r) => r.subject);
-      return with_.length ? `${n(o)}반은 ${with_.join(', ')} 수업과 같은 ${t}이에요` : `${n(o)}반은 다른 과목과 시간이 겹쳐요`;
-    }
-    return move?.text?.includes('최대 인원') ? `${n(o)}반은 정원 ${o.max}명이 다 찼어요` : '';
-  };
-  const failed = pick && move?.text && !move.ok && sel;
+  let sel = row?.options.find(o => o.id === move?.to) ?? row?.options.find(o => !o.blocked && !o.changes.length)
+    ?? row?.options.find(o => !o.blocked) ?? row?.options[0];
   const side = pick ? `<aside class="as-side" id="move-side"><h2>${esc(pick.name)}</h2><p class="as-sub">${esc(pick.student_no)} · ${esc(pick.subject)}</p>
-      <p class="as-why">${esc(unassignedWhy(pick).text)}.</p>
-      ${row?.options.length ? `<p class="as-label">옮길 분반</p><div id="move-cards">${row.options.map((o) => `<button type="button" class="as-card${o === sel ? ' as-sel' : ''}${full(o) ? ' as-full' : ''}" data-id="${o.id}" data-n="${n(o)}">
-        <span><b>${esc(pick.subject)} ${n(o)}반</b><small>${o.max != null ? `${o.load}/${o.max}${full(o) ? ' · 가득 참' : ''}` : `${o.load}명`}</small></span><i></i></button>`).join('')}</div>` : ''}
-      <div class="as-foot">${failed ? `<div class="as-err" role="alert"><b id="move-msg">${esc(move.text)}</b><p>${esc(hint(sel))}</p></div>` : ''}
-        ${sel ? `<button type="button" id="move-go" class="${btn} w-full justify-center">${n(sel)}반으로 옮기기</button>` : ''}</div></aside>` : '';
+      <p class="as-why">${esc(pick.group)} · 수동 배정</p>
+      ${row?.options.length ? `<p class="as-label">배정할 분반</p><div id="move-cards">${row.options.map((o) => `<button type="button" class="as-card${o === sel ? ' as-sel' : ''}${full(o) ? ' as-full' : ''}" data-id="${o.id}" aria-pressed="${o===sel}">
+        <span><b>${esc(pick.subject)} ${n(o)}반</b><small>${o.max != null ? `${o.load}/${o.max}` : `${o.load}명`}</small></span>
+        <small>${esc(o.block || '시간 미정')} · ${o.blocked ? '배정 불가' : o.changes.length ? '분반 조정 필요' : '바로 배정 가능'}</small><i></i></button>`).join('')}</div>
+        <div id="manual-changes" aria-live="polite"></div>` : '<a class="fix-link" href="#/work/sections">분반 만들기</a>'}
+      <div class="as-foot">${move?.text ? `<div class="as-err" role="alert" id="move-msg">${esc(move.text)}</div>` : ''}
+        ${sel ? `<button type="button" id="move-go" class="${btn} w-full justify-center"></button>` : ''}</div></aside>` : '';
   const list = u.length ? `<table class="as-table"><thead><tr><th>학생</th><th>과목</th><th>막힌 이유</th></tr></thead>
       <tbody id="assign-list">${u.map((x, i) => `<tr data-i="${i}" class="${x === pick ? 'as-on' : ''}"><td><b>${esc(x.name)}</b><small>${esc(x.student_no)}</small></td><td>${esc(x.subject)}</td><td><span class="as-tag ${unassignedWhy(x).tone}">${unassignedWhy(x).tag}</span></td></tr>`).join('')}</tbody></table>` : '';
   const rest = !a.done
@@ -2030,25 +2024,42 @@ async function showAssign(error, move) {
   });
   if (!a.done) return;
   if (pick) {
-    for (const tr of app.querySelectorAll('#assign-list tr')) tr.onclick = () => showAssign(null, { no: u[tr.dataset.i].student_no, subject: u[tr.dataset.i].subject });
+    for (const tr of app.querySelectorAll('#assign-list tr')) tr.onclick = () => showAssign(null, { no: u[tr.dataset.i].student_no, subjectId: u[tr.dataset.i].subject_id });
     const cards = [...app.querySelectorAll('.as-card')];
     const top = Math.max(1, ...row?.options.map((o) => o.max ?? o.load) ?? []);
     row?.options.forEach((o, i) => cards[i].querySelector('i').style.setProperty('--w', `${Math.min(100, (o.load / (o.max ?? top)) * 100)}%`)); // 화면 보안 규칙 때문에 막대 길이는 여기서 정한다
     const go = document.getElementById('move-go');
+    const changes = document.getElementById('manual-changes');
+    const selectedMoves = () => [...changes.querySelectorAll('select')].map((s,i)=>sel.changes[i].options[s.value]);
+    function preview() {
+      const update = () => {
+        const picks = selectedMoves();
+        go.disabled = sel.blocked || picks.some(x=>!x);
+        go.textContent = sel.changes.length && !sel.blocked ? '함께 옮기고 배정하기' : `${n(sel)}반에 배정하기`;
+        changes.querySelector('output').textContent = picks.filter(Boolean).map(x=>x.label).join('\n');
+      };
+      changes.innerHTML = sel.changes.map(c=>`<label>${esc(c.reason)}
+        ${!sel.blocked ? `<select><option value="">옮길 분반 선택</option>${c.options.map((o,i)=>`<option value="${i}">${esc(o.label)}</option>`).join('')}</select>` : ''}</label>`).join('') +
+        (sel.blocked ? `<p>${sel.block ? '함께 옮길 수 있는 빈자리가 없어요.' : '먼저 분반 시간을 정해 주세요.'} <a href="#/work/blocks" class="fix-link">시간 묶음 보기</a> · <a href="#/work/sections" class="fix-link">정원 보기</a></p>` : '') + '<output></output>';
+      changes.onchange = update;
+      update();
+    }
+    if (sel) preview();
     for (const c of cards) c.onclick = () => {
-      cards.forEach((x) => x.classList.toggle('as-sel', x === c));
+      cards.forEach((x) => { x.classList.toggle('as-sel', x === c); x.setAttribute('aria-pressed',String(x===c)); });
       sel = row.options.find((o) => String(o.id) === c.dataset.id);
-      go.textContent = `${c.dataset.n}반으로 옮기기`;
+      preview();
       app.querySelector('.as-err')?.remove();
     };
     go?.addEventListener('click', async () => {
       go.disabled = true;
-      const r = await window.gyojeom.moveStudent(current.filePath, pick.student_no, row.subject_id, sel.id);
+      const target = sel;
+      const r = await window.gyojeom.assignManual(current.filePath, pick.student_no, row.subject_id, target.id, selectedMoves());
       if (!app.contains(go)) return;
-      if (r.error) return showAssign(null, { no: pick.student_no, subject: pick.subject, to: sel.id, text: r.error, ok: false });
+      if (r.error) return showAssign(null, { no: pick.student_no, subjectId: pick.subject_id, to: target.id, text: r.error });
       renderSide();
       await showAssign();
-      ui.saved(`${pick.name} 학생을 ${pick.subject} ${n(sel)}반으로 옮겼어요.`);
+      ui.saved(`${pick.name} 학생을 ${pick.subject} ${n(target)}반에 배정했어요.`);
     });
     return;
   }
@@ -2119,14 +2130,14 @@ async function showUnassigned() {
     body = `<div class="as-chips" id="unassigned-chips">${chip('', '전체', u.length)}${kinds.map((k) => chip(k, k, u.filter((x) => unassignedWhy(x).chip === k).length)).join('')}</div>
       <div id="unassigned-table">${u.map((x) => { const w = unassignedWhy(x); return `<div class="as-un" data-kind="${w.chip}"><div><b>${esc(x.name)}</b><small>${esc(x.student_no)}</small></div>
         <div><em>${esc(x.subject)}<span class="as-tag ${w.tone}">${w.tag}</span></em><p>${esc(w.text)}</p></div>
-        ${w.kind === 'none' ? '<a class="as-go" href="#/work/sections">분반 확인</a>' : `<a class="as-go" href="#/work/assign" data-student="${esc(x.student_no)}" data-subject="${esc(x.subject)}">${w.kind === 'recheck' ? '분반 고르기' : '옮기러 가기'}</a>`}</div>`; }).join('')}</div>
+        ${w.kind === 'none' ? '<a class="as-go" href="#/work/sections">분반 확인</a>' : `<a class="as-go" href="#/work/assign" data-student="${esc(x.student_no)}" data-subject="${esc(x.subject)}" data-subject-id="${x.subject_id}">수동 배정</a>`}</div>`; }).join('')}</div>
       ${u.some(x => x.reason.includes('시간 겹침')) ? '<details class="gyo-help mt-6"><summary>시간 겹침 예시 보기</summary>' + appearance.schedule(true) + '</details>' : ''}
       <p class="mt-4 text-sm text-gray-500">학생에게 다시 고르게 하려면, 수강신청 프로그램에서 신청을 고친 뒤 <a class="fix-link" href="#/work/upload/enroll">수강신청 결과를 다시 올려 주세요.</a></p>`;
   }
   const status = u.length ? `<span id="unassigned-count" class="text-[#e03131]">미배정 ${d.assign.unassigned}명</span>` : '';
   app.replaceChildren(el(`<section class="gyo-full">${workHeader('배정', { status })}<div class="as-body as-wide">${body}</div></section>`));
   for (const link of app.querySelectorAll('#unassigned-table [data-student]')) {
-    link.onclick = () => { pendingStudent = { no: link.dataset.student, subject: link.dataset.subject }; };
+    link.onclick = () => { pendingStudent = { no: link.dataset.student, subjectId: Number(link.dataset.subjectId) }; };
   }
   const chips = [...app.querySelectorAll('#unassigned-chips button')];
   for (const c of chips) c.onclick = () => {

@@ -3,6 +3,15 @@
 피그마 그림: `outputs/audit/assign/figma/`, 앱 그림: `outputs/audit/assign/app/` (같은 이름). 촬영 장치: `outputs/audit/assign/shoot.mjs`.
 글자 모양 차이(피그마 IBM Plex, 앱 Pretendard)와 예시 자료 값(학생 수·이름·과목 이름)은 빼고 봤어요. 왼쪽 메뉴(사이드바)는 다른 담당이라 보지 않았어요.
 
+## /work/assign — [미배정 학생 수동 배정 시안 4개](https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/?node-id=308-17122)
+
+배정 → 미배정 → 수동 배정에서 학생과 과목을 고른다. 다른 배정을 함께 바꿔야 하면 옮길 분반을 선택하고 변경 내용을 확인한 뒤 한 번에 저장한다.
+
+- [빈 분반에 직접 배정](https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/?node-id=308-17123)
+- [시간이 겹치는 수업의 분반 변경](https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/?node-id=308-17307)
+- [정원이 찬 분반에서 다른 학생 이동](https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/?node-id=308-17498)
+- [시간 겹침과 정원 마감 동시 해결](https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/?node-id=308-17689)
+
 ## /work/assign — 학생 배정 (115:441)
 - 화면 전체가 달랐어요: 앱은 "학생 옮기기 학번 칸 + 분반 인원 표"였고, 시안은 "왼쪽 미배정 학생 목록(학생·과목·막힌 이유) + 오른쪽 고른 학생과 옮길 분반 카드"예요. → **고침** (미배정 학생이 있으면 시안 모양으로, 미배정이 0명이면 예전처럼 학번 옮기기와 분반 인원 표)
 - 제목이 "학생 배정" → 시안은 "배정". → **고침**
