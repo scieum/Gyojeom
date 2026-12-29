@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const {execFileSync}=require('node:child_process');
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();
 const folder='docs/design/figma-first';
-const ui=p=>/^src\/.*\.(?:js|mjs|html|css)$/.test(p)&&p!=='src/app.css';
+const ui=p=>/^(?:src|website)\/.*\.(?:js|mjs|html|css)$/.test(p)&&p!=='src/app.css';
 const valid=url=>/^https:\/\/www\.figma\.com\/design\/[\w-]+\/[^?]*\?.*\bnode-id=\d+[-:]\d+(?:&|$)/.test(url);
 const files=(...args)=>git('diff','--name-only','--no-renames','-z',...args).split('\0').filter(Boolean);
 const base=p=>git('ls-tree','HEAD','--',p).split(' ')[2]?.split('\t')[0]||null;

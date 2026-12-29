@@ -107,7 +107,7 @@ test('사용량 새로 받기: Claude /usage 글과 Codex 사용량 읽기 답�
   const now = new Date(2026, 11, 29, 13, 0);
   const text = 'You are currently using your subscription\n\nCurrent session: 5% used · resets Dec 29, 5:50pm (Asia/Seoul)\nCurrent week (all models): 31% used · resets Jan 3, 2027, 11am (Asia/Seoul)\nCurrent week (Fable): 0% used · resets Jan 3, 2027, 11am (Asia/Seoul)';
   const r = claudeUsage(JSON.stringify({ result: text }), now);
-  assert.deepEqual(r.usage.map((w) => [w.win, w.pct]), [['5h', 5], ['wk', 31]]);
+  assert.deepEqual(r.usage.map((w) => [w.win, w.pct]), [['5h', 5], ['wk', 31], ['주간 · Fable', 0]]);
   assert.equal(new Date(r.usage[0].resetsAt * 1000).getHours(), 17);
   assert.equal(new Date(r.usage[1].resetsAt * 1000).getFullYear(), 2027);
   assert.equal(new Date(claudeUsage(JSON.stringify({ result: 'Current session: 100% used · resets Jan 2, 9am' }), now).usage[0].resetsAt * 1000).getFullYear(), 2027); // 해 넘김
@@ -116,4 +116,10 @@ test('사용량 새로 받기: Claude /usage 글과 Codex 사용량 읽기 답�
   const codex = ['{"id":1,"result":{}}', JSON.stringify({ id: 2, result: { rateLimits: { primary: { usedPercent: 5, windowDurationMins: 10080, resetsAt: 9 }, secondary: { usedPercent: 40, windowDurationMins: 300, resetsAt: 3 }, rateLimitReachedType: null } } })].join('\n');
   assert.deepEqual(codexLimits(codex), { usage: [{ win: 'wk', pct: 5, resetsAt: 9 }, { win: '5h', pct: 40, resetsAt: 3 }], limit: false });
   assert.deepEqual(codexLimits(''), { usage: null, limit: false });
+  const sample=JSON.stringify({id:2,result:{rateLimits:{planType:'Pro',credits:{hasCredits:true,balance:'0'}}}});
+  assert.deepEqual(codexLimits(sample).meta,{plan:'Pro',credits:0});
+  const extra=claudeUsage(JSON.stringify({result:'Plan: Max 5x\nExtra usage: Disabled\nCurrent week (Fable): 100% used'}));
+  assert.equal(extra.meta.plan,'Max 5x');
+  assert.equal(extra.meta.extra,'Disabled');
+  assert.equal(extra.limit,false);
 });

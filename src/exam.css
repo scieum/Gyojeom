@@ -163,8 +163,8 @@
 
 /* 고사실 배정: 날짜·교시 고르기 + 실 카드 */
 .ex-tab-assign h3, .ex-roster h3 { font-size:12px; font-weight:400; color:#707070; margin:0 0 8px; }
-.ex-cards { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:28px; }
-.ex-card { position:relative; display:flex; flex-direction:column; justify-content:flex-start; height:120px; padding:12px 16px; border:1px solid #e0e0e0; border-radius:12px; background:#fff; text-align:left; }
+.ex-cards { width:100%; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:28px; }
+.ex-card { width:100%;min-width:0;box-sizing:border-box;overflow-wrap:anywhere;position:relative; display:flex; flex-direction:column; justify-content:flex-start; height:120px; padding:12px 16px; border:1px solid #e0e0e0; border-radius:12px; background:#fff; text-align:left; }
 button.ex-card:hover { border-color:#adadad; }
 .ex-card[aria-pressed=true] { border:2px solid #4c6ef5; padding:11px 15px; }
 .ex-card header, .ex-card p { display:flex; justify-content:space-between; align-items:center; }

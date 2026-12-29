@@ -61,7 +61,16 @@ try {
   // 다시 나누고 배정 판
   await go(page, '#/exam/schedule'); await page.locator('#allocate').waitFor(); await page.click('#allocate');
   await page.waitForFunction(() => location.hash === '#/exam/assign'); await page.locator('#ex-apart .ex-card').first().waitFor();
+  const widths=await page.locator('.ex-cards').evaluateAll(grids=>grids.map(g=>g.querySelector('.ex-card').getBoundingClientRect().width));
+  assert.ok(widths.length>=3&&Math.max(...widths)-Math.min(...widths)<1);
+  await page.screenshot({path:path.join(tmp,'rooms-width.png')});
   await shot('board');
+  await page.locator('#ex-board .ex-card').first().click();
+  await page.locator('.ex-map').waitFor();
+  const seats=await page.locator('.ex-map tr').evaluateAll(rows=>rows.map(tr=>[...tr.cells].map(td=>parseInt(td.innerText))));
+  assert.ok(seats.length>=2);
+  seats.forEach((row,i)=>row.forEach((seat,j)=>assert.equal(seat,j*seats.length+i+1)));
+  await page.locator('.ex-map').screenshot({path:path.join(tmp,'seats.png')});
   assert.match(await page.innerText('#ex-apart'), /상담실[\s\S]*물리학[\s\S]*1명[\s\S]*화학[\s\S]*2명/);
   console.log('OK 배정 판 별도 고사실 카드');
   // 출석부: 목록과 종이에 학생마다 과목
@@ -69,6 +78,8 @@ try {
   await page.click('#ex-room-list [data-sheet]:has-text("상담실")');
   assert.match(await page.innerText('#ex-sheet'), /별도 고사실 출석부[\s\S]*물리학[\s\S]*화학/);
   assert.equal(await page.isDisabled('#apart-book'), false);
+  assert.deepEqual(await page.locator('#ex-sheet .ex-roster-cols table').evaluateAll(ts=>ts.map(t=>[...t.tBodies[0].rows].map(r=>r.cells[0].textContent))),[['1','2'],['3']]);
+  await page.locator('#ex-sheet').screenshot({path:path.join(tmp,'roster-two.png')});
   console.log('OK 별도 고사실 출석부');
   // 감독: 교사별 감독 설정
   await go(page, '#/exam/assign'); await page.locator('#ex-assign').waitFor(); await page.click('#ex-assign');

@@ -93,3 +93,10 @@
 #side .nav-before { box-shadow: inset 0 2px #4263eb; }
 #side .nav-after { box-shadow: inset 0 -2px #4263eb; }
 #nav-reset { color:#666; font-size:12px; text-align:right; padding:4px 8px; }
+
+#side .work-heading{padding:9px 8px 4px;font-weight:600;font-size:11px;color:#737883;letter-spacing:.02em}
+#side .work-heading~.work-heading{border-top:1px solid #dedfe4;margin-top:7px}
+#side.compact .work-heading{font-size:0;padding:0;height:5px;overflow:hidden}
+#side .nav-blocked{position:relative;cursor:not-allowed}
+#side .nav-blocked::before{content:'이 그룹으로 옮길 수 없어요';position:absolute;inset:0;display:grid;place-items:center;color:#a93d28;border-radius:7px;background:#fff0eb;font-size:12px;z-index:2}
+#side.compact .nav-blocked::before{content:'×';font-size:18px}

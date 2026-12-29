@@ -201,7 +201,9 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
       <div class="tt-cards" id="tt-avg">${card(0)}${card(1)}</div>
       <table class="tt-table tt-hours" id="tt-hours"><thead><tr><th>교과</th><th class="c cnt">교사 수</th><th class="c">1학기 시수</th><th class="c">1학기 평균</th><th class="c">2학기 시수</th><th class="c">2학기 평균</th></tr></thead><tbody>${rows}
       ${state.gap ? `<tr class="tt-cat"><td>공강 <span class="tt-sub">반별 감독</span></td><td class="c cnt"></td>${cols(h.gap)}</tr>` : ''}
-      <tr class="tt-cat tt-total"><td>합계</td><td class="c cnt"><b>${staff || ''}</b></td>${cols(sum, totalAvg)}</tr></tbody></table></div>`;
+      <tr class="tt-cat tt-total"><td>합계</td><td class="c cnt"><b>${staff || ''}</b></td>${cols(sum)}</tr></tbody><tfoot>
+      <tr id="tt-term-averages" class="tt-cat"><th scope="row" colspan="3">학기별 1인 평균</th><td class="c" aria-label="1학기 평균">${a(totalAvg[0])||'–'}</td><td></td><td class="c" aria-label="2학기 평균">${a(totalAvg[1])||'–'}</td></tr>
+      </tfoot></table></div>`;
   }
   function homeroomMain() {
     const list = classes();

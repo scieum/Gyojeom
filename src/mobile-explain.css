@@ -1,0 +1,8 @@
+#mobile-preview{max-width:940px;margin:20px auto;padding:18px;border:1px solid #dedfe4;border-radius:12px}
+#mobile-preview table{table-layout:fixed}
+#mobile-preview :is(td,th){padding:10px 12px;vertical-align:middle}
+#mobile-preview th:first-child{width:17%}
+#mobile-preview th:last-child{width:38%}
+#mobile-preview p{line-height:1.7;margin:12px 0;color:#475569;white-space:pre-wrap}
+#mobile-preview th{background:#f5f6f9}
+#mobile-preview output{display:block;white-space:pre-wrap;line-height:1.7;margin-top:12px}

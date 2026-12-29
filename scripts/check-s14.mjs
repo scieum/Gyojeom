@@ -7,7 +7,7 @@ import { launch, prepare, go, ok } from './check-helpers.mjs';
 const { makeEnrollXlsx, makePromoteXlsx } = createRequire(import.meta.url)('./fixtures.js');
 const ctx = await launch('s14');
 const { page, tmp } = ctx;
-const MENU = ['편제표', '학생 자료', '진급반', '분반', '배정', '시간표', '고사', '내보내기'];
+const MENU = ['편제표','학생 자료','이동반 편성','진급반','시간표','교과서','내보내기','고사'];
 const navNames = () => page.locator('#side a[id^="nav-"]:not(#nav-work):not(#nav-next) > span:first-child').allInnerTexts();
 try {
   const enrollFile = path.join(tmp, '수강신청-미배정.xlsx');
@@ -20,7 +20,7 @@ try {
   // 어느 작업 화면을 열어도 주제별 메뉴 8개
   for (const hash of ['#/work', '#/work/upload/enroll', '#/work/sections', '#/work/assign', '#/work/export']) {
     await go(page, hash);
-    await page.locator('#side:not([hidden]) #nav-assign').waitFor();
+    await page.locator('#side:not([hidden]) #nav-sections').waitFor();
     const names = await navNames();
     assert.deepEqual(names.slice(0, 8), MENU, `${hash} 메뉴`);
   }
@@ -35,16 +35,15 @@ try {
   await page.waitForFunction(() => location.hash === '#/work/export');
   ok('2: 편제표 → 분반 → 내보내기를 순서 없이 바로 엶');
 
-  // 미배정이 있으면 배정 옆 빨간 숫자 + 맨 아래 '다음: 미배정 N명 배정'
-  await page.locator('#nav-count-assign').waitFor();
-  const n = await page.locator('#nav-count-assign').innerText();
-  assert.match(n, /^\d+$/);
+  await page.locator('#nav-sections .work-dot').waitFor();
+  assert.doesNotMatch(await page.locator('#nav-sections').innerText(),/\d/);
+  const n=(await page.locator('#nav-next').innerText()).match(/미배정 (\d+)/)[1];
   assert.match(await page.locator('#nav-next').innerText(), new RegExp(`^다음: 미배정 ${n}명 배정\\s*→$`)); // 화살표는 오른쪽 끝 (시안 147:757)
   await go(page, '#/work/unassigned');
   await page.locator('#unassigned-count').waitFor();
   assert.match(await page.locator('#unassigned-count').innerText(), new RegExp(`미배정 ${n}명`));
   await page.screenshot({ path: path.join(tmp, 's14.png') });
-  ok(`3: 배정 옆 숫자 ${n}, "다음: 미배정 ${n}명 배정"`);
+  ok(`3: 이동반 편성 상태 점, "다음: 미배정 ${n}명 배정"`);
 
   console.log(`\nS14 완료 조건 통과. 화면 캡처: ${path.join(tmp, 's14.png')}`);
 } finally {

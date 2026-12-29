@@ -5,10 +5,10 @@ let lastFrom = null; // 다시 그려도 고른 분반을 그대로
 
 const when = (iso) => { const t = new Date(iso); return `${t.getMonth() + 1}월 ${t.getDate()}일 ${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}`; };
 
-export async function assignTools({ app, file, esc, btn, btnGhost, banner, refresh }) {
+export async function assignTools({ app, file, term, esc, btn, btnGhost, banner, refresh }) {
   const box = app.querySelector('#later-assign');
   if (!box) return;
-  const v = await window.gyojeom.later('assign-view', file);
+  const v = await window.gyojeom.later('assign-view', file,term);
   if (!box.isConnected) return;
   const label = (x) => `${x.subject} ${x.index}반${x.block ? ` (${x.block})` : ''} · ${x.load}명`;
   const multi = v.sections.filter((x) => v.sections.some((y) => y !== x && y.subject_id === x.subject_id));
@@ -34,7 +34,7 @@ export async function assignTools({ app, file, esc, btn, btnGhost, banner, refre
           : '<p id="move-log-empty" class="border-t border-[#e0e0e0] px-4 py-3 text-[#707070]">아직 손으로 옮긴 학생이 없어요.</p>'}</div>
       </div>
     </div>`;
-  box.querySelector('#bulk-from')?.addEventListener('change', (e) => { lastFrom = Number(e.target.value); assignTools({ app, file, esc, btn, btnGhost, banner, refresh }); });
+  box.querySelector('#bulk-from')?.addEventListener('change', (e) => { lastFrom = Number(e.target.value); assignTools({ app, file, term, esc, btn, btnGhost, banner, refresh }); });
   const go = box.querySelector('#bulk-go');
   const picked = () => [...box.querySelectorAll('.bulk-pick:checked')].map((c) => c.value);
   const count = () => { go.disabled = !picked().length; go.textContent = `${picked().length}명 옮기기`; };
@@ -67,7 +67,7 @@ export async function assignTools({ app, file, esc, btn, btnGhost, banner, refre
   const even = app.querySelector('#later-balance');
   if (even) even.onclick = async () => {
     even.disabled = true;
-    const r = await window.gyojeom.later('balance', file);
+    const r = await window.gyojeom.later('balance', file,term);
     const parts = r.error ? [] : [r.gender && `남학생 수 차이 최대 ${r.before.male}명 → ${r.after.male}명`,
       r.grade ? `성적 평균 차이 최대 ${r.before.grade} → ${r.after.grade}등급` : '진급반 성적이 없어 성별만 맞췄어요', '손으로 옮긴 학생은 그대로'].filter(Boolean);
     note = r.error ? { tone: 'bad', title: '고르게 나누지 못했어요', sub: r.error }

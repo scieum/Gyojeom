@@ -35,6 +35,8 @@ try {
   assert.equal(await page.locator('.groups-sem[aria-pressed="true"]').innerText(), '2-1'); // 그룹이 있는 첫 학기
   assert.doesNotMatch(await page.locator('#groups-sems').innerText(), /d-d d/); // 학기 칩에 그룹 수 없음
   assert.match(await page.locator('#groups-school').innerText(), /학교 지정[\s\S]*과목 · \d+학점/);
+  const heights=await page.locator('.gyo-gcard').evaluateAll(cards=>cards.slice(0,2).map(c=>[c.firstElementChild.offsetHeight,c.querySelector('thead').offsetHeight,c.querySelector('thead').getBoundingClientRect().y]));
+  assert.equal(heights.length,2);assert.deepEqual(heights[0],heights[1]);assert.equal(heights[0][0],64);
   await page.click('.gyo-gcard[data-open="2-1 A그룹"]');
   await card('2-1 A그룹').locator('.g-pick').waitFor();
   assert.equal(await card('2-1 A그룹').locator('.group-remove').isDisabled(), true); // 과목이 있는 그룹은 못 지움

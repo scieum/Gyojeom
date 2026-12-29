@@ -66,5 +66,25 @@ export function sectionParts(s, auto, recalc, split) {
     toggle(x);
     recalc();
   });
-  return {read, has:id=>parts.has(id)};
+  function balanceButton(x){
+    const id=x.id, cell=field('rec',id);
+    if(!cell.querySelector('button[data-balance]')){
+      const b=document.createElement('button');
+      b.type='button';b.dataset.balance=id;b.textContent='평균 맞추기';
+      b.onclick=()=>{
+        const n=+field('sec',id).value,m=+field('partN',id).value;
+        if(![n,m].every(v=>Number.isInteger(v)&&v>0)||n+m>x.count||n+m>999){
+          const ow=field('ow',id);
+          ow.textContent='각 줄에 분반 수를 입력하세요. 전체 분반 수는 신청 인원을 넘을 수 없어요.';
+          ow.parentElement.hidden=false;return;
+        }
+        const values=parse(split(x.count,n+m));
+        field('max',id).value=values.slice(0,n).join(', ');
+        field('partQ',id).value=values.slice(n).join(', ');
+        recalc(true);
+      };
+      cell.replaceChildren(b);
+    }
+  }
+  return {read, balanceButton, has:id=>parts.has(id)};
 }

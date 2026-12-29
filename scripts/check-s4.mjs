@@ -33,6 +33,8 @@ try {
   assert.equal(await page.locator('#sec-24').isVisible(),false);
   await page.click('[data-divide="1"]');
   assert.equal(await page.inputValue('#partN-1'),'1');
+  await page.click('[data-balance="1"]');
+  assert.equal(+await page.inputValue('#max-1') + +await page.inputValue('#partQ-1'),count);
   await page.fill('#partQ-1','35');
   await page.click('.term-buttons [data-term="2"]');
   assert.equal(await page.locator('#partN-1').isVisible(),false);
@@ -65,6 +67,10 @@ try {
   await page.locator('#sections-saved').waitFor();
   let doc = JSON.parse(fs.readFileSync(workFile, 'utf8'));
   assert.equal(doc.section.length, 48);
+  assert.equal(await page.innerText('#section-total'),'총 48분반');
+  await page.click('.term-buttons [data-term="1"]');
+  assert.equal(await page.innerText('#section-total'),'총 24분반');
+  await page.click('.term-buttons [data-term="all"]');
   assert.deepEqual(doc.block_group.map((g) => g.blocks), [7, 6]);
   await page.screenshot({ path: path.join(tmp, 's4.png'), fullPage: true });
   ok('6: 저장 → 분반 48개, 시간 묶음 7·6개가 작업 파일에');

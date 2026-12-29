@@ -1,0 +1,10 @@
+#app th[aria-sort]{cursor:pointer}
+#app .gyo-sort{font:inherit;color:inherit;background:none;border:0;padding:3px 0;text-align:inherit;white-space:nowrap}
+#app .gyo-sort::after{content:'↕';margin-left:4px;font-size:11px;color:#8791a0}
+#app th[aria-sort=ascending] .gyo-sort::after{content:'↑'}
+#app th[aria-sort=descending] .gyo-sort::after{content:'↓'}
+#app th:is([aria-sort=ascending],[aria-sort=descending]) .gyo-sort,#app .gyo-sort:hover,#app th:not([aria-sort=none]) .gyo-sort::after{color:#3657c6;font-weight:600}
+#app .gyo-gtable td{overflow-wrap:anywhere}
+#app .gyo-gtable .gyo-sort::after{margin-left:2px}
+#app #base-table{min-width:735px}
+#app .gyo-gtable th:last-child{padding-right:6px}

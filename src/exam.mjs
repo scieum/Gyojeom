@@ -538,12 +538,19 @@ export function renderExam(data,opts) {
     const j=rows.filter(r=>r.slot===slot.id&&r.room===g.name).sort((a,b)=>a.role-b.role)[0];
     return j?data.staff.teachers.find(t=>t.id===j.teacher)?.name??'':'';
   };
-  // 미리보기는 시안처럼 14줄씩 쪽을 나눠 보여 준다 (인쇄는 page 없이 전체)
-  const PER=14;
-  const sheet=(slot,g,page)=>`<article class="ex-sheetpaper"><h2>${g.kind} 출석부</h2><p class="ex-sub">${esc(data.schoolName?data.schoolName+' · ':'')}${year}학년도 ${term}학기 ${round}회고사</p>
+  // 화면과 인쇄가 좌석 번호와 페이지 경계를 공유한다.
+  const PER=28;
+  const sheet=(slot,g,page)=>{
+    if(page==null)return Array.from({length:Math.max(1,Math.ceil(g.people.length/PER))},(_,i)=>sheet(slot,g,i)).join('');
+    const start=page*PER;
+    const rows=g.people.slice(start,start+PER).map((s,i)=>[start+i+1,esc(s.no),esc(s.name),esc(g.kind==='자습실'?'자습':subjectOf(g,s)),'','']);
+    const half=Math.ceil(rows.length/2);
+    const column=part=>table('좌석|학번|이름|과목|출결|비고',part);
+    return `<article class="ex-sheetpaper"><h2>${g.kind} 출석부</h2><p class="ex-sub">${esc(data.schoolName?data.schoolName+' · ':'')}${year}학년도 ${term}학기 ${round}회고사</p>
     <div class="ex-info"><span>${md(slot.date)} ${slot.period}교시 · ${esc(g.name)}${g.kind!=='자습실'?' · '+esc(courseName(g)):''}</span><span>${g.people.length}명</span></div>
-    ${table('좌석|학번|이름|과목|출결|비고',g.people.map((s,i)=>[i,s]).slice(page==null?0:page*PER,page==null?undefined:page*PER+PER).map(([i,s])=>[i+1,esc(s.no),esc(s.name),esc(g.kind==='자습실'?'자습':subjectOf(g,s)),'','']))}
+    <div class="ex-roster-cols">${column(rows.slice(0,half))}${rows.length>half?column(rows.slice(half)):""}</div>
     <p class="ex-sign">${g.kind==='자습실'?'담당':'감독'} 교사 ${esc(supervisor(slot,g))||'<span class="ex-blank"></span>'} (서명)</p></article>`;
+  };
   const slotDays=[...new Set(slots.map(s=>s.date))];
   // 이 시간에 n명을 더 받을 수 있는 같은 용도의 실 → 옮긴 뒤 인원 (빈 실이거나 같은 과목만: 한 실에 두 과목을 섞지 않는다)
   const roomsFor=(slot,g,n)=>new Map(rooms.filter(r=>r.kind===g.kind&&r.name!==g.name).flatMap(r=>{

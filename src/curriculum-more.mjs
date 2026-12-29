@@ -59,7 +59,7 @@ export async function chooseCopy(file, target = null) {
     const box = (name, label, on) => `<label class="cm-check"><input type="checkbox" name="${name}" ${on ? 'checked' : ''}>${label}</label>`;
     dialog.innerHTML = `<form method="dialog"><h2 id="copy-title">${target ? '다른 학년 편제표 불러오기' : '다른 학년 편제표 복사'}</h2><p class="cm-muted">${target ? esc(target) + '학년도 입학 편제표를 교체해요. 기존 표는 같은 폴더에 백업하고 원본은 그대로 둬요.' : '가져올 편제표를 골라요. 복사한 뒤 바뀐 과목만 고치면 돼요.'}</p>
       <div class="cm-years">${list.map((x, i) => `<label class="cm-year"><input type="radio" name="year" value="${x.year}" ${i ? '' : 'checked'}><b>${x.year}학년도 입학 · ${day(x.changed)} 고침</b><span>${x.subjects}과목</span></label>`).join('')}</div>
-      <p class="cm-label">함께 가져올 것</p>${box('groups', '선택 그룹(택 n · 그룹 학점)', true)}${box('details', '개설반수 · 담당교과', false)}${box('cca', '창체 학기별 시수', true)}
+      <p class="cm-label">함께 가져올 것</p>${box('groups', '선택 그룹(택 n · 그룹 학점)', true)}${box('details', '개설반수 · 담당 교사 소속', false)}${box('cca', '창체 학기별 시수', true)}
       <footer><button type="button" id="copy-cancel" class="cm-btn-ghost">취소</button><button id="copy-confirm" class="cm-btn" value="copy">${target ? '백업 후 교체' : '복사하기'}</button></footer></form>`;
     document.body.append(dialog);
     const form = dialog.querySelector('form');
@@ -123,7 +123,7 @@ export async function showRules({ app, file, el, workHeader, notice }) {
   const rows = scoped.filter((x) => ruleType === '전체' || x.type === types.find(([k]) => k === ruleType)[1]);
   const kindSeg = `<span class="cm-seg" role="group" aria-label="보통 교과·전문 교과">${[['보통', '보통 교과'], ['전문', '전문 교과']].map(([k, l]) => `<button type="button" class="rule-kind ${ruleKind === k ? 'cm-on' : ''}" data-kind="${k}" aria-pressed="${ruleKind === k}">${l}</button>`).join('')}</span>`;
   const chipsHtml = `<span class="cm-chips">${types.map(([k, t]) => `<button type="button" class="rule-type ${ruleType === k ? 'cm-on' : ''}" data-type="${k}">${k} <span>${t ? scoped.filter((x) => x.type === t).length : scoped.length}</span></button>`).join('')}</span>`;
-  const cell = (x, f, v) => (x.name === ruleOpen ? `<input class="rule-in" data-name="${esc(x.name)}" data-field="${f}" value="${esc(v ?? '')}" ${f === 'dept' ? '' : 'inputmode="numeric"'} aria-label="${esc(x.name)} ${{ base: '기준학점', dept: '담당교과', min: '최소 운영', max: '최대 운영' }[f]}">` : esc(v ?? ''));
+  const cell = (x, f, v) => (x.name === ruleOpen ? `<input class="rule-in" data-name="${esc(x.name)}" data-field="${f}" value="${esc(v ?? '')}" ${f === 'dept' ? '' : 'inputmode="numeric"'} aria-label="${esc(x.name)} ${{ base: '기준학점', dept: '담당 교사 소속', min: '최소 운영', max: '최대 운영' }[f]}">` : esc(v ?? ''));
   app.replaceChildren(el(`<section class="gyo-full">${head}
     <div id="rules" class="cm-rules">
       <div class="cm-rules-top"><h2>교과(군)별 필수 이수 학점</h2><span class="cm-muted">${esc(st.kind ?? '일반고')} 기준 · 필수 ${need} · 자율 ${st.subject - need - (st.kind === '특성화고' ? r.major?.min ?? 0 : 0)} · 교과 ${st.subject}${r.major ? ` · ${st.kind === '특성화고' ? '전문 교과' : '전공 관련'} ${r.major.min} 이상` : ''}</span><a href="#/settings/school" class="ml-auto text-[12px] text-[#4c6ef5] hover:underline">학교 유형은 학교 정보에서 바꿔요 →</a>${notice ? `<span id="rules-notice" class="cm-err" role="status">${esc(notice)}</span>` : ''}</div>
@@ -132,7 +132,7 @@ export async function showRules({ app, file, el, workHeader, notice }) {
         </div>
       <div class="cm-rules-sub">${ruleKind === '전문' ? `<select id="rule-cat" class="gyo-edit-select" aria-label="계열·교과(군)"><option value="">계열·교과(군) 전체</option>${cats.map((x) => `<option value="${esc(x)}" ${x === ruleCat ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : ''}${chipsHtml}</div>
     </div>
-    <div id="rules-scroll" class="min-h-0 flex-1 overflow-y-auto"><table id="rules-table" class="cm-rules-table"><thead><tr><th>과목</th><th>교과(군)</th><th>유형</th><th>기준학점</th><th>담당교과</th><th>최소 운영</th><th>최대 운영</th></tr></thead>
+    <div id="rules-scroll" class="min-h-0 flex-1 overflow-y-auto"><table id="rules-table" class="cm-rules-table"><thead><tr><th>과목</th><th>교과(군)</th><th>유형</th><th>기준학점</th><th>담당 교사 소속</th><th>최소 운영</th><th>최대 운영</th></tr></thead>
       <tbody>${rows.map((x) => `<tr class="${x.mine ? 'rule-mine' : 'rule-ref'} ${x.name === ruleOpen ? 'cm-open' : ''}" data-name="${esc(x.name)}" ${x.mine ? '' : 'title="편제표에 있는 과목만 고칠 수 있어요"'}>
         <td><b>${esc(x.name)}</b></td><td>${esc(x.category.replace('(역사/도덕 포함)', ''))}</td><td class="cm-muted">${esc({ 전문공통: '전문 공통', 전공일반: '전공 일반', 전공실무: '전공 실무' }[x.type] ?? x.type.replace(/과목|선택$/, ''))}</td>
         <td>${x.special && x.base == null && x.name !== ruleOpen ? '—' : cell(x, 'base', x.base)}</td><td>${cell(x, 'dept', x.dept)}</td><td>${cell(x, 'min', x.min)}</td><td>${cell(x, 'max', x.max)}</td></tr>`).join('')}</tbody></table></div></section>`));

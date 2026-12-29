@@ -1,5 +1,7 @@
 ﻿// Public releases, newest first. Dates use Korea Standard Time. Keep history available offline.
 export const releases = [
+  { version: '0.7.0', date: '2026-12-30', title: '이동반 편성과 출력 개선',
+    detail: '분반과 배정을 이동반 편성으로 통합했어요. 학기별로 저장하고 자동 편성을 여러 번 실행할 수 있어요. 교과서 수령 확인서 미리보기, 학기별 평균 시수, 세로 좌석 배치와 두 단 출석부도 추가했어요.' },
   { version: '0.6.9', date: '2026-12-30', title: '학기별 분반과 이수학점 관리',
     detail: '편제표에서 학급수를 저장하고, 학기별로 분반과 지난 수강신청을 관리해요. 공동교육과정 엑셀 양식, 전학생 학점 입력, 반별 시수 분담과 최종 자료집을 추가했어요.' },
   { version: '0.6.8', date: '2026-12-30', title: '이동반 작업표와 교과서·고사 관리 개선',

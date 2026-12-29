@@ -1,0 +1,9 @@
+.gyo-title:has(#moving-term),.gyo-title:has([href="#/work/blocks"]){overflow-x:auto;white-space:nowrap;gap:10px}
+.gyo-title:has([href="#/work/blocks"])>*{flex-shrink:0}
+.gyo-title:has([href="#/work/blocks"]) a{padding-inline:8px}
+#side .work-dot{width:7px;height:7px;border-radius:50%;display:inline-block;background:#da4141}
+#side .work-dot.pending{background:#e99b14}
+
+#section-total,#moving-grid{color:#3854cc;font-size:13px}
+.gyo-title:has(#section-total){flex-wrap:wrap;flex:none;height:auto;row-gap:6px}
+#moving-grid{padding:5px 8px;border-radius:6px;background:#eef3ff}

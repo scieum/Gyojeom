@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import {pathToFileURL} from 'node:url';
 import { launch, newWork, go } from './check-helpers.mjs';
 
 // year학년도 3개 학년 8학급. 1학년 공통, 2·3학년 학교 지정 + 선택 그룹(분반 만들기 전), 2학년 1학기 공강 2칸·3학년 1학기 공강 1칸
@@ -41,7 +42,7 @@ export function hoursFixture(dir, year, staff = null) {
   doc(3, { 4: { 6: 2 } }); // 3학년 1학기 공강 1칸
 }
 
-if (process.argv[1] && import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}`) {
+if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   const ctx = await launch('teacher-hours');
   const { page, tmp } = ctx;
   page.setDefaultTimeout(8000);
@@ -72,14 +73,16 @@ if (process.argv[1] && import.meta.url === `file:///${process.argv[1].replace(/\
     assert.match(t2, /국어\s*96\s*19\.2\s*64\s*12\.8/);
     assert.match(t2, /사회\s*6\s*96\s*16\.0\s*104\s*17\.3\s*공통\s*함께\s*32\s*32\s*역사\s*32\s*21\.3\s*24\s*17\.3/);
     assert.match(t2, /과학\s*6\s*112\s*18\.7\s*112\s*18\.7/);
-    assert.match(t2, /합계\s*34\s*584\s*17\.2\s*560\s*16\.5/);
+    assert.match(t2, /합계\s*34\s*584\s*560\s*학기별 1인 평균\s*17\.2\s*16\.5/);
     await page.click('[data-strand="사회(역사/도덕 포함)|역사"]');
     await page.locator('#tt-hours >> text=한국사1').waitFor();
     // 공강 넣기
     await page.check('#tt-gap');
     await page.locator('#tt-hours >> text=반별 감독').waitFor();
     assert.match(await page.innerText('#tt-avg'), /17\.9\s*시간\s*수업 584 \+ 공강 24시간 ÷ 34명/);
-    assert.match(await page.innerText('#tt-hours'), /합계\s*34\s*608\s*17\.9\s*560\s*16\.5/);
+    assert.match(await page.innerText('#tt-hours'), /합계\s*34\s*608\s*560\s*학기별 1인 평균\s*17\.9\s*16\.5/);
+    await page.locator('#tt-term-averages').scrollIntoViewIfNeeded();
+    await page.screenshot({path:path.join(tmp,'averages.png')});
     // 다른 탭에 다녀와도 교사 수가 남는다 (학년도 시간표 파일)
     await go(page, '#/timetable/rules');
     await go(page, '#/timetable');

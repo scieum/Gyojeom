@@ -1,0 +1,6 @@
+.trial-controls,#blocks-busy{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.trial-controls input[type=number]{width:84px;text-align:center}
+.trial-controls button,#blocks-busy button{padding:6px 12px;border-radius:8px;background:#edf1ff;color:#364fc7}
+.trial-controls small{color:#616975}
+.trial-controls output{color:#c63232}
+#blocks-busy progress{accent-color:#435de7}

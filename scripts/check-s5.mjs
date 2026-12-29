@@ -39,6 +39,22 @@ try {
   await page.screenshot({ path: path.join(tmp, 's5.png'), fullPage: true });
   ok('2: 분반 48개가 모두 시간 묶음 표에 들어감 (1학기 A~G, 2학기 A~F), 막히는 학생 0명');
 
+  await page.selectOption('#moving-term','1');
+  await page.locator('#blocks-result h2').first().waitFor();
+  await page.locator('#blocks-extra').fill('2');
+  await page.locator('.trial-controls').filter({hasText:'추가 허용'}).locator('button').click();
+  await page.locator('#blocks-trials').fill('500');
+  await page.click('#blocks-run');
+  await page.getByText(/500회 완료/).waitFor({timeout:120000});
+  const updated=JSON.parse(fs.readFileSync(workFile,'utf8'));
+  const other=doc.subject.filter(x=>x.group.includes('2학기')).map(x=>x.id);
+  assert.ok(other.length);
+  const second=x=>other.includes(x.subject_id);
+  assert.deepEqual(updated.section.filter(second),doc.section.filter(second));
+  assert.ok(updated.section.filter(x=>!second(x)).every(x=>x.max_size>=2));
+  await page.screenshot({path:path.join(tmp,'trials.png')});
+  await page.selectOption('#moving-term','all');
+  await page.waitForFunction(()=>document.querySelectorAll('.blk-group').length===2);
   // 배정 결과가 있으면 다시 돌리기 전에 묻고, 취소하면 그대로
   doc.assignment = [{ student_no: '2101', subject_id: 1, section_id: 1, manual: false }];
   fs.writeFileSync(workFile, JSON.stringify(doc));

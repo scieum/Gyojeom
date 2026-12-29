@@ -36,7 +36,7 @@ export async function openGrid(app, d, esc, refresh, configure, saved) {
   };
 
   const byStudent = new Map();
-  const data = await api.later('assignment-grid', file);
+  const data = await api.later('assignment-grid', file,d.movingTerm);
   if (!Array.isArray(data)) {
     $('#ag-left').textContent = data?.error || '신청 내역을 읽지 못했어요.';
     return;
@@ -48,7 +48,7 @@ export async function openGrid(app, d, esc, refresh, configure, saved) {
   const sections = new Map(d.assign.sections.map(x=>[x.id,x]));
   const left = $('#ag-left'), right = $('#ag-right'), detail = $('#ag-detail');
   const search = $('input[type=search]'), missing = $('input[type=checkbox]');
-  const students = [...d.students].sort((a,b)=>String(a.student_no).localeCompare(String(b.student_no),'ko',{numeric:true}));
+  const students = [...d.students].sort((a,b)=>String(a.new_student_no||a.student_no).localeCompare(String(b.new_student_no||b.student_no),'ko',{numeric:true}));
   const cells = values => values.map(v=>'<td>'+esc(v ?? '–')+'</td>').join('');
   const label = x => x.block || x.index+'반';
   let cols, lists;
@@ -58,7 +58,7 @@ export async function openGrid(app, d, esc, refresh, configure, saved) {
     lists = cols.map(s=>d.assign.sections.filter(x=>x.subject_id===s.id));
     const times = [...new Set(lists.flat().map(label))].sort((a,b)=>a.localeCompare(b,'ko',{numeric:true}));
     const totals = lists.map(xs=>xs.reduce((n,x)=>n+x.load,0));
-    left.innerHTML = `<table><thead><tr>${cells(['학번','이름',...cols.map(s=>s.name)])}</tr>
+    left.innerHTML = `<table><thead><tr>${cells([students.some(s=>s.new_student_no)?'신학번':'학번','이름',...cols.map(s=>s.name)])}</tr>
       <tr>${cells(['','신청',...cols.map(s=>s.count)])}</tr>
       <tr>${cells(['','배정',...totals])}</tr></thead><tbody></tbody></table>`;
     right.innerHTML = `<table><thead><tr>${cells(['과목','정원',...times,'배정','신청'])}</tr></thead>
@@ -118,7 +118,7 @@ export async function openGrid(app, d, esc, refresh, configure, saved) {
           if (!dialog.isConnected) return;
           dialog.close();
           await refresh();
-          const updated = await api.getWork(file);
+          const updated = await api.getWork(file,d.movingTerm);
           if (app.querySelector('#open-grid') && !updated.error)
             await openGrid(app, updated, esc, refresh, configure, state);
         } finally { dialog.inert = false; }

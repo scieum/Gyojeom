@@ -1,0 +1,23 @@
+.ex-paperbox #ex-sheet .ex-sheetpaper{width:100%;min-width:0;max-width:800px;padding:24px}
+.ex-roster-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.ex-roster-cols table{table-layout:fixed;width:100%;min-width:0}
+.ex-roster-cols :is(td,th){white-space:normal;overflow-wrap:anywhere}
+.ex-roster-cols th:first-child{width:12%}
+.ex-roster-cols th:nth-child(2){width:19%}
+.ex-roster-cols th:nth-child(3){width:18%}
+.ex-roster-cols th:nth-child(4){width:24%}
+.ex-mini>.ex-sheetpaper{width:760px;transform:scale(.154)}
+@media print{
+ #school-print .ex-roster-cols{gap:4mm}
+ #school-print .ex-roster-cols :is(td,th){padding:2px;font-size:9pt}
+ #school-print .ex-roster-cols tr{break-inside:avoid}
+}
+
+@media screen{
+ #ex-sheet{container-type:inline-size}
+ @container (max-width:680px){
+  .ex-paperbox #ex-sheet .ex-sheetpaper{padding:12px}
+  #ex-sheet .ex-roster-cols{gap:9px}
+  #app #ex-sheet .ex-roster-cols :is(th,td){font-size:clamp(10px,2cqw,12px);padding:0 2px}
+ }
+}

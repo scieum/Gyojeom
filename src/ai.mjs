@@ -81,6 +81,7 @@ export function openAi({ app, esc, btn, btnGhost, workHeader, banner, confirmBox
 }
 
 // 오른쪽 아래 사용량 (사용자 예시: [로고] ▬ 24% 5h ▬ 17% wk). 켜 둔 AI만, AI를 쓸 때마다 새 숫자로
+import {openUsage,pinned} from './usage-detail.mjs';
 const LOGO = { claude: ['brand/claude.png', 'Claude'], chatgpt: ['brand/chatgpt.png', 'ChatGPT'] };
 const WIN = { '5h': '5시간', wk: '주간' };
 const clock = (sec) => { const d = new Date(sec * 1000); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}시`; };
@@ -114,18 +115,22 @@ export async function meter({ fresh } = {}) {
   }
   document.body.classList.toggle('ai-meter-on', on);
   if (!on) { box?.remove(); return; }
-  if (!box) { box = Object.assign(document.createElement('a'), { id: 'ai-meter', href: '#/settings/ai' }); document.body.append(box); }
+  if (!box) { box = Object.assign(document.createElement('button'), { id: 'ai-meter', type:'button' }); document.body.append(box); }
   box.className = 'no-print fixed bottom-[6px] right-[12px] z-40 flex h-6 items-center gap-3 px-2 text-[12px] text-[#909090]';
+  box.setAttribute('aria-label','AI 사용량 보기');
+  box.setAttribute('aria-haspopup','dialog');
+  box.onclick=()=>openUsage(list,LOGO,meter);
   const parts = list.map((u) => {
     const [src, name] = LOGO[u.key];
-    const wins = u.windows.length ? u.windows : [{ win: '', pct: null }];
-    const tip = `${name} 구독 사용량${u.limit ? ' · 한도 다 참' : ''} — ${u.windows.map((w) => `${WIN[w.win]} ${w.pct ?? '–'}%${w.resetsAt ? ` (${clock(w.resetsAt)}에 다시 차요)` : ''}`).join(', ') || '아직 몰라요'}${u.at ? ` · ${new Date(u.at).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })} 기준` : ''}`;
+    const wins = u.windows.filter(w=>pinned(u.key,w.win));
+    if(!u.windows.length)wins.push({win:'',pct:null});
+    const tip = `${name} 구독 사용량${u.limit ? ' · 한도 다 참' : ''} — ${u.windows.map((w) => `${WIN[w.win]||String(w.win).replace(/[^가-힣\w .·-]/g,"")} ${w.pct ?? '–'}%${w.resetsAt ? ` (${clock(w.resetsAt)}에 다시 차요)` : ''}`).join(', ') || '아직 몰라요'}${u.at ? ` · ${new Date(u.at).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })} 기준` : ''}`;
     return `<span class="flex items-center gap-1.5" title="${tip}" aria-label="${tip}"><img src="${src}" alt="" width="14" height="14">${wins.map((w) => {
       const pct = w.pct ?? 0;
       const fill = u.limit || pct >= 100 ? 'bg-[#e03131]' : pct >= 80 ? 'bg-[#f59f00]' : 'bg-[#a0a0a0]';
       return `<span class="relative h-1 w-9 overflow-hidden rounded-full bg-[#e9e9e9]"><span class="absolute inset-y-0 left-0 ${fill}" data-pct="${Math.min(pct, 100)}"></span></span>
-        <span><b class="font-semibold text-[#505768]">${w.pct == null ? '–' : `${w.pct}%`}</b> ${w.win}</span>`;
-    }).join('')}</span>`;
+        <span><b class="font-semibold text-[#505768]">${w.pct == null ? '–' : `${w.pct}%`}</b> ${String(w.win).replace(/[^가-힣\w .·-]/g,"")}</span>`;
+    }).join('')}${u.credits!=null&&pinned(u.key,'credits')?'<b>'+Number(u.credits)+' 크레딧</b>':''}</span>`;
   });
   box.innerHTML = parts.join('');
   for (const bar of box.querySelectorAll('[data-pct]')) bar.style.width = `${bar.dataset.pct}%`; // 보안 규칙상 style 글은 못 써서 코드로 넣는다

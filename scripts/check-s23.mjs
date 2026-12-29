@@ -48,6 +48,8 @@ try {
   await page.locator('.cca-row').first().locator('.cca-sem').first().fill('2');
   await page.locator('.cca-row').first().locator('.cca-sem').nth(5).fill('');
   await page.fill('.st-req[data-area="한국사"]', '5');
+  const sort=page.locator('#base-table th').nth(1);
+  for(const dir of ['ascending','descending','none']){await sort.locator('button').click();assert.equal(await sort.getAttribute('aria-sort'),dir)}
   const chem = page.locator('#base-table .base-row', { hasText: '화학' });
   await chem.locator('.b-base').fill('4');
   await chem.locator('.b-min').fill('3');

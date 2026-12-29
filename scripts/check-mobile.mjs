@@ -41,15 +41,30 @@ try {
   assert.equal(await page.locator('#mobile-preview tbody tr').count(), 8);
   assert.match(await page.innerText('#mobile-load'), /4학점 선택 6타임 \+ \(2\+2\) 1타임 = 주 28교시/);
   for (const name of ['음악', '미술']) assert.equal(await page.locator('#mobile-preview tbody tr', { hasText: name }).count(), 4);
+  await ctx.app.evaluate(({ipcMain})=>{
+    for(const k of ['usage','ask','refresh'])ipcMain.removeHandler('ai:'+k);
+    ipcMain.handle('ai:usage',()=>[{key:'claude',windows:[]}]);
+    ipcMain.handle('ai:refresh',()=>{});
+    ipcMain.handle('ai:ask',(_,text)=>({answer:text.includes('분반')?'분반 설명 확인':'오류'}));
+  });
+  await page.click('#mobile-preview > button');
+  await page.click('#ai-send-ok');
+  await page.locator('#mobile-preview output',{hasText:'분반 설명 확인'}).waitFor();
+  await page.locator('#mobile-preview').screenshot({path:path.join(tmp,'ai-preview.png')});
   const grid=page.locator('#week-grid');
   assert.equal(await grid.locator('td').count(),35);
   assert.equal(await grid.locator('[data-slot]').count(),28);
   const music=page.getByLabel('음악 교사 수',{exact:true});
+  if(!await music.count()){
+    await page.selectOption('#week-teachers select',{label:'음악'});
+    await page.click('#week-teachers aside button');
+    assert.equal(await music.inputValue(),'1');
+  }
   const original=await music.inputValue();
   await music.fill(original==='5'?'6':'5');
-  await page.click('#week-teachers button');
+  await page.click('#week-teachers > button');
   await page.locator('#week-teachers output',{hasText:'반영'}).waitFor();
-  await music.fill(original);await page.click('#week-teachers button');
+  await music.fill(original);await page.click('#week-teachers > button');
   await page.locator('#week-teachers output',{hasText:'반영'}).waitFor();
   await page.click('#week-edit');
   await page.getByLabel('금요일 마지막 교시').selectOption('6');

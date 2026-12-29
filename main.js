@@ -156,18 +156,26 @@ function readCurriculumSafe(filePath, doc) {
   try { return curriculum.readCurriculum(curriculum.curriculumPath(filePath, doc.work)); } catch { return null; }
 }
 
-function workSummary(filePath) {
+const moving=require('./lib/moving-term');
+const jobs=require('./lib/block-jobs');
+handle('blocks:status',(e,stop)=>jobs.status(e.sender,stop));
+handle('blocks:extra',(_,file,group,n)=>{
+ const doc=w.readDoc(file);w.assertEditable(doc);
+ require('./lib/block-allowance')(doc,group,n);w.writeDoc(file,doc);return {ok:true};
+});
+function workSummary(filePath,term) {
   const doc = w.readDoc(filePath);
+  const part=moving.scope(doc,term).doc;
   const cur = readCurriculumSafe(filePath, doc);
   const school = schoolInfo.readSchool(schoolPath());
   return {
-    filePath, title: w.workTitle(doc.work), work: doc.work, students: doc.student,
-    enroll: enroll.enrollSummary(doc), promote: promote.promoteSummary(doc), sections: sections.sectionsSummary(doc),
-    blocks: schedule.blocksSummary(doc),
-    assign: schedule.assignSummary(doc),
-    unassigned: schedule.unassignedDetails(doc),
-    headcount: schedule.headcountTable(doc),
-    blockers: w.confirmBlockers({ assign: schedule.assignSummary(doc), promote: promote.promoteSummary(doc) }),
+    movingTerm:term, filePath, title: w.workTitle(doc.work), work: doc.work, students: doc.student,
+    enroll: enroll.enrollSummary(doc), promote: promote.promoteSummary(doc), sections: sections.sectionsSummary(part),
+    blocks: schedule.blocksSummary(part),
+    assign: schedule.assignSummary(part),
+    unassigned: schedule.unassignedDetails(part),
+    headcount: schedule.headcountTable(part),
+    blockers: moving.missing(doc)?["아직 학생 배정을 마치지 않은 학기가 있어요."]:w.confirmBlockers({ assign: schedule.assignSummary(part), promote: promote.promoteSummary(doc) }),
     curriculumMatch: cur && doc.subject.length ? curriculum.matchEnrollment(cur, doc.subject, Number(doc.work.grade)) : null,
     joint: joint.jointSummary(doc, cur, schoolInfo.regionName(school)),
     school,
@@ -176,7 +184,7 @@ function workSummary(filePath) {
     credits: studentCredits(doc, cur),
   };
 }
-handle('work:get', (_, file) => workSummary(file));
+handle('work:get', (_, file,term) => workSummary(file,term));
 handle('work:backup', (event, file, action, index) => require('./lib/backup').backup({
   home: app.getPath('userData'), dialog, win: BrowserWindow.fromWebContents(event.sender), validate: workSummary,
 }, file, action, index));
@@ -192,6 +200,7 @@ handle('work:confirm', async (event, filePath, on) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   if (on) {
     if (doc.work.confirmed_at) return { ok: true };
+    if(moving.missing(doc))return {error:"모든 학기의 학생 배정을 마쳐 주세요."};
     const a = schedule.assignSummary(doc);
     const blockers = w.confirmBlockers({ assign: a, promote: promote.promoteSummary(doc) });
     if (blockers.length) return { error: `확정할 수 없어요: ${blockers.join(', ')}` };
@@ -466,7 +475,8 @@ handle('promote:upload', async (event, filePath, opts = {}) => {
 // S4 시간 묶음 개수와 과목별 분반 수 저장
 handle('sections:save', async (event, filePath, input) => {
   const win = BrowserWindow.fromWebContents(event.sender);
-  const doc = w.readDoc(filePath);
+  const full=w.readDoc(filePath), snapshot=JSON.stringify(full);
+  const {doc,merge}=moving.scope(full,input.term);
   try { w.assertEditable(doc); } catch (e) { return { errors: [e.message] }; }
   const errors = sections.validateSections(doc, input);
   if (errors.length) return { errors };
@@ -481,14 +491,19 @@ handle('sections:save', async (event, filePath, input) => {
     });
     if (answer.response !== 0) return { canceled: true };
   }
-  w.writeDoc(filePath, sections.applySections(doc, input));
+  w.writeDoc(filePath, merge(sections.applySections(doc, input),true));
   return { ok: true };
 });
 
 // S18 선택 묶음 고치기
 handle('groups:save', async (event, filePath, input) => {
   const win = BrowserWindow.fromWebContents(event.sender);
-  const doc = w.readDoc(filePath);
+  const full=w.readDoc(filePath);
+  const {doc,merge}=moving.scope(full,input.term);
+  if(doc!==full){
+    const other=new Set(full.subject.filter(s=>!doc.subject.some(x=>x.id===s.id)).map(s=>s.group));
+    if(input.groups.some(g=>other.has(g.name.trim())))return {errors:['다른 학기와 같은 묶음 이름은 사용할 수 없어요.']};
+  }
   try { w.assertEditable(doc); } catch (e) { return { errors: [e.message] }; }
   const errors = sections.validateGroups(doc, input);
   if (errors.length) return { errors };
@@ -503,14 +518,16 @@ handle('groups:save', async (event, filePath, input) => {
     });
     if (answer.response !== 0) return { canceled: true };
   }
-  w.writeDoc(filePath, sections.applyGroups(doc, input));
+  if(doc!==full)for(const x of doc.subject)x.semester=Number(input.term);
+  w.writeDoc(filePath, merge(sections.applyGroups(doc, input),false,true));
   return { ok: true };
 });
 
 // S5 분반을 시간 묶음에 놓기 (자동)
-handle('blocks:place', async (event, filePath) => {
+handle('blocks:place', async (event, filePath, attempts=1, term) => {
   const win = BrowserWindow.fromWebContents(event.sender);
-  const doc = w.readDoc(filePath);
+  const full=w.readDoc(filePath), snapshot=JSON.stringify(full);
+  const {doc,merge}=moving.scope(full,term);
   try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
   if (doc.section.length === 0) return { error: '먼저 시간 묶음 개수와 분반 수를 넣어 주세요.' };
   if (sections.sectionsSummary(doc).subjects.some(x=>x.count && !x.sections))
@@ -526,15 +543,25 @@ handle('blocks:place', async (event, filePath) => {
     });
     if (answer.response !== 0) return { canceled: true };
   }
-  try { schedule.placeBlocks(doc); } catch (e) { return { error: e.message }; }
-  w.writeDoc(filePath, doc);
-  return { ok: true };
+  if(!Number.isInteger(attempts)||attempts<1||attempts>10000)return {error:'편성 횟수는 1~10,000 사이로 입력하세요.'};
+  let stats;
+  if(attempts===1)schedule.placeBlocks(doc);
+  else {
+    const result=await jobs.run(event.sender,doc,attempts);
+    if(!result)return {canceled:true};
+    const {section,...summary}=result;stats=summary;
+    doc.section=section;doc.assignment=[];
+  }
+  if(JSON.stringify(w.readDoc(filePath))!==snapshot)return {error:'계산 중 작업 파일이 변경되어 결과를 저장하지 않았어요.'};
+  w.writeDoc(filePath,merge(doc));
+  return {ok:true,stats};
 });
 
 // S17 분반 하나를 손으로 시간 묶음에 놓기
-handle('blocks:set', async (event, filePath, sectionId, block) => {
+handle('blocks:set', async (event, filePath, sectionId, block, term) => {
   const win = BrowserWindow.fromWebContents(event.sender);
-  const doc = w.readDoc(filePath);
+  const full=w.readDoc(filePath), snapshot=JSON.stringify(full);
+  const {doc,merge}=moving.scope(full,term);
   try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
   if (doc.assignment.length > 0) {
     const answer = await dialog.showMessageBox(win, {
@@ -549,14 +576,15 @@ handle('blocks:set', async (event, filePath, sectionId, block) => {
   }
   const error = schedule.setBlock(doc, sectionId, block);
   if (error) return { error };
-  w.writeDoc(filePath, doc);
+  w.writeDoc(filePath, merge(doc));
   return { ok: true };
 });
 
 // S6 학생을 분반에 배정하고 미배정 세기
-handle('assign:run', async (event, filePath) => {
+handle('assign:run', async (event, filePath, term) => {
   const win = BrowserWindow.fromWebContents(event.sender);
-  const doc = w.readDoc(filePath);
+  const full=w.readDoc(filePath), snapshot=JSON.stringify(full);
+  const {doc,merge}=moving.scope(full,term);
   try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
   if (!schedule.blocksSummary(doc).placed) return { error: '먼저 분반을 시간 묶음에 놓아 주세요.' };
   if (doc.assignment.some((a) => a.manual)) {
@@ -570,7 +598,7 @@ handle('assign:run', async (event, filePath) => {
     });
     if (answer.response !== 0) return { canceled: true };
   }
-  w.writeDoc(filePath, schedule.assignStudents(doc));
+  w.writeDoc(filePath, merge(schedule.assignStudents(doc)));
   return { ok: true };
 });
 
@@ -639,8 +667,8 @@ handle('assign:manual', (event, filePath, no, subjectId, targetId, changes) => {
   w.writeDoc(filePath,doc);
   return { ok:true };
 });
-handle('assign:student', (event, filePath, no) => {
-  const doc = w.readDoc(filePath);
+handle('assign:student', (event, filePath, no,term) => {
+  const {doc}=moving.scope(w.readDoc(filePath),term);
   let student;
   try { student = require('./lib/student-ids').findStudent(doc,no); }
   catch(e){ return {error:e.message}; }
@@ -670,12 +698,12 @@ handle('assign:move', (event, filePath, no, subjectId, sectionId) => {
 
 // '나중' 기능 L3·L4·L6·L7 (lib/later.js, 피그마 '나중 기능 (12-29)')
 const later = require('./lib/later');
-handle('later:assignment-grid', (_, file) => {
-  const v = mobile.view(w.readDoc(file));
+handle('later:assignment-grid', (_, file,term) => {
+  const v = mobile.view(moving.scope(w.readDoc(file),term).doc);
   return (v.assignment.length ? v.assignment : v.enrollment)
     .map(({ student_no, subject_id, section_id }) => [student_no, subject_id, section_id]);
 });
-handle('later:assign-view', (event, filePath) => later.assignView(w.readDoc(filePath)));
+handle('later:assign-view', (event, filePath,term) => later.assignView(moving.scope(w.readDoc(filePath),term).doc));
 handle('later:move-many', (event, filePath, nos, subjectId, sectionId) => {
   const doc = w.readDoc(filePath);
   try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
@@ -683,8 +711,8 @@ handle('later:move-many', (event, filePath, nos, subjectId, sectionId) => {
   if (res.moved.length) w.writeDoc(filePath, doc);
   return res;
 });
-handle('later:balance', (event, filePath) => {
-  const doc = w.readDoc(filePath);
+handle('later:balance', (event, filePath,term) => {
+  const {doc,merge}=moving.scope(w.readDoc(filePath),term);
   try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
   if (!doc.assignment.length) return { error: '먼저 학생 배정을 해 주세요.' };
   let grades = new Map(); // 진급반 성적이 있으면 함께 고르게 (없으면 성별만)
@@ -693,7 +721,7 @@ handle('later:balance', (event, filePath) => {
     grades = new Map(list.filter((s) => Number.isFinite(s.grade)).map((s) => [s.no, s.grade]));
   } catch { /* 성적 없음 */ }
   const res = later.balance(doc, grades);
-  if (res.swaps) w.writeDoc(filePath, doc);
+  if (res.swaps) w.writeDoc(filePath, merge(doc));
   return res;
 });
 handle('later:summary', async (event, filePath) => {
@@ -1197,7 +1225,7 @@ let pickedPdf = null;
 handle('ai:ask', (event, text, opts) => ai().ask(String(text), opts?.pdf && pickedPdf ? { attach: pickedPdf } : {}));
 handle('ai:ping', (event, key) => ai().ping(key));
 handle('ai:usage', () => ai().usage());
-handle('ai:refresh', () => ai().refresh());
+handle('ai:refresh', (_,key) => ai().refresh(key));
 // 다른 양식 편제표 읽기: 파일 고르기 → 보낼 글 → (화면이 AI에 보냄) → 초안 → 과목표에 저장. 초안은 저장 전까지 여기에만 둔다
 const drafts = new Map();
 handle('curriculum:ai-file', async (event) => {

@@ -25,23 +25,38 @@ const navIcon = (() => {
 
 function arrangeWorkMenu(side, menu) {
   const key='gyojeom.workMenu.v1';
-  const original=['students','sections','assign','curriculum','promote','timetable','textbooks','export','exam'];
+  const original=workMenuDefault;
   const nodes=menu.map(m=>side.querySelector('#nav-'+m.key)).filter(Boolean);
   const divider=nodes.at(-1).nextElementSibling;
+  const groups=[original.slice(0,4),original.slice(4)];
+  const groupOf=a=>groups.findIndex(keys=>keys.includes(a.id.slice(4)));
+  const titles=['학년별 업무','전교 업무'].map(text=>{
+    const heading=document.createElement('h2');
+    heading.className='work-heading';heading.textContent=text;
+    return heading;
+  });
   const reset=document.createElement('button');
   reset.id='nav-reset';reset.textContent='기본 순서로';divider.before(reset);
   let saved=[];
-  try { const a=JSON.parse(localStorage.getItem(key)); if(Array.isArray(a)) saved=a; } catch {}
+  try { const a=JSON.parse(localStorage.getItem(key)); saved=savedWorkOrder(a); } catch {}
   let drag;
   function order(keys,persist){
     const list=[...new Set([...keys,...original,...menu.map(m=>m.key)])].filter(k=>nodes.some(n=>n.id==='nav-'+k));
-    for(const k of list)reset.before(nodes.find(n=>n.id==='nav-'+k));
-    reset.hidden=list.join()===original.join();
-    if(persist)try{localStorage.setItem(key,JSON.stringify(list))}catch{}
+    const sorted=[];
+    for(const [i,keys] of groups.entries()){
+      reset.before(titles[i]);
+      for(const k of list.filter(k=>keys.includes(k))){
+        reset.before(nodes.find(n=>n.id==='nav-'+k));
+        sorted.push(k);
+      }
+    }
+    reset.hidden=sorted.join()===original.join();
+    if(persist)try{localStorage.setItem(key,JSON.stringify(sorted))}catch{}
   }
   const current=()=>[...side.children].filter(n=>nodes.includes(n)).map(n=>n.id.slice(4));
   reset.onclick=()=>order([],true);
-  function clear(){nodes.forEach(n=>n.classList.remove('nav-before','nav-after'));drag=null}
+  function unmark(){nodes.forEach(n=>n.classList.remove('nav-before','nav-after','nav-blocked'))}
+  function clear(){unmark();drag=null}
   for(const a of nodes){
     a.draggable=true;
     a.title='끌어서 이동 · Alt + ↑ / ↓';
@@ -49,13 +64,18 @@ function arrangeWorkMenu(side, menu) {
     a.ondragover=e=>{
       if(!drag)return;
       e.preventDefault();
+      unmark();
+      if(groupOf(a)!==groupOf(drag)){
+        e.dataTransfer.dropEffect='none';a.classList.add('nav-blocked');return;
+      }
+      e.dataTransfer.dropEffect='move';
       const r=a.getBoundingClientRect();
-      nodes.forEach(n=>n.classList.remove('nav-before','nav-after'));
       a.classList.add(e.clientY<r.top+r.height/2?'nav-before':'nav-after');
     };
     a.ondrop=e=>{
       if(!drag)return;
       e.preventDefault();
+      if(groupOf(a)!==groupOf(drag)){clear();return}
       if(drag!==a){if(a.classList.contains('nav-after'))a.after(drag);else a.before(drag);order(current(),true)}
       clear();
     };
@@ -64,7 +84,7 @@ function arrangeWorkMenu(side, menu) {
       if(!e.altKey||!['ArrowUp','ArrowDown'].includes(e.key))return;
       e.preventDefault();
       const list=current(),i=list.indexOf(a.id.slice(4)),j=i+(e.key==='ArrowUp'?-1:1);
-      if(list[j]){[list[i],list[j]]=[list[j],list[i]];order(list,true);a.focus()}
+      if(groups[groupOf(a)]?.includes(list[j])){[list[i],list[j]]=[list[j],list[i]];order(list,true);a.focus()}
     };
   }
   order(saved,false);

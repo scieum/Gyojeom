@@ -13,6 +13,7 @@
   function show(key) {
     positions.set(active,card.scrollTop);
     active = key;
+    document.querySelector("#sections-save").textContent=key===1||key===2?key+"학기 저장":"저장";
     for (const b of bars.children) b.setAttribute('aria-pressed',String(b.dataset.term===String(key)));
     for (const x of s.subjects) document.getElementById('sec-'+x.id).closest('tbody').hidden = !includes(x);
     s.groups.forEach((g,i)=>{
@@ -20,13 +21,14 @@
     });
     size.value = active === 'all' ? (new Set(Object.values(sizes)).size===1 ? sizes[keys[0]] : '') : sizes[active];
     card.scrollTop = positions.get(key) ?? 0;
+    window.updateSectionTotal();
   }
   for (const k of ['all',...keys]) {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.term = k;
     b.textContent = k==='all' ? '전체' : k ? k+'학기' : '학기 미지정';
-    b.onclick = () => show(k);
+    b.onclick = () => {show(k);window.selectMovingTerm(k);document.querySelector("#sections-save").textContent=k===1||k===2?k+"학기 저장":"저장"};
     bars.append(b);
   }
   size.addEventListener('change',()=>{

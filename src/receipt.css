@@ -1,0 +1,15 @@
+#book-preview article{width:210mm;min-height:296mm;margin:16px auto;background:white;padding:14mm 16mm;color:#171717;font-size:13px;box-sizing:border-box}
+#book-preview section+section{margin-top:10mm;border-top:1px dashed #bbb;padding-top:9mm;position:relative}
+#book-preview section+section:before{content:'자르는 선';position:absolute;top:-9px;left:46%;background:white;padding:0 12px;font-size:11px;color:#888}
+#book-preview h2{font:bold 22px/36px inherit;font-size:22px;font-weight:bold;margin:3px 0 14px}
+#book-preview strong{float:right;color:#405be0;font-size:15px}
+#book-preview section div{display:grid;grid-template-columns:repeat(3,1fr);background:#f7f8fa;padding:10px 16px;color:#606570;font-size:11px}
+#book-preview span b{display:block;font-size:15px;color:#111}
+#book-preview table{width:100%;margin:10px 0;border-collapse:collapse;text-align:left}
+#book-preview :is(th,td){padding:7px 8px;border-bottom:1px solid #eee}
+#book-preview th{border-bottom:2px solid #333;font-size:12px}
+#book-preview tr{break-inside:avoid}
+#book-preview :is(th,td):is(:first-child,:last-child){width:54px;text-align:center}
+#book-preview .ordered,#book-preview p{background:#fff8e6;color:#884200}
+#book-preview p{padding:10px;border-left:3px solid orange}
+#book-preview footer{text-align:right;margin-top:20px;color:#666}

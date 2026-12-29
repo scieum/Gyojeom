@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./updates.css";
+@import "./usage-detail.css";
 @import "./sections.css";
 @import "./curriculum-more.css";
 @source "./index.html";

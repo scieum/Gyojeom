@@ -33,3 +33,8 @@
 .wk-counts .wk-low, .wk-counts .wk-low small { background:#fff4e6; color:#c2410c; }
 #week-teachers button { background:#4263eb; color:white; padding:8px 14px; border-radius:8px; }
 #week-teachers output { margin-right:12px; }
+
+#week-teachers aside{display:flex;gap:12px;align-items:center;margin:12px 0}
+#week-teachers aside select{min-width:170px}
+#week-teachers .wk-counts label button{padding:2px;background:transparent;color:#505768}
+.wk-counts label:only-child{max-width:430px}

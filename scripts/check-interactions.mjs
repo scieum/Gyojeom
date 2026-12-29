@@ -78,7 +78,7 @@ try {
   await page.click('#nav-next');
   await page.click('#blocks-run');
   await see('#blocks-result h2');
-  await page.click('#nav-assign');
+  await page.click('.gyo-title a[href="#/work/assign"]');
   await page.click('#assign-run');
   await see('#assign-unassigned');
   const file = path.join(tmp,'works','2027학년도_3학년.gyojeom');

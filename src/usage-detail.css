@@ -1,0 +1,23 @@
+#usage-detail{margin:auto;width:min(640px,calc(100vw - 36px));max-height:calc(100dvh - 48px);padding:0;background:white;color:#202125;border:1px solid #e5e5e8;border-radius:16px;font-size:13px;box-shadow:0 18px 72px #0002;overflow:auto}
+#usage-detail::backdrop{background:#11121888}
+#usage-detail header,#usage-detail .ud-line{display:flex;align-items:center;gap:9px}
+#usage-detail header{position:sticky;top:0;padding:14px 23px;border-bottom:1px solid #e8e8e9;background:white;z-index:1}
+#usage-detail header div{flex:1}
+#usage-detail h2{font-size:16px;font-weight:600}
+#usage-detail small,#usage-detail output{display:block;color:#70727e;font-size:12px}
+#usage-detail article{margin:18px 23px 12px;border-radius:11px;border:1px solid #e8e8eb;background:#fafafa;padding:13px 16px}
+#usage-detail article strong{font-size:15px;font-weight:500}
+#usage-detail article em{border-radius:20px;background:#e8e8ed;color:#62646e;padding:1px 8px;font-size:12px;font-style:normal}
+#usage-detail button,#usage-detail a{display:inline-grid;place-items:center;color:#70727e;border-radius:6px;width:27px;height:27px}
+#usage-detail button:hover,#usage-detail a:hover{background:#e9e9ee;color:#202125}
+#usage-detail svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#usage-detail button[aria-pressed] svg{width:14px;height:14px}
+#usage-detail button[aria-pressed=true] svg{fill:currentColor;color:#202125}
+#usage-detail .ud-line>:first-child:not(img){margin-right:auto}
+#usage-detail section{margin:12px 0 6px}
+#usage-detail progress{display:block;appearance:none;width:100%;height:6px;margin:2px 0 4px}
+#usage-detail progress::-webkit-progress-bar{background:#e5e5ea;border-radius:6px}
+#usage-detail progress::-webkit-progress-value{background:var(--ud-color);border-radius:6px}
+#usage-detail output{padding:0 23px 16px}
+#usage-detail button:disabled{opacity:.45}
+@media(prefers-reduced-motion:no-preference){#usage-detail[open]{animation:gyo-rise .16s ease-out}}

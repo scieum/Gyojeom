@@ -111,7 +111,7 @@ export function setupSeats(slot,g,ctx){
   const columns=g.columns??5;
   const rows=g.rows??Math.ceil(g.people.length/columns);
   const map=()=>`<article class="ex-map"><h2>${esc(slot.id)} · ${esc(g.name)} · ${esc(g.kind==='별도 고사실'?'별도 고사실':g.course)}</h2><div>교탁</div><table style="--cols:${columns}"><tbody>${Array.from({length:rows},(_,row)=>`<tr>${Array.from({length:columns},(_,col)=>{
-    const i=row*columns+col,s=g.people[i];
+    const i=col*rows+row,s=g.people[i];
     return s?`<td><button type="button" data-desk="${i}" aria-pressed="false">${i+1}번 · ${esc(s.no)}<br><strong>${esc(s.name)}</strong></button></td>`:`<td><div class="ex-vacant">${i+1}번<br>빈자리</div></td>`;
   }).join('')}</tr>`).join('')}</tbody></table></article>`;
   $('ex-detail').insertAdjacentHTML('beforeend',`<div id="ex-seats"><header><h2>좌석 배치도</h2>${button('ex-print-map','배치도 인쇄')}</header>
@@ -119,7 +119,7 @@ export function setupSeats(slot,g,ctx){
       <label>세로 <input type="number" id="ex-rows" min="1" max="99" value="${rows}" required>행</label>
       <strong id="ex-space" role="status"></strong>${button('ex-layout','이 실에 적용',true)}</div>
     <p>적용하면 이 실의 모든 학기와 회차에 같은 좌석 수와 정원을 사용합니다.</p>
-    <p id="ex-swap" role="status">교탁 쪽 왼쪽부터 학번순으로 배치합니다. 학생 두 명을 누르면 자리를 맞바꿉니다.</p>${map()}</div>`);
+    <p id="ex-swap" role="status">학번순으로 왼쪽 열을 교탁 앞에서 뒤까지 채운 뒤 다음 열로 넘어갑니다. 학생 두 명을 누르면 자리를 맞바꿉니다.</p>${map()}</div>`);
   const target={slot:slot.id,to:g.name};
   const width=$('ex-columns'),height=$('ex-rows');
   function showSize(){

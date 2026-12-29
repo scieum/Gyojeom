@@ -111,6 +111,16 @@ try {
   await go(page,'#/work/textbooks/student');
   const pdf=path.join(tmp,'student.pdf');
   await ctx.app.evaluate(({dialog},filePath)=>{dialog.showSaveDialog=async()=>({filePath,canceled:false})},pdf);
+  await page.click('#books-print');
+  await page.locator('#book-preview section').waitFor();
+  assert.equal(await page.locator('#book-preview footer').count(),1);
+  await page.selectOption('#book-preview select',{index:1});
+  await page.screenshot({path:path.join(tmp,'preview.png')});
+  assert.ok(await page.locator('#book-preview section').count()>1);
+  await page.evaluate(()=>window.print=()=>document.body.dataset.printed='yes');
+  await page.click('#book-preview header button:last-child');
+  assert.equal(await page.locator('body').getAttribute('data-printed'),'yes');
+  await page.keyboard.press('Escape');
   await page.click('#books-pdf');
   await page.locator('.student-view output',{hasText:'저장했어요'}).waitFor();
   assert.equal(fs.readFileSync(pdf).subarray(0,4).toString(),'%PDF');
