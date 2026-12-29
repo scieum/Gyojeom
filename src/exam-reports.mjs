@@ -24,8 +24,10 @@ export function setupReports(data,ctx){
   const selected=()=>byKind[kind].find(p=>p.id===(kind==='student'?student.value:kind==='teachers'?'all':day.value));
   function show(){
     const page=selected();
+    const conflict=(kind==='teachers'||kind==='duty')&&staff?.conflicts?.length;
     $('exam-plan').innerHTML=page?article(kind,page):kind==='student'?'해당 학생이 없어요.':'실 배정 현황 아래에서 감독교사를 먼저 배정해 주세요.';
     $('report-one').disabled=$('report-save-one').disabled=!page;
+    if(conflict)$('exam-plan').textContent='연가·복무와 겹치는 감독이 있어요. 감독교사 배정에서 교체한 뒤 출력하세요.';
     $('report-save').disabled=$('report-all').disabled=!byKind[kind].length;
   }
   function find(){

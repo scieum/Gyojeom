@@ -40,6 +40,32 @@
 .ex-tab-rooms .ex-body { flex:1; min-height:0; display:flex; flex-direction:column; }
 .ex-roomtab { flex:1; min-height:0; display:flex; flex-direction:column; }
 .ex-roomtab > .ex-bar { padding:12px 16px 0; margin-bottom:12px; }
+.ex-roomtab > .ex-bar { flex-wrap:wrap; }
+.ex-tab-rooms .gyo-title, .ex-tab-rooms .gyo-title .ml-auto { gap:6px; }
+.ex-room-new { background:#edf2ff; }
+.ex-added { color:#364fc7; font-size:12px; font-weight:600; }
+#ex-room-dialog { width:440px; max-width:calc(100vw - 32px); margin:auto; padding:24px; border:1px solid #e0e0e0; border-radius:14px; color:#141414; background:white; box-shadow:0 12px 40px #0002; }
+#ex-room-dialog::backdrop { background:rgba(20,20,20,.32); }
+#ex-room-dialog h2 { font-size:16px; font-weight:700; }
+#ex-room-dialog p { margin:6px 0 16px; font-size:12px; color:#707070; }
+#ex-room-dialog label { font-size:13px; }
+#ex-room-dialog form > label, .ex-new-fields label { display:grid; gap:6px; min-width:0; }
+.ex-new-fields { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:16px 0; }
+#ex-room-dialog .ex-mode { display:flex; align-items:center; font-size:13px; }
+#ex-room-dialog .ex-mode b { width:64px; }
+#ex-room-dialog .ex-seg label { position:relative; display:flex; align-items:center; height:28px; padding:0 12px; color:#707070; cursor:pointer; border-radius:6px; }
+#ex-room-dialog .ex-seg label:has(:checked) { background:white; color:#141414; font-weight:600; }
+#ex-room-dialog .ex-seg label:has(:focus-visible) { outline:2px solid #4c6ef5; }
+#app #ex-room-dialog .ex-seg input { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer; }
+#app #ex-room-dialog :is(input:not([type=radio]),select) { width:100%; min-width:0; }
+#ex-room-dialog .ex-tools { gap:12px; margin:16px 0 0; }
+#app #ex-room-dialog #new-room-shape input { width:62px; }
+#new-room-total { color:#364fc7; }
+#new-room-count { margin-top:12px; }
+#ex-room-dialog #new-room-error { color:#c92a2a; margin:10px 0 0; }
+#new-room-error:empty { display:none; }
+#ex-room-dialog footer { display:flex; gap:8px; justify-content:flex-end; margin-top:20px; }
+#app #new-room-save { padding:0 16px; height:32px; background:#4c6ef5; color:#fff; border-radius:8px; font-weight:600; }
 .ex-tab-rooms #task-error:not(:empty) { margin:12px 16px 0; }
 .ex-chips { display:flex; gap:8px; }
 .ex-chips button { height:28px; padding:0 8px; border:1px solid #e0e0e0; border-radius:8px; font-size:13px; }
@@ -154,6 +180,20 @@ button.ex-card:hover { border-color:#adadad; }
 .ex-box p { margin:8px 0; color:#707070; font-size:12px; }
 #annual .ex-score,#ex-halls { width:76px; }
 #ex-staff [role=alert] { color:#e03131; }
+#app #ex-staff [aria-invalid=true] { border:1px solid #e03131; color:#c92a2a; background:#fff5f5; }
+#ex-leave header, #ex-staff header { justify-content:flex-start; gap:12px; margin-bottom:12px; }
+#ex-leave header span, #ex-staff header span { font-size:12px; color:#707070; }
+.ex-leave-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(124px,1fr)); gap:12px; }
+.ex-leave-fields label { display:grid; gap:5px; min-width:0; font-size:13px; }
+#app #ex-leave .ex-leave-fields :is(input,select) { width:100%; min-width:0; font-size:13px; padding:0 6px; }
+#ex-leave .ex-scroll { max-height:240px; }
+#ex-leave .ex-tools select:disabled { opacity:.5; }
+#ex-leave .ex-tools { margin:12px 0; }
+#ex-leave .ex-tools label:first-child { margin-right:18px; }
+#ex-leave th, #ex-leave td { padding:8px; white-space:nowrap; font-size:13px; }
+#ex-leave th { background:#f3f3f3; padding:5px 8px; font-size:12px; }
+#ex-leave td:last-child { text-align:right; }
+#ex-leave [data-leave-remove] { border:1px solid #e0e0e0; border-radius:8px; padding:4px 12px; }
 #ex-staff .ex-scroll { max-height:390px; overflow:auto; margin:12px 0; flex:none; }
 #ex-staff :is(td,th) { white-space:nowrap; text-align:center; }
 #ex-staff th { position:sticky; top:0; background:#f3f3f3; }

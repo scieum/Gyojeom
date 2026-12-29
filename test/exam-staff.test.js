@@ -10,6 +10,49 @@ const {attendance}=require('../lib/exam');
 const weights=[3,2,1,1];
 const config={halls:1,excluded:[],avoidSubject:true};
 
+test('전 학년 연가 · 기존 감독표 충돌, 출력 차단, 재배정, 수동 교체 및 삭제',async t=>{
+  const {second,third}=fixture(t,9);
+  const date='2027-05-03';
+  for(const run of [second,third]){
+    await allocate(run,1,1,date);
+    await run('staff',config);
+  }
+  const original=(await second('get')).staff.config.rows;
+  const id=original[0].teacher;
+  const entry={id,kind:'연가',from:date,to:'2027-05-05',first:1,last:12};
+  const saved=(await third('leave',entry)).staff;
+  assert.equal(saved.conflicts[0].grade,2);
+  assert.match(saved.warnings.join(),/2학년.*1교시.*복무/);
+  assert.match((await second('report',{kind:'teachers'})).error,/복무/);
+  assert.deepEqual((await second('get')).staff.config.rows,original);
+  assert.match((await second('leave',entry)).error,/겹칩니다/);
+  const fresh=(await second('staff',config)).staff;
+  assert.equal(fresh.published.length,8);
+  assert.ok(fresh.published.every(j=>j.teacher!==id));
+  assert.match((await second('manual',{index:0,teacher:id})).error,/불가/);
+  await third('leave',{remove:saved.leave[0].key});
+  assert.equal((await second('manual',{index:0,teacher:id})).staff.config.rows[0].teacher,id);
+});
+
+test('특정 교시 출장과 하루 연가로 감독이 한 명 부족하면 이전 표를 보존한다',async t=>{
+  const {second}=fixture(t,5);
+  const date='2027-05-03';
+  await allocate(second,1,1,date);
+  const entry={kind:'출장',id:'t0',from:date,to:date,first:2,last:3};
+  for(const bad of [{first:0},{last:13},{first:4},{from:'2027-02-29'},{to:'2027-05-02'},{id:'없는교사'}])
+    assert.ok((await second('leave',{...entry,...bad})).error);
+  await second('leave',entry);
+  assert.deepEqual((await second('get')).staff.unavailable,[]);
+  await second('leave',{...entry,first:1,last:1});
+  const rows=(await second('staff',config)).staff.config.rows;
+  assert.ok(rows.every(j=>j.teacher!=='t0'));
+  await second('leave',{...entry,id:'t1',kind:'연가',first:1,last:12});
+  assert.match((await second('staff',config)).error,/부족/);
+  assert.deepEqual((await second('get')).staff.config.rows,rows);
+  await allocate(second,1,2,'2027-05-04');
+  assert.deepEqual((await second('get')).staff.unavailable,[]);
+});
+
 function fixture(t,n=8){
   const dir=fs.mkdtempSync(require('node:path').join(os.tmpdir(),'exam-staff-'));
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
@@ -107,6 +150,31 @@ test('먼저 배정된 교사를 옮겨야 하는 제약에서도 가능한 조�
   const teachers=[{id:1},{id:2}];
   assign(rows,teachers,weights,(t,j)=>j.role===0||t.id===1,new Map([[1,0],[2,3]]));
   assert.deepEqual(rows.map(j=>j.teacher),[2,1]);
+});
+
+test('고사실 추가는 두 학기 배정과 감독을 보존하고 새 실에 학생을 옮기면 감독을 다시 확인한다',async t=>{
+  const {second}=fixture(t);
+  const saved=[];
+  for(const term of [1,2]){
+    await allocate(second,term,1,term===1?'2027-04-27':'2027-10-01');
+    saved.push(await second('staff',config));
+  }
+  const room={name:'시청각실',kind:'고사실',capacity:28,columns:4,rows:7,location:'본관 3층'};
+  for(const bad of [{name:' 가 '},{name:' '},{name:'a,b'},{capacity:0},{capacity:27},{columns:13,capacity:91}])
+    assert.ok((await second('room-add',{...room,...bad})).error);
+  const added=await second('room-add',room);
+  assert.equal(added.rooms.length,3);
+  assert.deepEqual(added.rooms.at(-1),room);
+  assert.deepEqual(added.slots,saved[1].slots);
+  assert.deepEqual(added.staff.config.rows,saved[1].staff.config.rows);
+  const first=await second('rooms',{term:1,rooms:added.rooms});
+  assert.deepEqual(first.slots,saved[0].slots);
+  assert.deepEqual(first.staff.config.rows,saved[0].staff.config.rows);
+  const slot=first.slots[0];
+  const moved=await second('group',{slot:slot.id,from:'가',to:room.name,ids:[slot.groups[0].people[0].id]});
+  assert.equal(moved.slots[0].groups.find(g=>g.name===room.name).people.length,1);
+  assert.equal(moved.staff.stale,true);
+  assert.equal((await second('staff',config)).staff.config.rows.length,6);
 });
 
 test('4열 7행 적용은 다른 회차의 실과 감독표를 유지하고 다른 회차 좌석이 부족하면 취소된다',async t=>{

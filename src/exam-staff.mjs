@@ -1,3 +1,4 @@
+import {setupLeave} from './exam-leave.mjs';
 export function setupStaff(data,{esc,$,on,button,table,run,printPages,action}){
   const {staff,slots,grade,round,term}=data;
   if(!staff)return;
@@ -38,6 +39,7 @@ export function setupStaff(data,{esc,$,on,button,table,run,printPages,action}){
     if($('ex-assign'))$('ex-assign').disabled=dirty||separate===null||!teachers.length;
     if($('ex-totals'))$('ex-totals').hidden=dirty;
   },'input');
+  setupLeave(data,{esc,$,button,table,run,action});
   if(!slots.length)return;
   $('ex-staff-box').insertAdjacentHTML('beforeend',`<section class="ex-box" id="ex-staff"><header><h2>감독교사 배정</h2><span>${label}</span></header>
     ${warnings.length?`<p role="alert">${esc(warnings.join(' '))}</p>`:''}
@@ -52,6 +54,7 @@ export function setupStaff(data,{esc,$,on,button,table,run,printPages,action}){
     ${rows.length&&!stale?`<p>교사를 바꾸면 바로 저장합니다. 같은 교시에 이미 배정된 교사를 선택하면 두 사람의 역할을 맞바꿉니다.</p><div class="ex-scroll" id="ex-duty-table">${staffTable(true)}</div>`:''}
     ${summary}</section>`);
   $('ex-assign').disabled=separate===null||!teachers.length;
+  if(staff.conflicts.length)$('ex-print-staff')?.remove();
   on('ex-assign',()=>{
     if(!$('ex-halls').reportValidity())return;
     const excluded=[...$('ex-staff').querySelectorAll('[data-off]:checked')].map(el=>({id:teachers[+el.dataset.off].id,slot:slots[+el.dataset.index].id}));
@@ -60,6 +63,13 @@ export function setupStaff(data,{esc,$,on,button,table,run,printPages,action}){
   for(const el of $('ex-staff').querySelectorAll('[data-staff]')){
     const index=+el.dataset.staff;
     el.value=rows[index].teacher;
+    for(const option of el.options){
+      if(staff.unavailable.some(([slot,id])=>slot===rows[index].slot&&id===option.value)){
+        option.disabled=true;
+        option.textContent+=' (복무)';
+        if(option.selected)el.setAttribute('aria-invalid','true');
+      }
+    }
     el.onchange=()=>{
       const teacher=el.value;
       el.value=rows[index].teacher;

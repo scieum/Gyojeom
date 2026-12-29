@@ -8,6 +8,27 @@ const { applySections } = require('../lib/sections');
 const s = require('../lib/schedule');
 const { makeEnrollXlsx } = require('../scripts/fixtures');
 
+for (const [size, sections] of [[24, 1], [300, 5]]) {
+  test('서로 겹치지 않는 선택 과목 쌍을 찾아 정원이 딱 맞는 '+size+'명 전원 배정', () => {
+    const doc = { subject: [], enrollment: [], section: [], block_group: [{ group:'선택', blocks:6 }] };
+    for (let id=1; id<=12; id++) {
+      doc.subject.push({ id, name:'과목'+id, group:'선택' });
+      for (let j=0; j<sections; j++) doc.section.push({
+        id:doc.section.length+1, subject_id:id, index:j+1, max_size:size/(2*sections),
+      });
+    }
+    for (let i=0; i<size; i++) for (let pair=0; pair<6; pair++) {
+      const pick = ((Math.floor(i/2)*37 >> pair) & 1) ^ (i%2);
+      doc.enrollment.push({ student_no:String(10101+i), subject_id:2*pair+1+pick });
+    }
+    s.placeBlocks(doc);
+    s.assignStudents(doc);
+    assert.equal(doc.assignment.length, size*6);
+    assert.ok(doc.assignment.every(a=>a.section_id!=null));
+    for (const x of doc.section) assert.equal(doc.assignment.filter(a=>a.section_id===x.id).length,x.max_size);
+  });
+}
+
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gyojeom-schedule-'));
 
 async function fixtureDoc(blocks = ['6', '6'], secs = '2') {

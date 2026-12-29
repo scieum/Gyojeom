@@ -1,5 +1,6 @@
 import {setupReports} from './exam-reports.mjs';
 import {setupStaff,setupSeats} from './exam-staff.mjs';
+import {setupRoomAdd} from './exam-room-add.mjs';
 import { planRooms } from '../lib/exam-rooms.mjs';
 
 // 피그마 '고사' 시안: 기간 · 고사실 · 시간표 · 고사실 배정 · 출석부 탭. 한 번 그리고 지금 탭만 보인다 (다른 탭 칸은 숨김)
@@ -64,9 +65,9 @@ function initPlanner({data,$,esc,button,readRooms,addDate,refresh,dayList,times,
     const existing=new Set(readRooms().map(r=>r.name));
     if(importing){
       const chosen=list.filter((name,i)=>$('ex-pick').children[i].firstChild.checked&&!existing.has(name));
-      if(!chosen.length){$('ex-feedback').textContent='새로 추가할 실을 선택하세요. 이미 등록한 실은 제외합니다.';return;}
+      if(!chosen.length){$('ex-feedback').textContent='새로 더할 실을 선택하세요. 이미 등록한 실은 제외합니다.';return;}
       area.value=[area.value.trim(),...chosen.map(n=>n+', '+size)].filter(Boolean).join('\n');
-      $('ex-feedback').textContent=chosen.length+'실을 추가했어요. 실 목록을 저장하세요.';
+      $('ex-feedback').textContent=chosen.length+'실을 더했어요. 실 목록을 저장하세요.';
     }else{
       // 이름과 위치는 두고 크기만 바꾼다
       area.value=area.value.split('\n').filter(l=>l.trim()).map(l=>{const [n,,...rest]=l.split(',');return [n.trim(),size,...rest.map(x=>x.trim())].join(', ');}).join('\n');
@@ -255,7 +256,7 @@ export function renderExam(data,opts) {
   const seg=(attrs,items)=>`<div class="ex-seg">${items.map(([label,attr,on])=>`<button type="button" ${attr} aria-pressed="${on}">${label}</button>`).join('')}</div>`;
   const header={
     period:['',button('ex-next','다음: 고사실',true)],
-    rooms:[`자리 ${seats[0]}석`,button('ex-room-add','+ 고사실 더하기')+button('ex-next','다음: 시험 시간표',true)],
+    rooms:[`자리 ${seats[0]}석`,button('ex-room-list-edit','목록 편집')+button('ex-room-add','+ 고사실 더하기')+button('ex-next','다음: 시험 시간표',true)],
     schedule:['<span id="ex-clashes" class="ex-warn"></span>',button('allocate','다음: 고사실 배정',true)],
     assign:['<span id="ex-slot-status"></span>',(slots.length?button('ex-cancel-move','취소')+button('ex-redo','다시 나누기'):'')+button('ex-next','다음: 출석부',true)],
     roster:!slots.length?['','']:rosterMode==='print'?['<span id="ex-print-count"></span>',button('ex-pdf-many','PDF로 저장')+button('ex-print-many','모두 인쇄',true)]:
@@ -304,7 +305,7 @@ export function renderExam(data,opts) {
           <label>세로 <input type="number" id="ex-height" value="7" min="1" max="99" required>행</label>
           <strong id="ex-size"></strong>
           <label id="ex-cap-label">정원 <input type="number" id="ex-cap" value="25" min="1" max="999" required> 명</label>
-          ${button('ex-import','선택한 실 추가')}${button('ex-bulk','선택한 용도에 일괄 적용')}</div>
+          ${button('ex-import','선택한 실 더하기')}${button('ex-bulk','선택한 용도에 일괄 적용')}</div>
           <p id="ex-feedback" role="status">${esc(data.roomWarnings.join(' '))}</p>
         </fieldset>
         <div class="ex-rooms">${lists.map((list,i)=>`<label>${kinds[i]}<textarea id="room${i}" rows="4" placeholder="${kinds[i]}1, 25&#10;${kinds[i]}2, 25">${esc(list.map(roomLine).join('\n'))}</textarea></label>`).join('')}</div>
@@ -384,7 +385,8 @@ export function renderExam(data,opts) {
     for(const row of $('ex-room-rows').querySelectorAll('[data-room-kind]'))row.hidden=el.dataset.roomFilter!=='전체'&&row.dataset.roomKind!==el.dataset.roomFilter;
   };
   const openEditor=()=>{$('ex-room-edit').hidden=false;$('ex-room-edit').scrollIntoView({block:'start'});};
-  if($('ex-room-add'))$('ex-room-add').onclick=openEditor;
+  on('ex-room-list-edit',openEditor);
+  if(tab==='rooms')setupRoomAdd({$,button,rooms,run,action});
   for(const row of $('ex-room-rows').querySelectorAll('tr'))row.onclick=openEditor;
   const readRooms=()=>lists.flatMap((_,i)=>$('room'+i).value.split('\n').filter(l=>l.trim()).map(l=>{
     const [name,n,...rest]=l.split(',');
@@ -434,6 +436,7 @@ export function renderExam(data,opts) {
     $('annual').disabled=dirty||roomDirty;
     for(const el of segments)el.disabled=dirty||roomDirty;
     $('save-rooms').disabled=!roomDirty;
+    dis('ex-room-add',dirty||roomDirty);
     $('ex-undo-dates').hidden=!dirty;
     $('ex-undo-rooms').hidden=!roomDirty;
     $('save-dates').disabled=roomDirty||!dirty;
@@ -493,6 +496,7 @@ export function renderExam(data,opts) {
   if(moved)pick.slot=Math.max(0,slots.findIndex(s=>s.id===moved.slot));
   pick.slot=Math.min(pick.slot,slots.length-1);
   const supervisor=(slot,g)=>{
+    if(data.staff?.conflicts?.some(x=>x.grade===grade&&x.slot===slot.id))return '';
     const rows=data.staff?.config?.rows??[];
     const j=rows.filter(r=>r.slot===slot.id&&r.room===g.name).sort((a,b)=>a.role-b.role)[0];
     return j?data.staff.teachers.find(t=>t.id===j.teacher)?.name??'':'';

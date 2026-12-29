@@ -29,6 +29,7 @@
     "check:s48": "node --test --test-name-pattern=S48 test/school.test.js",
     "check:s49": "node --test --test-name-pattern=S49 test/school.test.js",
     "check:school": "npm run css && node scripts/check-school.mjs",
+    "check:school-scale": "node scripts/check-school-scale.cjs 10 && node scripts/check-school-scale.cjs 1 && node scripts/check-school-scale.cjs 3 && node scripts/check-school-scale.cjs 5",
     "check:s1": "npm run css && node scripts/check-s1.mjs",
     "check:s2": "npm run css && node scripts/check-s2.mjs",
     "check:s3": "npm run css && node scripts/check-s3.mjs",
