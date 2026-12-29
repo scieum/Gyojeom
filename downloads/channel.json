@@ -1,4 +1,4 @@
 {
-  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.6.3\",\"bytes\":120493807,\"sha256\":\"8da6fdef6281aa10ae19d9fd47da9ce5d975b67a9c3a5cf79cc016c0606f0946\",\"notes\":\"업데이트 안내를 교점 화면 안의 창으로 바꾸고 주요 업데이트 내용을 목록으로 보여 줘요\\n진급반 성취도 환산표에 기본값이 들어가요 (9등급제는 엑셀 매크로 값, 5등급제는 A~E)\\n편제표가 없을 때 앞뒤 입학년도 편제표를 골라 복사할 수 있어요\\n성적 파일 학년이 작업과 다르면 어느 작업에 올릴지 알려 줘요\\n고사실 교실 불러오기와 학점 기준 표를 더 간단하게 정리했어요\"}",
-  "signature": "05v8BNtcz/QB/gs520g2tZu7sizEkTsZYOm9O65jn7oEsSKqZbuqmPP60Hs97610steBnB4O8nYCtkn5awkdBQ=="
+  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.6.4\",\"bytes\":120555711,\"sha256\":\"a6854f34f1f257fd9dbc00b236ad3b55f75da5101f9ad5198ea0bee1beae3dab\",\"notes\":\"수강신청 결과를 1학기·2학기로 나눠 올리고 두 학기를 나란히 볼 수 있어요. 학생과목선택 내역 양식도 파일 하나로 읽어요. 자율고·특목고·특성화고·마이스터고 필수 이수 학점으로 점검하고, 2022 개정 전문 교과 과목을 쓸 수 있어요.\"}",
+  "signature": "MLqP3CjTFSeNvB051gI2xkrWi1eyJvF8iseKJwf3iradQlYx7Eplw5E2cV1sVo+zgFS9sfB92wU2u4e1+nR1Dw=="
 }
