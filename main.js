@@ -1001,6 +1001,7 @@ let pickedPdf = null;
 handle('ai:ask', (event, text, opts) => ai().ask(String(text), opts?.pdf && pickedPdf ? { attach: pickedPdf } : {}));
 handle('ai:ping', (event, key) => ai().ping(key));
 handle('ai:usage', () => ai().usage());
+handle('ai:refresh', () => ai().refresh());
 // 다른 양식 편제표 읽기: 파일 고르기 → 보낼 글 → (화면이 AI에 보냄) → 초안 → 과목표에 저장. 초안은 저장 전까지 여기에만 둔다
 const drafts = new Map();
 handle('curriculum:ai-file', async (event) => {

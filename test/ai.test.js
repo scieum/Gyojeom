@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createAi, loggedIn, codexUsage } = require('../lib/ai');
+const { createAi, loggedIn, codexUsage, claudeUsage, codexLimits } = require('../lib/ai');
 
 const tmp = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ai-')), 'ai.json');
 
@@ -101,4 +101,19 @@ test('PDF 붙이기: Claude만, 그 파일 하나만 든 폴더에서 읽기만'
   assert.equal(seen.length, 1);
   assert.equal(seen[0].args[seen[0].args.indexOf('--tools') + 1], 'Read');
   assert.deepEqual(seen[0].files, ['편제표.pdf']);
+});
+
+test('사용량 새로 받기: Claude /usage 글과 Codex 사용량 읽기 답을 읽는다 (AI를 부르지 않는 방법)', () => {
+  const now = new Date(2026, 11, 29, 13, 0);
+  const text = 'You are currently using your subscription\n\nCurrent session: 5% used · resets Dec 29, 5:50pm (Asia/Seoul)\nCurrent week (all models): 31% used · resets Jan 3, 2027, 11am (Asia/Seoul)\nCurrent week (Fable): 0% used · resets Jan 3, 2027, 11am (Asia/Seoul)';
+  const r = claudeUsage(JSON.stringify({ result: text }), now);
+  assert.deepEqual(r.usage.map((w) => [w.win, w.pct]), [['5h', 5], ['wk', 31]]);
+  assert.equal(new Date(r.usage[0].resetsAt * 1000).getHours(), 17);
+  assert.equal(new Date(r.usage[1].resetsAt * 1000).getFullYear(), 2027);
+  assert.equal(new Date(claudeUsage(JSON.stringify({ result: 'Current session: 100% used · resets Jan 2, 9am' }), now).usage[0].resetsAt * 1000).getFullYear(), 2027); // 해 넘김
+  assert.equal(claudeUsage(JSON.stringify({ result: 'Current session: 100% used · resets Jan 2, 9am' }), now).limit, true);
+  assert.deepEqual(claudeUsage('not json'), { usage: null, limit: false });
+  const codex = ['{"id":1,"result":{}}', JSON.stringify({ id: 2, result: { rateLimits: { primary: { usedPercent: 5, windowDurationMins: 10080, resetsAt: 9 }, secondary: { usedPercent: 40, windowDurationMins: 300, resetsAt: 3 }, rateLimitReachedType: null } } })].join('\n');
+  assert.deepEqual(codexLimits(codex), { usage: [{ win: 'wk', pct: 5, resetsAt: 9 }, { win: '5h', pct: 40, resetsAt: 3 }], limit: false });
+  assert.deepEqual(codexLimits(''), { usage: null, limit: false });
 });

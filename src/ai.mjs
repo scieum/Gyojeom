@@ -97,8 +97,12 @@ async function resetTimes() {
     return [u.key, wins[0] ? spoken(wins[0].resetsAt) : ''];
   }));
 }
-export async function meter() {
-  const list = await window.gyojeom.ai('usage');
+// 다른 곳에서 쓴 양까지 맞추려고, 켤 때·창으로 돌아올 때·5분마다 지금 숫자를 새로 받는다 (AI를 부르지 않아 사용량이 줄지 않음)
+let lastRefresh = 0;
+window.addEventListener('focus', () => meter());
+setInterval(() => meter(), 5 * 60 * 1000);
+export async function meter({ fresh } = {}) {
+  const list = (await window.gyojeom.ai('usage')).map?.((u) => ({ ...u, windows: (u.windows ?? []).map((w) => (w.resetsAt && w.resetsAt * 1000 < Date.now() ? { ...w, pct: null, resetsAt: null } : w)) })) ?? []; // 다시 찬 창의 예전 숫자는 '–'
   let box = document.getElementById('ai-meter');
   const on = Array.isArray(list) && list.length > 0;
   if (location.hash !== '#/settings/ai') {
@@ -115,7 +119,7 @@ export async function meter() {
   const parts = list.map((u) => {
     const [src, name] = LOGO[u.key];
     const wins = u.windows.length ? u.windows : [{ win: '', pct: null }];
-    const tip = `${name} 구독 사용량${u.limit ? ' · 한도 다 참' : ''} — ${u.windows.map((w) => `${WIN[w.win]} ${w.pct}%${w.resetsAt ? ` (${clock(w.resetsAt)}에 다시 차요)` : ''}`).join(', ') || '아직 몰라요'}${u.at ? ` · ${new Date(u.at).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })} 기준` : ''}`;
+    const tip = `${name} 구독 사용량${u.limit ? ' · 한도 다 참' : ''} — ${u.windows.map((w) => `${WIN[w.win]} ${w.pct ?? '–'}%${w.resetsAt ? ` (${clock(w.resetsAt)}에 다시 차요)` : ''}`).join(', ') || '아직 몰라요'}${u.at ? ` · ${new Date(u.at).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })} 기준` : ''}`;
     return `<span class="flex items-center gap-1.5" title="${tip}" aria-label="${tip}"><img src="${src}" alt="" width="14" height="14">${wins.map((w) => {
       const pct = w.pct ?? 0;
       const fill = u.limit || pct >= 100 ? 'bg-[#e03131]' : pct >= 80 ? 'bg-[#f59f00]' : 'bg-[#a0a0a0]';
@@ -125,6 +129,10 @@ export async function meter() {
   });
   box.innerHTML = parts.join('');
   for (const bar of box.querySelectorAll('[data-pct]')) bar.style.width = `${bar.dataset.pct}%`; // 보안 규칙상 style 글은 못 써서 코드로 넣는다
+  if (fresh || Date.now() - lastRefresh < 60 * 1000) return;
+  lastRefresh = Date.now();
+  try { await window.gyojeom.ai('refresh'); } catch { return; } // 못 받으면 지금 숫자 그대로
+  meter({ fresh: true });
 }
 
 // ── AI 기능 공통 (피그마 'AI 기능 (12-29)', 12-29 승인) ──

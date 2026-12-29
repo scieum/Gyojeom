@@ -6,7 +6,7 @@ contextBridge.exposeInMainWorld('gyojeom', {
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   appVersion: () => ipcRenderer.invoke('app:version'),
   openDetails: () => ipcRenderer.invoke('app:openDetails'),
-  ai: (action, ...args) => ipcRenderer.invoke(`ai:${action}`, ...args), // status · set · login · cancel · install · ask · ping · usage
+  ai: (action, ...args) => ipcRenderer.invoke(`ai:${action}`, ...args), // status · set · login · cancel · install · ask · ping · usage · refresh
   curriculumAi: (action, ...args) => ipcRenderer.invoke(`curriculum:ai-${action}`, ...args), // file · prompt · draft · discard · save
   backup: (file, action, index) => ipcRenderer.invoke('work:backup', file, action, index),
   versions: (file, action, arg) => ipcRenderer.invoke('work:versions', file, action, arg), // list · diff · save · restore
