@@ -22,3 +22,14 @@
 #week-tip strong{display:block;border-bottom:1px solid #eee;margin-bottom:6px;padding-bottom:8px}
 #week-tip div{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
 #week-tip span{white-space:nowrap;color:#707070}
+#week-grid th select { margin-left:6px; max-width:80px; }
+#week-grid .wk-end { cursor:default; color:#707070; background:repeating-linear-gradient(-45deg,#fafafa 0 6px,#f1f2f4 6px 8px); }
+#week-teachers { margin:20px 0; padding:18px 0; border-top:1px solid #ddd; }
+#week-teachers p { color:#707070; font-size:13px; margin:5px 0 14px; }
+.wk-counts { display:grid; grid-template-columns:repeat(auto-fit,minmax(274px,1fr)); gap:8px; margin-bottom:12px; }
+.wk-counts label { display:flex; align-items:center; gap:8px; background:#f8f9fa; border-radius:8px; padding:10px; }
+.wk-counts small { margin-left:auto; color:#707070; white-space:nowrap; }
+#app .wk-counts input[type=number] { width:64px; padding:4px 6px; background:white; }
+.wk-counts .wk-low, .wk-counts .wk-low small { background:#fff4e6; color:#c2410c; }
+#week-teachers button { background:#4263eb; color:white; padding:8px 14px; border-radius:8px; }
+#week-teachers output { margin-right:12px; }

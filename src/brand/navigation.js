@@ -22,3 +22,50 @@ const navIcon = (() => {
   };
   return key => `<svg class="gyo-nav-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`;
 })();
+
+function arrangeWorkMenu(side, menu) {
+  const key='gyojeom.workMenu.v1';
+  const original=['students','sections','assign','curriculum','promote','timetable','textbooks','export','exam'];
+  const nodes=menu.map(m=>side.querySelector('#nav-'+m.key)).filter(Boolean);
+  const divider=nodes.at(-1).nextElementSibling;
+  const reset=document.createElement('button');
+  reset.id='nav-reset';reset.textContent='기본 순서로';divider.before(reset);
+  let saved=[];
+  try { const a=JSON.parse(localStorage.getItem(key)); if(Array.isArray(a)) saved=a; } catch {}
+  let drag;
+  function order(keys,persist){
+    const list=[...new Set([...keys,...original,...menu.map(m=>m.key)])].filter(k=>nodes.some(n=>n.id==='nav-'+k));
+    for(const k of list)reset.before(nodes.find(n=>n.id==='nav-'+k));
+    reset.hidden=list.join()===original.join();
+    if(persist)try{localStorage.setItem(key,JSON.stringify(list))}catch{}
+  }
+  const current=()=>[...side.children].filter(n=>nodes.includes(n)).map(n=>n.id.slice(4));
+  reset.onclick=()=>order([],true);
+  function clear(){nodes.forEach(n=>n.classList.remove('nav-before','nav-after'));drag=null}
+  for(const a of nodes){
+    a.draggable=true;
+    a.title='끌어서 이동 · Alt + ↑ / ↓';
+    a.ondragstart=e=>{drag=a;e.dataTransfer.setData('text/plain',a.id);e.dataTransfer.effectAllowed='move'};
+    a.ondragover=e=>{
+      if(!drag)return;
+      e.preventDefault();
+      const r=a.getBoundingClientRect();
+      nodes.forEach(n=>n.classList.remove('nav-before','nav-after'));
+      a.classList.add(e.clientY<r.top+r.height/2?'nav-before':'nav-after');
+    };
+    a.ondrop=e=>{
+      if(!drag)return;
+      e.preventDefault();
+      if(drag!==a){if(a.classList.contains('nav-after'))a.after(drag);else a.before(drag);order(current(),true)}
+      clear();
+    };
+    a.ondragend=clear;
+    a.onkeydown=e=>{
+      if(!e.altKey||!['ArrowUp','ArrowDown'].includes(e.key))return;
+      e.preventDefault();
+      const list=current(),i=list.indexOf(a.id.slice(4)),j=i+(e.key==='ArrowUp'?-1:1);
+      if(list[j]){[list[i],list[j]]=[list[j],list[i]];order(list,true);a.focus()}
+    };
+  }
+  order(saved,false);
+}

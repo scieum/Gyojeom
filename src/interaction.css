@@ -81,3 +81,30 @@ button:not(:disabled),summary,select:not(:disabled) { cursor:pointer }
 @keyframes gj-open { from { opacity:.35; transform:translateY(4px) } }
 @keyframes gj-show { from { opacity:0 } }
 @keyframes gj-toast { 0%,100% { opacity:0; translate:0 5px } 6%,92% { opacity:1; translate:0 0 } }
+
+/* 넓은 표는 표 영역 안에서 스크롤한다. */
+#app .wide-table-scroll, #app .book-scroll { overflow:auto; min-width:0; max-width:100%; scrollbar-width:auto; scrollbar-color:#a5adba #f1f3f5; }
+#app .wide-table-scroll { max-height:70vh; }
+#app .book-scroll { flex:1; min-height:0; border:1px solid #dee2e6; }
+#app .book-list { height:calc(100vh - 125px); display:flex; flex-direction:column; min-width:0; }
+#app #textbook-classes { max-height:84px; overflow:auto; flex-shrink:0; }
+#app #textbook-table { border-collapse:separate; border-spacing:0; min-width:100%; width:max-content; }
+#textbook-table thead { position:sticky; top:0; z-index:4; background:white; }
+#textbook-table tr>* { background-color:inherit; }
+#textbook-table tbody tr:not(:first-child) { background:white; }
+#textbook-table tbody tr:hover { background:#edf2ff; }
+#textbook-table tr>*:first-child, #textbook-table tr:not(:first-child)>*:nth-child(2), #textbook-table tr:not(:first-child)>*:nth-child(3) { position:sticky; left:0; z-index:2; }
+#textbook-table tr:not(:first-child)>*:first-child { min-width:60px; max-width:60px; }
+#textbook-table tr:not(:first-child)>*:nth-child(2) { left:60px; min-width:92px; max-width:92px; }
+#textbook-table tr:not(:first-child)>*:nth-child(3) { left:152px; min-width:100px; max-width:100px; box-shadow:1px 0 #dee2e6; }
+#textbook-table thead tr:first-child { background:#e6e6e6; }
+#textbook-table thead tr:first-child th:first-child { position:static; }
+#app .student-view { display:grid; grid-template-columns:200px minmax(0,1fr); min-height:0; flex:1; }
+.student-view aside,.student-view article { overflow:auto; padding:16px; }
+.student-view aside button { display:block; width:100%; text-align:left; padding:8px; border-radius:6px; }
+.student-view aside button[aria-pressed=true] { background:#edf2ff; color:#3456bd; }
+.student-view table { width:100%; margin-top:16px; text-align:left; }
+.student-view td { border-bottom:1px solid #eee; }
+.student-view aside input { width:100%; margin-bottom:10px; }
+#app .gyo-scroll-visible { scrollbar-width:auto; scrollbar-color:#a5adba #f1f3f5; }
+#app .gyo-scroll-visible::-webkit-scrollbar, #app .wide-table-scroll::-webkit-scrollbar { height:13px; width:13px; }

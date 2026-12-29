@@ -129,3 +129,30 @@ const ui = (() => {
   }
   return { home, welcome, sidebar, nextPage, flash, saved };
 })();
+
+// 실제 폭을 넘긴 표만 스크롤 대상으로 삼는다. 기존 스크롤 영역은 그대로 사용한다.
+(()=>{
+  const app=document.getElementById('app');
+  let queued=false;
+  function scan(){
+    queued=false;
+    for(const t of app.querySelectorAll('table')){
+      const host=t.parentElement;
+      if(!t.offsetWidth || t.offsetWidth<=host.clientWidth+2 || t.closest('.wide-table-scroll,.book-scroll,dialog,.tt-print') || host.clientWidth===0)continue;
+      if(['scroll','auto'].includes(getComputedStyle(host).overflowX)){
+        host.classList.add('gyo-scroll-visible');
+        continue;
+      }
+      if(host.children.length===1)host.classList.add('wide-table-scroll');
+      else if(host===app || !host.closest('table')){
+        const wrap=document.createElement('div');
+        wrap.className='wide-table-scroll';wrap.tabIndex=0;
+        t.before(wrap);wrap.append(t);
+      }
+    }
+  }
+  function queue(){if(!queued){queued=true;requestAnimationFrame(scan)}}
+  new MutationObserver(queue).observe(app,{childList:true,subtree:true});
+  window.addEventListener('resize',queue);
+  queue();
+})();

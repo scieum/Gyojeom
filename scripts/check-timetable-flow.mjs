@@ -105,6 +105,14 @@ try {
   assert.ok(mobile >= 20, `이동반 칸 ${mobile}개`);
   assert.ok(own >= 24, `수업 칸 ${own}개`);
   ok(`5: 학생별 시간표 (${first}) — 수업 ${own}칸 중 이동반 ${mobile}칸`);
+  for(const [selector,ext] of [['#tt-one-pdf','pdf'],['#tt-all-xlsx','xlsx']]){
+    const dest=path.join(tmp,'student.'+ext);
+    await ctx.app.evaluate(({dialog},filePath)=>{dialog.showSaveDialog=async()=>({filePath,canceled:false})},dest);
+    await page.click(selector);
+    for(let i=0;i<150&&(!fs.existsSync(dest)||fs.statSync(dest).size<500);i++)await page.waitForTimeout(100);
+    assert.equal(fs.readFileSync(dest).subarray(0,2).toString(),ext==='pdf'?'%P':'PK');
+  }
+  ok('6: 학생 개인 PDF와 전체 시간표 엑셀');
   console.log(`\n처음부터 끝까지 확인 통과. 화면 캡처: ${path.join(tmp, 'flow-student.png')}`);
 } finally {
   await ctx.app.close();

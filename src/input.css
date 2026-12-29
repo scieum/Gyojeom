@@ -62,7 +62,7 @@ body.ai-meter-on .gyo-full { height: calc(100vh - 46px); }
 #app .gyo-grid tr { border: 0; }
 #app .gyo-grid tr.area-start > td { border-top: 2px solid #e0e0e0; } /* 학교 지정과 학생 선택 사이 (158:7728) */
 #app .special-jump.special-on { background: #f3f3f3; border-color: #f3f3f3; font-weight: 600; }
-#curriculum-scroll::-webkit-scrollbar { width: 0; } /* 시안처럼 스크롤 막대를 숨긴다 (휠·끌기로 움직임) */
+#curriculum-scroll { scrollbar-width: thin; }
 .gyo-box { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 8px; background: #f0f0f0; font-size: 13px; }
 #app input.gyo-cell-input:not([type=radio]):not([type=checkbox]) { display: block; width: 100%; min-height: 28px; padding: 0; background: transparent; border-radius: 8px; font-size: 13px; }
 /* 피그마 '과목 고치는 중' 파란 줄: 위 8 · 이름 17 · 고르기 칸 32 · 아래 12 + 선 1 = 70 */
@@ -144,9 +144,14 @@ body.ai-meter-on .gyo-full { height: calc(100vh - 46px); }
 #curriculum-table tr.subj-row:hover > td:not([rowspan]) { background: #f5f7ff; }
 #curriculum-table tr.subj-row:hover .row-tools button { color: #707070; }
 #curriculum-table .row-tools button:hover { color: #141414; }
-@container (min-width: 900px) { #curriculum-table col.cur-subj { width: 280px; } #curriculum-table col.cur-sem { width: 72px; } #curriculum-table col.cur-tail { width: auto; } }
-.cur-foot { container-type: inline-size; }
-@container (min-width: 900px) { .cur-foot > span:first-child { flex: 0 0 604px; } .cur-foot .sem-total, .cur-foot .cm-cca-cell { width: 64px; } .cur-foot input.cca-total { margin: 0 auto; } } /* 아래 두 줄 숫자를 표의 학기 칸 아래에 (구분~학점 칸 합 604) */
+/* 읽기 화면과 같은 열 비율로 넓은 창에서도 여섯 학기와 합계 정렬 */
+#curriculum-table col.cur-subj { width: 186px; }
+#curriculum-table .row-tools { opacity: 0; }
+#curriculum-table tr:hover .row-tools, #curriculum-table tr:focus-within .row-tools { opacity: 1; }
+@media (hover: none) { #curriculum-table .row-tools { opacity: 1; } }
+#app .cur-foot { padding-right: calc(100% * 12 / 810); }
+#app .cur-foot .sem-total, #app .cur-foot .cm-cca-cell { flex: 0 0 calc(100% * 48 / 798); margin: 0; }
+#app .cur-foot input.cca-total { margin: 0 auto; }
 .gyo-gcard { container-type: inline-size; }
 @container (min-width: 480px) { .gyo-gtable th.g-dept { width: 136px; } } /* '제2외국어/한문'이 한 줄에 */
 .gyo-gcard[data-open] { cursor: pointer; }

@@ -33,7 +33,11 @@ export async function openTextbook(ctx, hash) {
     return;
   }
 
-  // 2. 수령 목록: 반을 골라 미리 보고, 반별 수령 목록(사용자 양식)과 학생별 수령 확인서를 저장
+  if(hash==='#/work/textbooks/student'){
+    const {bookStudents}=await import('./student-output.mjs');
+    if(hash===location.hash)bookStudents(v,page,tb,esc,btn,btnGhost);
+    return;
+  }
   if (hash === '#/work/textbooks/list') {
     const list = v.subjects.filter((x) => !x.none);
     const groups = [];
@@ -43,10 +47,10 @@ export async function openTextbook(ctx, hash) {
     const has = (s, x) => s.picks.includes(x.key);
     const chip = (cls, label) => `<button type="button" data-class="${cls ?? ''}" aria-pressed="${cls === pickedClass}" class="h-[30px] rounded-lg px-2.5 text-[12px] ${cls === pickedClass ? 'bg-[#f3f3f3] font-semibold' : 'border border-[#e0e0e0]'}">${label}</button>`;
     const td = 'h-8 border-b border-[#ececec] text-center';
-    page(`<div class="gyo-panel">
+    page(`<div class="gyo-panel book-list">
       <div id="textbook-classes" class="mb-4 flex flex-wrap gap-1.5">${chip(null, '전체')}${v.classes.map((c) => chip(c, `${v.grade}-${c}`)).join('')}</div>
       <p id="textbook-list-note" class="mb-4 text-[12px] text-[#707070]">${pickedClass == null ? '전체' : `${v.grade}-${pickedClass}`} · ${students.length}명 · 신학번(진급반) 기준 · 반마다 시트를 나눠 이 모양 그대로 엑셀로 저장해요</p>
-      <div class="overflow-x-auto"><table id="textbook-table" class="whitespace-nowrap text-[12px] [&_td]:py-0!">
+      <div class="book-scroll" tabindex="0" aria-label="교과서 수령 목록"><table id="textbook-table" class="whitespace-nowrap text-[12px] [&_td]:py-0!">
         <thead><tr>${'<th colspan="4" class="h-[26px] border border-[#d0d0d0] bg-[#e6e6e6]"></th>'}${groups.map((g) => `<th colspan="${g.span}" class="h-[26px] border border-[#d0d0d0] bg-[#e6e6e6] font-semibold text-[#141414]">${esc(g.name)}</th>`).join('')}</tr>
           <tr class="bg-[#f3f3f3] text-[#707070]">${['순번', '신학번', '이름', '과목수'].map((h) => `<th class="h-[30px] min-w-[56px] px-2 font-normal">${h}</th>`).join('')}${list.map((x) => `<th class="min-w-[72px] px-2 font-normal">${esc(x.name)}</th>`).join('')}</tr></thead>
         <tbody><tr class="bg-[#f7f8fb] font-semibold"><td class="${td}" colspan="3">합계</td><td class="${td}">${students.reduce((n, s) => n + list.filter((x) => has(s, x)).length, 0)}</td>${list.map((x) => `<td class="${td}">${students.filter((s) => has(s, x)).length}</td>`).join('')}</tr>

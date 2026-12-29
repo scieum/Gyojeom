@@ -148,7 +148,7 @@ try {
 
   // 지난 학년도 수강신청 (피그마 395:522): 2학년 때 파일(그때 학번 1xxxx, 같은 이름)을 올리면 선택 과목 학점이 '지난 학년도' 칸에, 학교 지정은 빼고
   await page.uncheck('#credits-over-only');
-  assert.equal(await page.locator('#credits-prior [data-prior]').count(), 2); // 3학년 작업: 1학년 때 · 2학년 때
+  assert.equal(await page.locator('#credits-prior [data-prior][data-term="1"]').count(), 2); // 3학년 작업: 1학년 때 · 2학년 때
   const Excel = require('exceljs');
   const priorBook = new Excel.Workbook();
   const priorSheet = priorBook.addWorksheet('2학년');
@@ -158,8 +158,8 @@ try {
   const priorFile = path.join(tmp, '2학년_수강신청결과.xlsx');
   await priorBook.xlsx.writeFile(priorFile);
   await ctx.app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] }); }, priorFile);
-  await page.click('#credits-prior [data-prior="2"]');
-  await page.locator('#credits-prior', { hasText: '학생 3명 이어 붙임 · 1명 못 찾음' }).waitFor();
+  await page.click('#credits-prior [data-prior="2"][data-term="1"]');
+  await page.locator('#credits-prior', { hasText: /학생 3명 이어 붙임[\s\S]*1명 못 찾음/ }).waitFor();
   const first = page.locator(`.credit-row[data-no="${doc.student[0].student_no}"] td`);
   const cells = await first.allInnerTexts();
   assert.equal(cells[cells.length - 3], '4'); // 지난 학년도 칸: 선택 과목 4, 공통국어1(학교 지정)은 빼고
@@ -168,6 +168,34 @@ try {
   await page.screenshot({ path: path.join(tmp, 's29-prior.png') });
   ok('8: 지난 학년도 수강신청 — 이름으로 3명 이어 붙이고 1명 못 찾음, 선택 과목 학점만 지난 학년도 칸에');
 
+  await page.click('[data-prior="2"][data-term="2"]');
+  await page.locator('[data-prior-remove="2"][data-term="2"]').waitFor();
+  assert.equal((await first.allInnerTexts()).at(-3),'4');
+  await first.last().locator('button').click();
+  const dialog=page.locator('dialog[open]');
+  await dialog.getByLabel('과목').fill('이전학교 선택 과목');
+  await dialog.getByLabel('학점').fill('3');
+  await dialog.getByText('저장',{exact:true}).click();
+  await first.last().getByText('수기 수정',{exact:false}).waitFor();
+  assert.equal((await first.allInnerTexts()).at(-3),'7');
+  await go(page,'#/work/upload/joint');
+  const template=path.join(tmp,'template.xlsx');
+  await ctx.app.evaluate(({dialog},filePath)=>{dialog.showSaveDialog=async()=>({filePath,canceled:false})},template);
+  await page.click('#joint-template');
+  for(let i=0;i<60&&!fs.existsSync(template);i++)await page.waitForTimeout(100);
+  await page.waitForTimeout(400);
+  const templateBook=new Excel.Workbook();await templateBook.xlsx.readFile(template);
+  templateBook.worksheets[0].addRow([doc.student[0].student_no,doc.student[0].name,'추가 과목','학교 간 공동교육과정','국어',3]);
+  await templateBook.xlsx.writeFile(template);
+  assert.equal((await require('../lib/joint').readJointFile(template))[0].subject,'추가 과목');
+  await go(page,'#/curriculum');
+  await page.fill('#cur-classes','9');await page.click('#cur-save');
+  await page.locator('#cur-save-state',{hasText:'저장 완료'}).waitFor();
+  await go(page,'#/work/credits');await page.locator('#credits-table').waitFor();
+  await go(page,'#/curriculum');await page.locator('#cur-classes').waitFor();
+  assert.equal(await page.inputValue('#cur-classes'),'9');
+  await page.screenshot({path:path.join(tmp,'saved.png')});
+  ok('9: 학기 추가·중복 방지, 수기 입력, 공통양식 왕복, 학급수 저장 및 재진입');
   console.log(`\nS29 완료 조건 통과. 화면 캡처: ${path.join(tmp, 's29.png')}`);
 } finally {
   await ctx.app.close();

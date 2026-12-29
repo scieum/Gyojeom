@@ -1,5 +1,7 @@
 ﻿// Public releases, newest first. Dates use Korea Standard Time. Keep history available offline.
 export const releases = [
+  { version: '0.6.9', date: '2026-12-30', title: '학기별 분반과 이수학점 관리',
+    detail: '편제표에서 학급수를 저장하고, 학기별로 분반과 지난 수강신청을 관리해요. 공동교육과정 엑셀 양식, 전학생 학점 입력, 반별 시수 분담과 최종 자료집을 추가했어요.' },
   { version: '0.6.8', date: '2026-12-30', title: '이동반 작업표와 교과서·고사 관리 개선',
     detail: '학생별 선택 과목과 타임별 인원을 보며 분반을 옮겨요. 교과서 수령, 고사 감독 배정과 지난 학년도 이수학점 확인을 개선했어요.' },
   { version: '0.6.7', date: '2026-12-29', title: '고사 감독 일람표',

@@ -20,8 +20,8 @@
   function shortage(p,fixed) {
     const reserved = Object.values(fixed);
     // 동아리와 창체는 편제표의 창체 총시수에 먼저 포함한다.
-    const extra = reserved.filter(t=>t===2).length + Math.max(result.cca,reserved.filter(t=>t!==2).length);
-    return Math.max(0,Math.ceil(p.total+extra+result.required-Math.min(weekly,35)));
+    const extra = reserved.filter(t=>t===2).length + Math.max(result.cca,reserved.filter(t=>t===0||t===1).length);
+    return Math.max(0,Math.ceil(p.total+extra+result.required-Math.min(weekly,35-reserved.filter(t=>t===4).length)));
   }
   function close() {
     clearTimeout(timer);
@@ -70,6 +70,27 @@
   function draw() {
     close();
     const fixed=draft||saved,p=plan(),need=shortage(p,fixed);
+    [...days].forEach((day,d)=>{
+      const th=root.querySelector('thead tr').cells[d+1];
+      const end=7-Array.from({length:7},(_,j)=>fixed[d*7+j]).filter(t=>t===4).length;
+      th.textContent=day;
+      if (!draft) { if(end<7) th.append(' · '+end+'교시까지'); return; }
+      const select=document.createElement('select');
+      select.setAttribute('aria-label',day+'요일 마지막 교시');
+      for(let n=1;n<=7;n++)select.add(new Option(n+'교시',n,false,n===end));
+      th.append(select);
+      select.onchange=()=>{
+        const next={...draft};
+        for(let j=0;j<7;j++){
+          const pos=d*7+j;
+          if(next[pos]===4)delete next[pos];
+          if(j<Number(select.value))continue;
+          if(pos in next){select.value=end;error.textContent=day+'요일 '+(j+1)+'교시 고정 시간을 먼저 해제해 주세요.';return}
+          next[pos]=4;
+        }
+        draft=next;draw();
+      };
+    });
     rank.disabled=!!draft;
     get('#week-edit').hidden=!!draft;
     get('#week-tools').hidden=!draft;
@@ -103,7 +124,9 @@
         if(!slot&&!(pos in fixed)&&!draft)continue;
         const el=document.createElement('button');
         el.dataset.pos=pos;td.append(el);
-        if(pos in fixed){
+        if(fixed[pos]===4){
+          el.textContent='수업 종료';el.className='wk-end';el.disabled=true;
+        }else if(pos in fixed){
           el.className='wk-fixed';el.textContent=types[fixed[pos]];el.disabled=!draft;
           el.style.setProperty('--dot',['#5567ba','#138774','#888'][fixed[pos]]);
         }else if(slot){
@@ -122,7 +145,8 @@
         if(draft)el.onclick=()=>edit(pos);
       }
     }
-    get('.wk-foot').textContent=draft?'타임 '+slots.length+'교시 · 고정 '+Object.keys(fixed).length+'교시':
+    const ended=Object.values(fixed).filter(t=>t===4).length;
+    get('.wk-foot').textContent=draft?'타임 '+slots.length+'교시 · 고정 '+(Object.keys(fixed).length-ended)+'교시 · 수업 종료 후 '+ended+'교시':
       '타임에 마우스를 올리면 함께 열리는 과목을 볼 수 있어요. '+(p.week.note||'분반과 인원은 시험 배정 기준이에요.');
   }
   function choose(i){

@@ -85,3 +85,8 @@
   47%,60% { transform:translateY(-3px) }
   54%,68% { transform:translateY(2px) }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .gyo-empty .gyo-art svg { animation: gyo-float 4s 1.4s ease-in-out infinite; }
+  .gyo-empty .gyo-art:hover .gj-search { animation: gj-look 1.4s ease-in-out infinite; }
+}
+@keyframes gyo-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }

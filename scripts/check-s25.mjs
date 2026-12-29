@@ -40,7 +40,9 @@ try {
   await page.click('#view-horizontal-tab');
   await page.locator('#view-horizontal').waitFor();
   // 가로 시안(161:8647): 교과(군)마다 한 줄, 소계, 선택 그룹 줄, 교과 합계·창체·총계
-  assert.match(await page.locator('#view-horizontal .group-row').innerText(), /A그룹 택2 8\s+B그룹 택1 4\s+12/);
+  assert.match(await page.locator('#view-horizontal .group-row').innerText(), /A그룹 택2 · 8학점[\s\S]*화학[\s\S]*B그룹 택1 · 4학점[\s\S]*12/);
+  assert.equal(await page.locator('#view-horizontal .cm-options div').count(),5);
+  await page.screenshot({path:path.join(tmp,'horizontal.png')});
   assert.match(await page.locator('#view-horizontal .subtotal').nth(1).innerText(), /교과 합계\s+17\s+11\s+12\s+4/);
   ok('3: 가로 편제표 — 학기 6칸에 학교 지정 과목과 선택 그룹(택 n·학점), 소계');
 

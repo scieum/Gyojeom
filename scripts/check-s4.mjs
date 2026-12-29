@@ -29,6 +29,17 @@ try {
   assert.equal(await page.locator('#exp-1').innerText(), `약 ${Math.ceil(count / 2)}명`);
   ok(`2: 역학과 에너지(신청 ${count}명) 분반 2 → "약 ${Math.ceil(count / 2)}명"이 바로 보임`);
 
+  await page.click('.term-buttons [data-term="1"]');
+  assert.equal(await page.locator('#sec-24').isVisible(),false);
+  await page.click('[data-divide="1"]');
+  assert.equal(await page.inputValue('#partN-1'),'1');
+  await page.fill('#partQ-1','35');
+  await page.click('.term-buttons [data-term="2"]');
+  assert.equal(await page.locator('#partN-1').isVisible(),false);
+  await page.click('.term-buttons [data-term="all"]');
+  assert.equal(await page.inputValue('#partQ-1'),'35');
+  await page.screenshot({path:path.join(tmp,'split.png')});
+  await page.click('[data-divide="1"]');
   // 시간 묶음 5개 → 경고
   await page.fill('#blocks-0', '5');
   assert.match(await page.locator('#bw-0').innerText(), /고를 개수\(6\)보다 적음/);

@@ -239,6 +239,30 @@ handle('joint:remove', async (event, filePath, id) => {
 });
 
 // D4 명단 파일: 읽어서 줄마다 문제를 보여 주고(저장 안 함), '명단 반영하기'에서 문제없는 줄만 더한다
+handle('joint:template',async event=>{
+  const pick=await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender),{defaultPath:'공동교육과정_공통양식.xlsx',filters:[{name:'Excel',extensions:['xlsx']}]});
+  if(pick.canceled)return {canceled:true};
+  try { await require('./lib/joint-template')().xlsx.writeFile(pick.filePath);return {ok:true}; }
+  catch(e){return {error:fileMessage(e,'excel')}}
+});
+handle('curriculum:classes',(_,file,value,before)=>{
+  const doc=w.readDoc(file);
+  w.assertEditable(doc);
+  const target=curriculum.curriculumPath(file,doc.work), cur=curriculum.readCurriculum(target);
+  if(!cur || (cur.classes??null)!==before)return {error:'편제표가 변경됐어요. 다시 열어 주세요.'};
+  if(value!==null && (!Number.isInteger(value)||value<1||value>30))return {error:'학급수는 1~30 사이 정수로 입력해 주세요.'};
+  cur.classes=value;
+  curriculum.writeCurriculum(target,cur);
+  return {ok:true};
+});
+handle('credits:manual',(_,file,no,rows)=>{
+  const doc=w.readDoc(file);
+  w.assertEditable(doc);
+  const error=require('./lib/credits').saveManual(doc,no,rows);
+  if(error)return {error};
+  w.writeDoc(file,doc);
+  return {ok:true};
+});
 handle('joint:read', async (event, filePath, opts = {}) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const doc = w.readDoc(filePath);
@@ -288,11 +312,12 @@ async function pickExcel(win, given, title, extensions) {
 }
 
 // 지난 학년도 수강신청 결과 (학생별 이수학점, 사용자 2026-12-29): 그 학년의 선택 과목만 이 작업 학생에게 이어 붙인다. remove면 지운다
-handle('credits:prior', async (event, filePath, grade, remove) => {
+handle('credits:prior', async (event, filePath, grade, remove, term=0) => {
   const doc = w.readDoc(filePath);
   try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
   if (!(Number.isInteger(grade) && grade >= 1 && grade < Number(doc.work.grade))) return { error: '이 작업보다 앞 학년만 올릴 수 있어요.' };
-  const others = (doc.prior_enroll ?? []).filter((p) => p.grade !== grade);
+  if(![0,1,2].includes(term))return {error:'학기를 확인해 주세요.'};
+  const others = (doc.prior_enroll ?? []).filter((p) => p.grade !== grade || (p.term??0)!==term);
   if (remove) { doc.prior_enroll = others; w.writeDoc(filePath, doc); return { ok: true }; }
   const picked = await pickExcel(BrowserWindow.fromWebContents(event.sender), null, `${grade}학년 때 수강신청 결과 고르기`, ['xlsx']);
   if (!picked.file) return picked;
@@ -300,7 +325,7 @@ handle('credits:prior', async (event, filePath, grade, remove) => {
     const parsed = await enroll.readEnrollFile(picked.file);
     const m = require('./lib/credits').matchPrior(doc, parsed);
     if (!m.matched) return { error: '이 작업 학생과 이름이 같은 학생이 없어요. 같은 학년 학생들의 파일인지 확인해 주세요.' };
-    doc.prior_enroll = [...others, { grade, file: path.basename(picked.file), at: new Date().toISOString(), ...m }].sort((a, b) => a.grade - b.grade);
+    doc.prior_enroll = [...others, { grade, term, file: path.basename(picked.file), at: new Date().toISOString(), ...m }].sort((a, b) => a.grade - b.grade);
     w.writeDoc(filePath, doc);
     return { ok: true };
   } catch (e) {
@@ -310,6 +335,7 @@ handle('credits:prior', async (event, filePath, grade, remove) => {
 });
 
 // 교과서 (사용자 2026-12-29): 보기 · 교과서 없음 · 주문 기준 · 학생별 주문 때/지금 · 반별 수령 목록 · 학생별 수령 확인표 저장
+handle('student:output', require('./lib/student-output'));
 handle('textbook', async (event, filePath, action, arg = {}) => {
   const tb = require('./lib/textbook');
   const doc = w.readDoc(filePath);
@@ -487,6 +513,8 @@ handle('blocks:place', async (event, filePath) => {
   const doc = w.readDoc(filePath);
   try { w.assertEditable(doc); } catch (e) { return { error: e.message }; }
   if (doc.section.length === 0) return { error: '먼저 시간 묶음 개수와 분반 수를 넣어 주세요.' };
+  if (sections.sectionsSummary(doc).subjects.some(x=>x.count && !x.sections))
+    return { error: '아직 분반 수가 비어 있는 학기가 있어요. 분반 수를 먼저 저장해 주세요.' };
   if (doc.assignment.length > 0) {
     const answer = await dialog.showMessageBox(win, {
       type: 'warning',
@@ -786,10 +814,14 @@ handle('curriculum:plans', (event, file, ...args) => {
   const week = require('./lib/week');
   const fixed = doc.weekFixed?.[view.sem];
   view.weekFixed = week.validFixed(fixed) ? fixed : {};
-  if (view.picks?.length) {
+  if (Number.isInteger(view.sem)) {
     const cur = curriculum.readCurriculum(curriculum.curriculumPath(file,doc.work));
-    const groups = curriculum.curriculumSummary(cur).groups.filter(g=>g.sem===view.sem);
-    for (const plan of view.picks) plan.week = view.trial || week.preview(doc,groups,plan,links,update);
+    const summary = curriculum.curriculumSummary(cur);
+    const groups = summary.groups.filter(g=>g.sem===view.sem);
+    view.weekSubjects = [...summary.school.filter(x=>x.sems[view.sem]>0), ...groups.flatMap(g=>g.subjects)]
+      .map(({id,name,teachers})=>({id,name,teachers:teachers??null}))
+      .sort((a,b)=>Number(/음악|미술|체육/.test(b.name))-Number(/음악|미술|체육/.test(a.name)));
+    for (const plan of view.picks ?? []) plan.week = view.trial || week.preview(doc,groups,plan,links,update);
   }
   return view;
 });
@@ -821,6 +853,21 @@ handle('curriculum:intensive-apply', async (event, file, id, to) => {
   if (answer.response !== 0) return { canceled: true };
   curriculum.writeCurriculum(path_, intensive.move(cur, id, to));
   return { ok: true };
+});
+
+handle('curriculum:week-teachers', (_,file,changes) => {
+  const doc=w.readDoc(file);
+  w.assertEditable(doc);
+  const target=curriculum.curriculumPath(file,doc.work);
+  const cur=curriculum.readCurriculum(target);
+  for (const {id,name,before,value} of changes) {
+    const s=cur?.subjects.find(x=>x.id===id && x.name===name);
+    if (!s || (s.teachers??null)!==before) return {error:'편제표가 바뀌었어요. 타임 추천 화면을 다시 열어 주세요.'};
+    if (value!==null && (!Number.isInteger(value)||value<0||value>50)) return {error:'교사 수는 0~50 사이의 정수로 입력해 주세요.'};
+    s.teachers=value;
+  }
+  curriculum.writeCurriculum(target,cur);
+  return {ok:true};
 });
 
 handle('curriculum:week-fixed', (event,file,sem,fixed) => {

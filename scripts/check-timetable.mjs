@@ -206,6 +206,25 @@ try {
   assert.deepEqual(year().terms[1].takes['2:문학'], { [park2]: 2 });
   ok('12: 분반을 다른 교사에게 넘기기 → 교과 담당 수가 옮겨 감');
 
+  await go(page,'#/timetable');
+  await page.click('[data-pick="반별 시수"]');
+  await page.selectOption('#tt-allocation select','2:문학');
+  const cells=page.locator('#tt-allocation tbody tr').first().locator('input');
+  await cells.nth(0).fill('2');
+  assert.ok(await page.locator('#tt-allocation button').isDisabled());
+  await cells.nth(1).fill('1');await cells.nth(2).fill('1');
+  await page.click('#tt-allocation button');
+  assert.ok(await until(()=>year().terms[1].allocations?.['2:문학|2-1']));
+  await page.click('[data-pick="최종 자료집"]');
+  await page.locator('#tt-allocation h3',{hasText:'반별 시수 검증'}).waitFor();
+  assert.match(await page.innerText('#tt-allocation'),/배치 전/);
+  await page.screenshot({path:path.join(tmp,'report.png')});
+  const report=path.join(tmp,'report.xlsx');
+  await app.evaluate(({dialog},filePath)=>{dialog.showSaveDialog=async()=>({filePath,canceled:false})},report);
+  await page.click('#tt-allocation button');
+  await page.getByText('엑셀 저장 완료',{exact:false}).waitFor();
+  assert.ok(fs.statSync(report).size>5000);
+  ok('13: 2+1+1 분담, 시수 불일치 차단, 최종 자료집 저장');
   console.log(`\n시간표 화면 확인 통과. 화면 캡처: ${path.join(tmp, 'timetable-classes.png')}`);
 } finally {
   await app.close();

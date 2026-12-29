@@ -101,6 +101,20 @@ export async function renderPromote(data, ctx) {
   // ── 성적 ──
   if (tab === 'scores') {
     const files = data.files ?? [], failed = data.failed ?? [];
+    const bindRemoval = rows => {
+      document.querySelectorAll('.pm-files tbody tr').forEach((tr,i)=>{
+        const f=rows[i];
+        if(!f)return;
+        const b=document.createElement('button');
+        b.type='button';b.className='pm-bad ml-2';b.textContent='삭제';
+        b.setAttribute('aria-label',f.name+' 삭제');
+        b.onclick=async()=>{
+          if(!confirm(f.name+' 업로드 내역을 삭제할까요?\n'+(f.error?'읽지 못한 파일 목록에서 지워요.':'이 파일에서 읽은 성적을 빼고 순위를 다시 계산해요.')+' 원본 엑셀은 유지돼요.'))return;
+          await run('remove-score',{name:f.name,failed:!!f.error,error:f.error});
+        };
+        tr.cells[0].append(b);
+      });
+    };
     const rooms = (await api.getSchool()).school?.classes?.[data.grade - 2];
     if (location.hash !== ctx.hash) return;
     // 파일별 줄: 읽었어요 · 경고(번호 빈칸 1명) · 읽는 중 · 기다리는 중 · 못 읽은 이유 (136:3849 · 158:8647 · 158:8873)
@@ -158,6 +172,7 @@ export async function renderPromote(data, ctx) {
       page(`<span class="pm-bad">못 읽은 파일 ${failed.length}</span>`, button('add-scores', '다시 올리기', true),
         `<p class="pm-banner bad pm-banner-top">파일 ${failed.length}개를 못 읽었어요. 이유를 고친 뒤 그 파일만 다시 올려 주세요</p>${compact(all, true)}`,
         `<footer class="pm-bar"><b>읽은 파일 ${files.length}개 · 학생 ${data.students.length}명</b><span class="pm-bad">${known.length === failed.length ? `${known.map((r) => r + '반').join('·')} 파일이 더 필요해요` : `파일 ${failed.length}개를 다시 올려 주세요`}</span></footer>`);
+      bindRemoval(all);
       $('add-scores').addEventListener('click', () => load({ add: true }));
       return;
     }
@@ -174,6 +189,7 @@ export async function renderPromote(data, ctx) {
         <table class="pm-table"><thead><tr><th>학번</th><th>이름</th><th>자료 대조</th><th>선수 과목 확인 (과학 Ⅱ, 참고용)</th></tr></thead><tbody>${issues.map((s) => `<tr><td class="g">${esc(s.no)}</td><td>${esc(s.name)}</td><td>${s.only || '일치'}</td><td>${esc(s.science.join(', '))}</td></tr>`).join('')}</tbody></table></details>` : ''}
 `,
       `<footer class="pm-bar"><b>${data.grade - 1}학년 ${new Set(files.map((f) => f.room)).size}개 반 · 학생 ${data.students.length}명 · 과목 ${courses.length}개</b><span>성적은 이 PC에만 저장돼요</span></footer>`);
+    bindRemoval(files);
     $('add-scores').addEventListener('click', () => load({ add: true }));
     return;
   }

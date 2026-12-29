@@ -202,12 +202,15 @@ export function printView(kind, s, { school, categories }) {
       return `<tr>${ci ? '' : `<td rowspan="${schoolCats.length + 1}" class="cm-top">학교 지정</td>`}<td>${esc(short(cat))}</td>${SEMS.map((_, i) => `<td>${lines(list.filter((x) => x.sems[i] > 0).map((x) => `${esc(x.name)} ${x.sems[i]}`))}</td>`).join('')}<td class="cm-num">${add(semSum(list))}</td></tr>`;
     }).join('');
     const sub = (label, list, lead = '') => `<tr class="subtotal">${lead}<td><b>${label}</b></td>${list.map((v) => `<td><b>${n(v)}</b></td>`).join('')}<td class="cm-num"><b>${add(list)}</b></td></tr>`;
-    const groupRow = s.groups.length ? `<tr class="group-row"><td>학생 선택</td><td>선택 그룹</td>${SEMS.map((_, i) => `<td>${lines(s.groups.filter((g) => g.sem === i).map((g) => `${esc(g.name.replace(/^[123]-[12]\s*/, ''))} ${pick(g)} ${g.credits}`))}</td>`).join('')}<td class="cm-num">${add(groupSems)}</td></tr>` : '';
+    const options = g => `<div class="cm-options"><b>${esc(g.name.replace(/^[123]-[12]\s*/, '') || g.name)} ${pick(g)} · ${g.credits}학점</b>${lines(g.subjects.map(x=>`${esc(x.name)} ${esc(x.credit ?? '–')}`))}</div>`;
+    const groupRow = s.groups.length ? `<tr class="group-row"><td>학생 선택</td><td>선택 그룹</td>${SEMS.map((_, i) => `<td>${s.groups.filter(g=>g.sem===i).map(options).join('')}</td>`).join('')}<td class="cm-num">${add(groupSems)}</td></tr>` : '';
+    const unknown = s.groups.filter(g=>!SEMS.some((_,i)=>g.sem===i));
+    const unplaced = unknown.length ? `<tr><td>학생 선택</td><td>학기 미지정</td><td colspan="7">${unknown.map(options).join('')}</td></tr>` : '';
     const total = s.totals.map((v, i) => v + s.ccaTotals[i]);
     return paper(`${s.entryYear}학년도 입학생 교육과정 편성표 (가로)`, `${name} · ${course} · 학기마다 과목과 학점`, `<table id="view-horizontal" class="cm-sheet cm-fixed">
       <colgroup><col class="cm-w56"><col class="cm-w72">${'<col>'.repeat(6)}<col class="cm-w36"></colgroup>
       <thead><tr><th>구분</th><th>교과(군)</th>${SEMS.map((x) => `<th>${x}</th>`).join('')}<th>계</th></tr></thead>
-      <tbody>${catRows}${schoolCats.length ? sub('소계', semSum(s.school)) : ''}${groupRow}${sub('교과 합계', s.totals, '<td></td>')}
+      <tbody>${catRows}${schoolCats.length ? sub('소계', semSum(s.school)) : ''}${groupRow}${unplaced}${sub('교과 합계', s.totals, '<td></td>')}
         <tr><td></td><td>창체</td>${s.ccaTotals.map((v) => `<td>${v}</td>`).join('')}<td class="cm-num">${ccaTotal}</td></tr>${sub('총계', total, '<td></td>')}</tbody></table>`);
   }
 

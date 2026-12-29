@@ -335,3 +335,5 @@ button.tt-line.on { background: #edf2ff; }
 .tt-detail .tt-foot { gap: 8px; flex-wrap: wrap; }
 #tt-handoff { flex: 1 0 100%; justify-content: center; }
 #tt-rule-detail .tt-foot .tt-count { width: 40px; }
+
+#tt-allocation {display:flex;flex-direction:column;min-width:0;min-height:0;gap:12px} .tt-scroll-hours{overflow:auto;min-height:0;flex:1}.tt-scroll-hours h3{margin:22px 0 10px;font-size:15px;font-weight:700}.tt-scroll-hours table{width:max-content;min-width:100%;table-layout:auto}.tt-scroll-hours :is(td,th){white-space:nowrap;padding:8px 12px}.tt-scroll-hours input{width:58px;text-align:center}.tt-scroll-hours tr>:first-child{position:sticky;left:0;background:#f5f7fa;z-index:1}

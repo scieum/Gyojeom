@@ -87,6 +87,11 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
     if ($('tt-term')) $('tt-term').onchange = async (e) => { state.term = Number(e.target.value); if (await call('get')) draw(); };
     if ($('tt-solve')) $('tt-solve').onclick = solve;
     bind();
+    const target=$('tt-allocation');
+    if(target){
+      if(state.pick==='반별 시수')import('./class-hours.mjs').then(m=>m.mount(target,v,state,save,esc,btn));
+      else import('./handbook.mjs').then(m=>m.mount(target,path,v,esc,btn));
+    }
     if (state.solving) { poll(); return; }
     // 학생별·교실별·내보내기는 src/timetable-extra.mjs (S75~S77)
     if (extra) import('./timetable-extra.mjs').then((m) => m.mount({ app, path, esc, btn, btnGhost, v, state, hash, refresh: async () => { if (await call('get')) draw(); } }));
@@ -152,16 +157,17 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
     if (!v.subjects.length) return `<div class="tt-main"><p class="tt-sub">시간표에 넣을 과목이 없어요. 편제표를 넣고, 학년마다 분반을 먼저 만들어 주세요.</p>${problems(v.problems)}</div>`;
     const found = [...new Set(v.subjects.map(catOf))];
     const cats = [...CATS.filter((c) => found.includes(c)), ...found.filter((c) => !CATS.includes(c))];
-    if (!['담임', '전체'].includes(state.pick) && !cats.includes(state.pick)) state.pick = '담임';
+    if (!['담임', '전체','반별 시수','최종 자료집'].includes(state.pick) && !cats.includes(state.pick)) state.pick = '담임';
     const homeIssues = classes().filter((c) => v.data.homerooms[c] && !ownLessons(c, v.data.homerooms[c]).length).length;
     const item = (key, label, n, tone) => `<button type="button" class="tt-item ${state.pick === key ? 'on' : ''}" data-pick="${esc(key)}">${esc(label)}${n ? `<span class="n ${tone}">${n}</span>` : ''}</button>`;
-    const left = `<nav class="tt-side" aria-label="교과">${item('전체', '전체 시수')}${item('담임', '담임', homeIssues, 'tt-bad')}<p class="tt-head">교과</p>
+    const left = `<nav class="tt-side" aria-label="교과">${item('전체', '전체 시수')}${item('담임', '담임', homeIssues, 'tt-bad')}${item('반별 시수','반별 시수')}${item('최종 자료집','최종 자료집')}<p class="tt-head">교과</p>
       ${cats.map((c) => {
         const subs = v.subjects.filter((s) => catOf(s) === c);
         const n = subs.reduce((a, s) => a + Math.max(0, remain(s)), 0);
         const none = !v.data.teachers.some((t) => t.category === c);
         return item(c, short(c), n, none ? 'tt-bad' : 'tt-warn');
       }).join('')}</nav>`;
+    if(['반별 시수','최종 자료집'].includes(state.pick))return left+'<div class="tt-main" id="tt-allocation"></div>';
     return left + (state.pick === '전체' ? hoursMain() : state.pick === '담임' ? homeroomMain() : categoryMain(state.pick, cats));
   }
   // 전체 시수 · 교사 평균 (사용자 2026-12-29, 피그마 294:16572): 1·2학기 교과별 시수(사회·과학은 세부 과목, 교양은 합계만), 교사 수로 나눈 평균, 공강 넣기

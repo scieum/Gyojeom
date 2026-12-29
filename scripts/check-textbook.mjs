@@ -31,7 +31,7 @@ try {
   await go(page, '#/work');
   await page.click('#nav-textbooks');
   await page.locator('#textbook-subjects').waitFor();
-  assert.deepEqual(await page.locator('.gyo-title a').allInnerTexts(), ['수령 안내', '수령 목록', '주문 뒤 바뀐 학생']);
+  assert.deepEqual(await page.locator('.gyo-title a').allInnerTexts(), ['수령 안내', '수령 목록', '학생별', '주문 뒤 바뀐 학생']);
   const text = await page.locator('#textbook-subjects').innerText();
   assert.match(text, /학교 지정[\s\S]*문학[\s\S]*스포츠 생활2/);
   assert.match(text, new RegExp(doc.subject[0].name));
@@ -108,6 +108,13 @@ try {
   assert.equal(lines.filter((t) => t.startsWith('※ 표시 과목은 꼭 받아 가세요')).length, 1);
   ok(`5: 학생별 수령 확인서 — ${slips.worksheets.length}반, ※ 주문 때 과목과 설명 1명`);
 
+  await go(page,'#/work/textbooks/student');
+  const pdf=path.join(tmp,'student.pdf');
+  await ctx.app.evaluate(({dialog},filePath)=>{dialog.showSaveDialog=async()=>({filePath,canceled:false})},pdf);
+  await page.click('#books-pdf');
+  await page.locator('.student-view output',{hasText:'저장했어요'}).waitFor();
+  assert.equal(fs.readFileSync(pdf).subarray(0,4).toString(),'%PDF');
+  ok('6: 학생별 PDF 저장');
   console.log(`\n교과서 확인 완료. 화면 캡처: ${tmp}`);
 } finally {
   await ctx.app.close();

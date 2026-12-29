@@ -50,7 +50,7 @@ export async function mount({ app, path, esc, btn, btnGhost, v, state, hash, ref
   if (hash === '#/timetable/student') {
     const list = await loadStudents(path, v.term);
     if (location.hash !== hash) return;
-    if (!list.length) { box.innerHTML = '<div class="tt-main"><p class="tt-sub">학생 자료가 없어요. 학년마다 수강신청 결과와 진급반 자료를 올리고 배정해 주세요.</p></div>'; return; }
+    if (!list.length) { box.innerHTML = `<div class="gyo-empty">${appearance.art('inspect',120)}<h2>학생 자료가 없어요</h2><p>학년마다 수강신청 결과와 진급반 자료를 올리고 배정해 주세요.</p><a class="${btn}" href="#/work/upload/enroll">수강신청 결과 올리기</a></div>`; return; }
     if (!list.some((s) => s.no === state.stu)) state.stu = list[0].no;
     const s = list.find((x) => x.no === state.stu);
     const cells = studentCells(v, s);
@@ -59,9 +59,23 @@ export async function mount({ app, path, esc, btn, btnGhost, v, state, hash, ref
       <div id="tt-stu-list">${list.map((x) => `<button type="button" class="tt-item ${x.no === s.no ? 'on' : ''}" data-stu="${esc(x.no)}">${esc(x.name)}<span class="n tt-sub">${esc(x.no)}</span></button>`).join('')}</div></nav>
       <div class="tt-main"><div class="tt-top"><div class="tt-grow"><h2>${esc(s.name)} · ${esc(s.no)}${s.cls ? ` · ${s.cls}반` : ''}</h2>
         <p class="tt-sub">선택 과목 ${esc([...new Set(s.sections.map((x) => x.subject))].join(' · ') || '없음')} · 주 ${hours}시간${s.cls ? '' : ' · 진급반이 아직 없어 반 수업은 빠져 있어요'}</p></div>
-        <span class="tt-legend">이동반(선택 그룹)</span><a href="#/timetable/print/student" class="${btnGhost}">인쇄</a></div>
+        <button id="tt-all-xlsx" class="${btnGhost}">전체 엑셀 저장</button><button id="tt-one-pdf" class="${btn}">개인 PDF 저장</button><a href="#/timetable/print/student" class="${btnGhost}">인쇄</a></div><output id="tt-file-status"></output>
         ${v.result ? grid(cells, (c) => (!c ? '<td></td>' : `<td class="${c.mobile ? 'tt-mobile' : c.fixed ? 'tt-fixed' : ''}"><b>${esc(c.title)}</b>${c.sub ? `<span>${esc(c.sub)}</span>` : ''}</td>`)) : noResult}</div>`;
     app.querySelectorAll('[data-stu]').forEach((n) => n.addEventListener('click', () => { state.stu = n.dataset.stu; mount({ app, path, esc, btn, btnGhost, v, state, hash, refresh }); }));
+    function rowsFor(person){
+      return studentCells(v,person).map((row,i)=>[i+1+'교시',...row.map(c=>c?[c.title,c.sub].filter(Boolean).join('\n'):'')]);
+    }
+    async function download(all){
+      const status=$('tt-file-status');
+      if(!v.result?.placed?.length||v.result.stale){status.textContent='현재 조건으로 시간표를 먼저 만들어 주세요.';return}
+      const header=['교시',...DAYS];
+      const rows=all?[['학번','이름','학급',...header],...list.flatMap(x=>rowsFor(x).map(r=>[x.no,x.name,x.cls||'',...r]))]:[header,...rowsFor(s)];
+      const title=v.year+'학년도 '+v.term+'학기 '+(all?'전체 학생':s.no+' '+s.name)+' 시간표';
+      const res=await window.gyojeom.studentOutput({title,rows,format:all?'xlsx':'pdf'});
+      status.textContent=res.error||(res.canceled?'':'저장했어요.');
+    }
+    $('tt-all-xlsx').onclick=()=>download(true);
+    $('tt-one-pdf').onclick=()=>download(false);
     $('tt-stu-find').addEventListener('input', (e) => {
       const q = e.target.value.trim();
       app.querySelectorAll('[data-stu]').forEach((n) => { n.hidden = q !== '' && !n.textContent.includes(q); });

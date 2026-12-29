@@ -117,3 +117,8 @@
 
 /* 시수취합 미리보기 (161:9006) */
 .cm-hours { padding-top: 16px; }
+#app #view-horizontal .group-row td { vertical-align: top; }
+#view-horizontal .cm-options { overflow-wrap: anywhere; padding-block: 4px; }
+#view-horizontal .cm-options + .cm-options { border-top: 1px solid #dee2e6; margin-top: 4px; }
+#view-horizontal .cm-options b { color: #3656c8; display: block; margin-bottom: 4px; }
+#view-horizontal .cm-options div { line-height: 1.7; white-space: normal; }

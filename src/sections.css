@@ -19,6 +19,23 @@
 #app .gyo-sec option:checked, #app #pin-box option:checked { background: #edf2ff; color: #141414; font-weight: 700; }
 #app .gyo-sec option::checkmark, #app #pin-box option::checkmark { display: none; }
 /* 시안처럼 스크롤 막대를 숨긴다 (휠·끌기로 움직임) */
-#sections-card::-webkit-scrollbar, #group-edit::-webkit-scrollbar, #blocks-result::-webkit-scrollbar, #pin-box::-webkit-scrollbar, #headcount-scroll::-webkit-scrollbar { width: 0; }
+#sections-card::-webkit-scrollbar, #group-edit::-webkit-scrollbar, #blocks-result::-webkit-scrollbar, #pin-box::-webkit-scrollbar, #headcount-scroll::-webkit-scrollbar { width: 12px; height:12px; }
 #app #blocks-result { margin-top: 0; } /* brand/appearance.css의 옛 간격(12)을 새 시안에서는 쓰지 않음 */
 #app #group-rows tr:first-child { border-top: 0; } /* 머리 선과 겹치지 않게 */
+#app #sections-card, #app #group-edit, #app #headcount-scroll, #app #blocks-result, #app #pin-box { overflow: auto; scrollbar-width: auto; scrollbar-color: #adb5bd #f1f3f5; }
+#app #sections-card { scrollbar-gutter: stable; }
+#sections-card table { min-width: 704px; }
+#sections-form > div:first-child { height: auto; flex-wrap: wrap; }
+.term-buttons, .sec-name { display: flex; align-items: center; gap: 5px; }
+.term-buttons button { padding: 0 12px; height: 32px; border-radius: 8px; background: #f3f4f6; white-space: nowrap; font-weight: 600; }
+.term-buttons button[aria-pressed=true] { color: white; background: #4263eb; }
+.sec-name { justify-content: space-between; padding-right: 14px; }
+.sec-name span { overflow-wrap: anywhere; }
+.sec-name button, .sec-part [id^="partLabel"] { color: #3656c8; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.sec-name button:hover { text-decoration: underline; }
+.sec-part { background: #edf2ff; }
+#headcount-scroll:has(.gyo-empty) { display: flex; flex-direction: column; }
+#sections-errors { max-height: 110px; overflow: auto; flex-shrink: 0; }
+@media (max-width: 1140px) { .sec-hint { display: none; } }
+
+#sections-form{width:100%;max-width:1184px;margin-inline:auto}#sections-card table{min-width:790px}#sections-card [data-rec]{color:#3556bd;background:#edf2ff;border-radius:7px;padding:5px 9px;font-weight:600}#sections-card [data-rec]:hover{background:#dbe4ff}
