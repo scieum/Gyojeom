@@ -53,3 +53,20 @@ test('학기별로 나눠 올리기: 한 학기를 다시 올려도 다른 학�
   assert.deepEqual(picks('20101'), ['물리학', '여행지리']); // 1학기 그대로, 2학기만 바뀜
   await assert.rejects(upload(doc, two, 1), /2학기 수강신청이에요/);
 });
+
+test('과목명 줄 아래 단위(학점) 줄, 학년·반·번호·성명/단위 칸 양식도 읽는다 (압핀 내보내기)', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'enroll-sem-'));
+  t.after(() => fs.rmSync(dir, { recursive: true }));
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('학생과목선택');
+  ws.addRow([null, null, null, '과목명', '독서와 작문', '미적분Ⅱ', '경제 수학']);
+  ws.addRow(['학년', '반', '번호', '성명/단위', 4, 4, 4]);
+  ws.addRow(['2', '1', 1, '학생001', 1, null, 1]);
+  ws.addRow(['2', '1', 2, '학생002', null, 1, 1]);
+  const file = path.join(dir, '압핀.xlsx');
+  await wb.xlsx.writeFile(file);
+  const p = await enroll.readEnrollFile(file);
+  assert.deepEqual(p.subjects.map((s) => s.name), ['독서와 작문', '미적분Ⅱ', '경제 수학']);
+  assert.deepEqual(p.students.map((s) => [s.student_no, s.name]), [['20101', '학생001'], ['20102', '학생002']]);
+  assert.equal(p.enrollments.length, 4);
+});
