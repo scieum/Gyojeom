@@ -343,3 +343,33 @@ test('4열 7행에 25명을 학번순으로 배치하고 남은 3석은 명단�
   assert.deepEqual(group.people.map(p=>p.no),Array.from({length:25},(_,i)=>String(20101+i)));
   assert.equal(attendance(result.slots).worksheets[1].rowCount,28);
 });
+test('지금 나이스 원본 양식: 띄어 쓴 머리글·합친 칸·쪽마다 끼는 줄·체육·예술 부분·교양교과',async t=>{
+  const tmp=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'neis-grades-'));
+  t.after(()=>fs.rmSync(tmp,{recursive:true}));
+  const wb=new Excel.Workbook(),ws=wb.addWorksheet('sheet1');
+  const put=(r,cells)=>{for(const [c,v] of Object.entries(cells)) ws.getCell(r,+c).value=v;};
+  const merge=(r,a,b)=>ws.mergeCells(r,a,r,b);
+  const head=r=>{put(r,{2:'번 호',3:'성 명',4:'학 년',5:'학 기',7:' 교 과',9:'과 목',12:'학 점',14:'원점수/\n과목평균',16:'성취도',23:'석차\n등급',24:'수강자수',26:'비 고'});merge(r,5,6);merge(r,14,15);};
+  put(4,{6:'학교생활기록부 교과학습발달상황'}); put(6,{2:'2학년 1반'}); merge(6,2,7);
+  head(7);
+  put(8,{2:'1',3:'강하나',4:'1',5:'1',7:'국어',9:'공통국어1',12:'4',14:'77/67.2',16:'B',23:'2',24:'210'}); merge(8,5,6); merge(8,14,15);
+  put(9,{2:'1',3:'강하나',4:'2',5:'1',7:'사회(역사/도덕포함)',9:'사회문제 탐구',12:'4',14:'88/79.8',16:'B',23:'·',24:'75'});
+  put(10,{2:'이수학점 합계',12:'8'}); merge(10,2,11); merge(10,14,15); // 값 없는 합친 칸: 예전엔 여기서 멈췄다
+  put(11,{11:'1',12:'/',13:'2',18:'○○고등학교'}); merge(11,18,26);
+  head(12);
+  put(13,{2:'2',3:'김둘',4:'1',5:'1',7:'국어',9:'공통국어1',12:'4',14:'60/67.2',16:'C',23:'4',24:'210'});
+  put(14,{2:'<체육·예술 / 과학탐구실험>'});
+  put(15,{2:'번 호',3:'성  명',4:'학 년',5:'학 기',7:'교 과',10:'과 목',17:'학 점',21:'성취도',25:'비 고'});
+  put(16,{2:'1',3:'강하나',4:'1',5:'1',7:'체육',10:'체육1',17:'2',21:'A'}); merge(16,25,26);
+  put(17,{2:'<교양교과>'});
+  put(18,{2:'번 호',3:'성  명',4:'학 년',5:'학 기',7:'교 과',10:'과 목',16:'학 점',21:'이수여부',25:'비 고'});
+  put(19,{2:'2',3:'김둘',4:'2',5:'1',7:'교양',10:'공중 보건',16:'2',21:'P'});
+  const file=path.join(tmp,'2-1.xlsx');
+  await wb.xlsx.writeFile(file);
+  const {rows,files}=await importScores([file],3);
+  assert.deepEqual(files.map(f=>[f.state,f.warnings]),[['done',[]]]);
+  assert.deepEqual(rows.map(r=>[r.no,r.name,r.subject,r.units,r.grade,r.level]),[
+    ['20101','강하나','공통국어1',4,2,'B'],['20101','강하나','사회문제 탐구',4,null,'B'],
+    ['20102','김둘','공통국어1',4,4,'C'],['20101','강하나','체육1',2,null,'A']]); // 교양교과(이수 P)는 순위에 안 써서 뺀다
+  assert.deepEqual([rows[0].raw,rows[0].mean,rows[0].size],[77,67.2,210]);
+});
