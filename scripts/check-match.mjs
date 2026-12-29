@@ -498,6 +498,30 @@ const CASES = [
     },
     async after(ctx) { await updateSend(ctx, null); if (await ctx.page.locator('#side.compact').count()) await ctx.page.click('#side-toggle'); },
   },
+  // 빈 화면 (피그마 '빈 화면과 고사실 정리' 348:21774): 편제표만 있고 수강신청 전인 작업. 캐릭터 움직임이 끝난 뒤 찍는다
+  ...[['empty-sections', '#/work/sections', '#sections-empty'], ['empty-assign', '#/work/assign', '#assign-empty'],
+    ['empty-unassigned', '#/work/unassigned', '#unassigned-empty'], ['empty-credits', '#/work/credits', '#credits-empty'],
+    ['exam-rooms-empty', '#/exam/rooms', '#ex-rooms-empty']].map(([name, hash, id]) => ({
+    name, ref: name + '.png', max: 0.021, region: PANEL,
+    async setup(ctx) {
+      if (!current) await CASES[0].setup(ctx);
+      await go(ctx.page, hash);
+      await ctx.page.locator(id).waitFor();
+      await ctx.page.mouse.move(5, 715);
+      await ctx.page.waitForTimeout(1800);
+    },
+  })),
+  {
+    // 피그마 348:24618: 고사실이 없을 때 '교실 한 번에 불러오기'를 막 누른 상태 (2학년 교실 8실 모두 고름, 목록은 비어 있음)
+    name: 'exam-rooms-import', ref: 'exam-rooms-import.png', max: 0.021, region: PANEL,
+    async setup(ctx) {
+      if (!current) await CASES[0].setup(ctx);
+      await go(ctx.page, '#/exam/rooms');
+      await ctx.page.click('#ex-rooms-import');
+      await ctx.page.locator('#ex-room-edit').waitFor();
+      await ctx.page.mouse.move(5, 715);
+    },
+  },
 ];
 
 const updateSend = (ctx, state) => ctx.app.evaluate(({ BrowserWindow }, s) => BrowserWindow.getAllWindows()[0].webContents.send('update:state', s), state);
