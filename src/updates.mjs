@@ -1,5 +1,9 @@
 ﻿// Public releases, newest first. Dates use Korea Standard Time. Keep history available offline.
 export const releases = [
+  { version: '0.6.1', date: '2026-12-29', title: '위쪽 업데이트 버튼과 나이스 성적 파일 읽기',
+    detail: '새 버전이 나오면 사이드바 위쪽 [업데이트] 버튼으로 바로 받고 다시 열 수 있어요. 지금 나이스 교과학습발달상황 엑셀을 읽고, 교사 이름 입력·홈 파일 삭제·다른 학년 편제표 복사를 더했어요.' },
+  { version: '0.6.0', date: '2026-12-29', title: '진급반 학번 연동과 고사 감독 일정',
+    detail: '구·신학번을 대조하고 나이스 양식 사본을 저장해요. 이동반 수동 배정, 고사실 더하기, 감독교사 복무 일정 반영을 더했어요.' },
   { version: '0.5.0', date: '2026-12-29', title: '작업 버전 복원과 고사 관리',
     detail: '저장한 작업을 이전 버전으로 되돌리고, 여러 양식의 수강신청 결과를 읽을 수 있어요. 시간표 전체 시수와 고사별 결시생·따로 시험 명단도 확인할 수 있어요.' },
   { version: '0.4.0', date: '2026-12-29', title: '시간표와 AI에게 묻기',
