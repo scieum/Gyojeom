@@ -26,9 +26,9 @@ export async function launch(name, { school = true } = {}) {
   const page = await app.firstWindow();
   const queue = (paths, answers = []) => app.evaluate((_, [p, a]) => { globalThis.__open.push(...p); globalThis.__answers.push(...a); }, [paths, answers]);
   const asked = () => app.evaluate(() => globalThis.__asked.splice(0));
-  // 닫을 때 프로그램 설정·캐시(userdata)를 지운다. 검사마다 수십 MB씩 남아 C 드라이브를 채웠다 (2026-12-29, 5천 개·54GB). 화면 그림·작업 파일은 남긴다
-  const close = app.close.bind(app);
-  app.close = async () => { await close(); fs.rmSync(path.join(tmp, 'userdata'), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); };
+  // 검사가 끝나면 프로그램 설정·캐시(userdata)를 지운다. 검사마다 수십 MB씩 남아 C 드라이브를 채웠다 (2026-12-29, 5천 개·54GB).
+  // 닫았다 다시 켜는 검사가 있어 닫을 때가 아니라 스크립트가 끝날 때 지운다. 화면 그림·작업 파일은 남긴다
+  process.once('exit', () => { try { fs.rmSync(path.join(tmp, 'userdata'), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* 지우지 못해도 검사 결과는 그대로 */ } });
   return { app, page, tmp, queue, asked };
 }
 
