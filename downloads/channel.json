@@ -1,4 +1,4 @@
 {
-  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.6.2\",\"bytes\":120500798,\"sha256\":\"6e67502b2cd66653bc6f76966a72ebbc9f23d9a916431d4eb88df3146917a010\",\"notes\":\"진급반 조건에서 학교 유형(남녀공학·남고·여고)을 고르고, 분리 필요 학생·운동부·쌍둥이·같은 반 희망을 한 구역에서 엑셀 한 번으로 올릴 수 있어요. 빈 화면을 캐릭터와 바로 가는 버튼으로 바꿨습니다.\"}",
-  "signature": "XUzLkYMC13TUVWeu423+ez1WKDXYD3i2ioCoil0M8R1F1v0Q6RGLUVuePoRe4RMh5bhJurTxamq9B5BM89kVCQ=="
+  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.6.3\",\"bytes\":120493807,\"sha256\":\"8da6fdef6281aa10ae19d9fd47da9ce5d975b67a9c3a5cf79cc016c0606f0946\",\"notes\":\"업데이트 안내를 교점 화면 안의 창으로 바꾸고 주요 업데이트 내용을 목록으로 보여 줘요\\n진급반 성취도 환산표에 기본값이 들어가요 (9등급제는 엑셀 매크로 값, 5등급제는 A~E)\\n편제표가 없을 때 앞뒤 입학년도 편제표를 골라 복사할 수 있어요\\n성적 파일 학년이 작업과 다르면 어느 작업에 올릴지 알려 줘요\\n고사실 교실 불러오기와 학점 기준 표를 더 간단하게 정리했어요\"}",
+  "signature": "05v8BNtcz/QB/gs520g2tZu7sizEkTsZYOm9O65jn7oEsSKqZbuqmPP60Hs97610steBnB4O8nYCtkn5awkdBQ=="
 }
