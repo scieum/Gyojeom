@@ -15,7 +15,7 @@ export function teachingFixture(dir, year = 2027) { // year학년도: 1학년 = 
   cur(year - 2, [{ area: '학생선택', group: '3-1 A그룹', name: '사회와 문화', credit: 4, sems: [0, 0, 0, 0, 0, 0], classes: 3 }], [{ name: '3-1 A그룹', sem: 4, min: 1, max: 1, credits: 4 }]);
 }
 
-if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}`) {
+if (process.argv[1] && import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}`) {
   const ctx = await launch('teaching-auto');
   const { page, tmp } = ctx;
   page.setDefaultTimeout(8000);

@@ -4,7 +4,7 @@ const CATS = ['국어', '수학', '영어', '사회(역사/도덕 포함)', '과
 const SHORT = { '사회(역사/도덕 포함)': '사회', '제2외국어/한문': '제2외국어' };
 const DAYS = '월화수목금';
 const FIXED_KINDS = ['창체', '동아리', '자율'];
-const state = { term: 1, pick: '담임', teacher: null, cls: null, who: null, filter: 'all', adding: false };
+const state = { term: 1, pick: '담임', teacher: null, cls: null, who: null, filter: 'all', adding: false, gap: false };
 let v = null;
 
 export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader }, hash) {
@@ -87,17 +87,50 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
     if (!v.subjects.length) return `<div class="tt-main"><p class="tt-sub">시간표에 넣을 과목이 없어요. 편제표를 넣고, 학년마다 분반을 먼저 만들어 주세요.</p>${problems(v.problems)}</div>`;
     const found = [...new Set(v.subjects.map(catOf))];
     const cats = [...CATS.filter((c) => found.includes(c)), ...found.filter((c) => !CATS.includes(c))];
-    if (state.pick !== '담임' && !cats.includes(state.pick)) state.pick = '담임';
+    if (!['담임', '전체'].includes(state.pick) && !cats.includes(state.pick)) state.pick = '담임';
     const homeIssues = classes().filter((c) => v.data.homerooms[c] && !ownLessons(c, v.data.homerooms[c]).length).length;
     const item = (key, label, n, tone) => `<button type="button" class="tt-item ${state.pick === key ? 'on' : ''}" data-pick="${esc(key)}">${esc(label)}${n ? `<span class="n ${tone}">${n}</span>` : ''}</button>`;
-    const left = `<nav class="tt-side" aria-label="교과">${item('담임', '담임', homeIssues, 'tt-bad')}<p class="tt-head">교과</p>
+    const left = `<nav class="tt-side" aria-label="교과">${item('전체', '전체 시수')}${item('담임', '담임', homeIssues, 'tt-bad')}<p class="tt-head">교과</p>
       ${cats.map((c) => {
         const subs = v.subjects.filter((s) => catOf(s) === c);
         const n = subs.reduce((a, s) => a + Math.max(0, remain(s)), 0);
         const none = !v.data.teachers.some((t) => t.category === c);
         return item(c, short(c), n, none ? 'tt-bad' : 'tt-warn');
       }).join('')}</nav>`;
-    return left + (state.pick === '담임' ? homeroomMain() : categoryMain(state.pick, cats));
+    return left + (state.pick === '전체' ? hoursMain() : state.pick === '담임' ? homeroomMain() : categoryMain(state.pick, cats));
+  }
+  // 전체 시수 · 교사 평균 (사용자 2026-12-29, 피그마 294:16572): 1·2학기 교과별 시수(사회·과학은 세부 과목, 교양은 합계만), 교사 수로 나눈 평균, 공강 넣기
+  function hoursMain() {
+    const h = v.hours;
+    if (!h) return '<div class="tt-main"><p class="tt-sub">시수를 세고 있어요…</p></div>';
+    const staff = h.staff;
+    const sum = [0, 1].map((i) => h.total[i] + (state.gap ? h.gap[i] : 0));
+    const card = (i) => `<div class="tt-card"><p class="tt-sub">${i + 1}학기 교사 1명 평균</p>
+      <p class="tt-avg">${staff ? `<b>${(sum[i] / staff).toFixed(1)}</b> 시간` : '<span class="tt-sub">교과마다 교사 수를 넣어 주세요</span>'}</p>
+      <p class="tt-sub">수업 ${h.total[i]}${state.gap && h.gap[i] ? ` + 공강 ${h.gap[i]}` : ''}시간${staff ? ` ÷ ${staff}명` : ''}</p></div>`;
+    const n = (x) => (x ? x : '');
+    const a = (x) => (x == null ? '' : x.toFixed(1));
+    const input = (key, x) => `<input class="tt-staffnum" data-staff="${esc(key)}" inputmode="numeric" value="${x ?? ''}" aria-label="${esc(key.replace('|', ' '))} 교사 수">`;
+    const cols = (hh, av) => `<td class="c">${n(hh[0])}</td><td class="c avg">${a(av?.[0])}</td><td class="c">${n(hh[1])}</td><td class="c avg">${a(av?.[1])}</td>`;
+    // 피벗: 교과 → 세부 교과(사회·과학, 누르면 과목이 펼쳐짐) → 과목. 교사 수는 교과(세부 교과가 있으면 세부 교과)마다
+    const open = state.open ?? (state.open = new Set());
+    const chev = (on) => `<svg class="tt-chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="${on ? 'M3 4.5l3 3 3-3' : 'M4.5 3l3 3-3 3'}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    const rows = h.rows.map((r) => `<tr class="tt-cat ${r.strands.length ? 'has-sub' : ''}"><td>${esc(short(r.name))}</td>
+        <td class="c cnt">${r.strands.length ? `<b>${r.count ?? ''}</b>` : input(r.name, r.count)}</td>${cols(r.hours, r.avg)}</tr>
+      ${r.strands.map((x, i) => {
+        const key = r.name + '|' + x.name, on = open.has(key), last = i === r.strands.length - 1;
+        return `<tr class="tt-strand ${last && !on ? 'last' : ''}" data-strand="${esc(key)}" tabindex="0" aria-expanded="${on}"><td>${chev(on)}${esc(x.name)}</td>
+          <td class="c cnt">${x.shared ? '<span class="tt-sub">함께</span>' : input(key, x.count)}</td>${cols(x.hours, x.avg)}</tr>
+          ${on ? x.subjects.map((y, k) => `<tr class="tt-subrow ${last && k === x.subjects.length - 1 ? 'last' : ''}"><td>${esc(y.name)}</td><td class="c cnt"></td>${cols(y.hours)}</tr>`).join('') : ''}`;
+      }).join('')}`).join('');
+    const totalAvg = [0, 1].map((i) => (staff ? sum[i] / staff : null));
+    return `<div class="tt-main tt-hours-main"><div class="tt-top"><div class="tt-grow"><h2>전체 시수</h2><p class="tt-sub">${v.year}학년도 · 학기마다 주당 수업 시수</p></div>
+      <span class="tt-staff"><b>교사 ${staff}명</b><span class="tt-sub">교과별 합</span></span>
+      <label class="tt-check"><input type="checkbox" id="tt-gap" class="gyo-check" ${state.gap ? 'checked' : ''}>공강 시간도 시수에 넣기</label></div>
+      <div class="tt-cards" id="tt-avg">${card(0)}${card(1)}</div>
+      <table class="tt-table tt-hours" id="tt-hours"><thead><tr><th>교과</th><th class="c cnt">교사 수</th><th class="c">1학기 시수</th><th class="c">1학기 평균</th><th class="c">2학기 시수</th><th class="c">2학기 평균</th></tr></thead><tbody>${rows}
+      ${state.gap ? `<tr class="tt-cat"><td>공강 <span class="tt-sub">반별 감독</span></td><td class="c cnt"></td>${cols(h.gap)}</tr>` : ''}
+      <tr class="tt-cat tt-total"><td>합계</td><td class="c cnt"><b>${staff || ''}</b></td>${cols(sum, totalAvg)}</tr></tbody></table></div>`;
   }
   function homeroomMain() {
     const list = classes();
@@ -438,7 +471,17 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
   }
   function bind() {
     const all = (sel, fn, ev = 'click') => app.querySelectorAll(sel).forEach((n) => n.addEventListener(ev, () => fn(n)));
-    all('[data-pick]', (n) => { state.pick = n.dataset.pick; state.adding = false; draw(); });
+    all('[data-pick]', async (n) => { state.pick = n.dataset.pick; state.adding = false; if (state.pick === '전체' && !(await call('hours'))) return; draw(); });
+    all('[data-staff]', (n) => { // 교사 수: 비우면 기본값(등록한 교사 수)으로
+      const x = n.value.trim(), staff = { ...(v.data.staff ?? {}) };
+      if (x === '') delete staff[n.dataset.staff]; else staff[n.dataset.staff] = Number(x);
+      v.hours = null; save({ staff });
+    }, 'change');
+    app.querySelectorAll('[data-staff]').forEach((n) => n.addEventListener('click', (e) => e.stopPropagation())); // 세부 교과 줄 펼치기와 겹치지 않게
+    $('tt-gap')?.addEventListener('change', (e) => { state.gap = e.target.checked; draw(); });
+    all('[data-strand]', (n) => { const k = n.dataset.strand; if (state.open.has(k)) state.open.delete(k); else state.open.add(k); draw(); });
+    app.querySelectorAll('[data-strand]').forEach((n) => n.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); n.click(); } }));
+    if (state.pick === '전체' && !v.hours && $('tt-hours') == null && !state.counting) { state.counting = true; call('hours').then((r) => { state.counting = false; if (r) draw(); }); } // 저장한 뒤엔 다시 센다
     all('[data-pick-next]', (n) => { if (n.dataset.pickNext) { state.pick = n.dataset.pickNext; draw(); } });
     all('[data-home]', (n) => save({ homerooms: { ...v.data.homerooms, [n.dataset.home]: n.value || null } }), 'change');
     all('[data-take]', (n) => {

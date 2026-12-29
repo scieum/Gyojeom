@@ -321,6 +321,22 @@ const CASES = [
       await ctx.page.mouse.move(5, 715);
     },
   },
+  {
+    // 피그마 294:16572: 시간표 > 전체 시수 · 교과별 교사 수와 평균 (34명, 공강 넣기 끔, 사회 > 역사 펼침). 오른쪽 판만
+    name: 'timetable-hours', ref: 'timetable-hours.png', max: 0.021, region: { x: 357, y: 57, width: 634, height: 654 },
+    async setup(ctx) {
+      const { hoursFixture, STAFF } = await import('./check-teacher-hours.mjs');
+      await go(ctx.page, '#/');
+      const work = await newWork(ctx, '2033', '2');
+      hoursFixture(path.dirname(work), 2033, STAFF); // 교과별 교사 34명
+      await go(ctx.page, '#/timetable');
+      await ctx.page.click('[data-pick="전체"]');
+      await ctx.page.locator('#tt-avg b').first().waitFor();
+      await ctx.page.click('[data-strand="사회(역사/도덕 포함)|역사"]'); // 시안처럼 역사만 펼친 피벗
+      await ctx.page.locator('#tt-hours >> text=한국사1').waitFor();
+      await ctx.page.mouse.move(5, 715);
+    },
+  },
 ];
 
 const only = process.argv[2];

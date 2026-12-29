@@ -70,6 +70,7 @@
     "check:visit": "node scripts/check-visit.mjs",
     "check:timetable": "npm run css && node scripts/check-timetable.mjs",
     "check:teaching-auto": "npm run css && node scripts/check-teaching-auto.mjs",
+    "check:teacher-hours": "npm run css && node scripts/check-teacher-hours.mjs",
     "check:timetable-flow": "npm run css && node scripts/check-timetable-flow.mjs",
     "check:trade": "npm run css && node scripts/check-trade.mjs",
     "check:backup": "npm run css && node scripts/check-backup.mjs",
