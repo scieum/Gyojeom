@@ -1059,7 +1059,7 @@ async function showCurriculumStandards(notice) {
           `<label class="flex items-center gap-2">${label} ${num('', v, `id="st-${k}"`)}</label>`).join('')}</div>`, '2022 개정 교육과정 기본값이에요. 시·도 지침이 다르면 고쳐 주세요.')}
       ${section('교과(군)별 필수 이수 학점', `<div class="flex flex-wrap gap-6">
         ${s.areas.map((a) => `<label class="flex items-center gap-2">${a} ${num('st-req', st.required[a], `data-area="${esc(a)}"`)}</label>`).join('')}</div>`,
-        `합계 ${sum(s.areas.map((a) => st.required[a]))}학점. 한국사는 사회와 따로, 기술·가정/정보·제2외국어/한문·교양은 생활·교양으로 세요.`)}
+        `${esc(st.kind ?? '일반고')} 기준 (학교 정보의 학교 유형) · 합계 ${sum(s.areas.map((a) => st.required[a]))}학점. 한국사는 사회와 따로, 기술·가정/정보·제2외국어/한문·교양은 생활·교양으로 세요.${st.kind === '특성화고' ? ' 국·수·영과 사회·과학은 합쳐서 세요.' : ''}`)}
       ${section('과목 기준표 <a href="#/curriculum/rules" id="rules-link" class="ml-2 text-[13px] font-normal text-[#4c6ef5] hover:underline">2022 개정 과목 전체 보기 →</a>', `<table id="base-table" class="w-full text-sm">
         <thead><tr class="border-b text-left"><th class="py-1">구분</th><th>과목</th><th>교과(군)</th><th class="px-2 text-center">편성 학점</th><th class="px-2 text-center">기준 학점</th><th class="px-2 text-center">최소</th><th class="px-2 text-center">최대</th></tr></thead>
         <tbody>${all.map(([x, where]) => `<tr class="base-row border-b" data-id="${x.id}"><td class="py-1 pr-2 text-[#707070]">${esc(where)}</td><td class="pr-2">${esc(x.name)}</td>

@@ -126,11 +126,11 @@ export async function showRules({ app, file, el, workHeader, notice }) {
   const cell = (x, f, v) => (x.name === ruleOpen ? `<input class="rule-in" data-name="${esc(x.name)}" data-field="${f}" value="${esc(v ?? '')}" ${f === 'dept' ? '' : 'inputmode="numeric"'} aria-label="${esc(x.name)} ${{ base: '기준학점', dept: '담당교과', min: '최소 운영', max: '최대 운영' }[f]}">` : esc(v ?? ''));
   app.replaceChildren(el(`<section class="gyo-full">${head}
     <div id="rules" class="cm-rules">
-      <div class="cm-rules-top"><h2>교과(군)별 필수 이수 학점</h2><span class="cm-muted">필수 ${need} · 자율 ${st.subject - need} · 교과 ${st.subject}</span>${notice ? `<span id="rules-notice" class="cm-err" role="status">${esc(notice)}</span>` : ''}</div>
+      <div class="cm-rules-top"><h2>교과(군)별 필수 이수 학점</h2><span class="cm-muted">${esc(st.kind ?? '일반고')} 기준 · 필수 ${need} · 자율 ${st.subject - need - (st.kind === '특성화고' ? r.major?.min ?? 0 : 0)} · 교과 ${st.subject}${r.major ? ` · ${st.kind === '특성화고' ? '전문 교과' : '전공 관련'} ${r.major.min} 이상` : ''}</span><a href="#/settings/school" class="ml-auto text-[12px] text-[#4c6ef5] hover:underline">학교 유형은 학교 정보에서 바꿔요 →</a>${notice ? `<span id="rules-notice" class="cm-err" role="status">${esc(notice)}</span>` : ''}</div>
       <div class="cm-areas">${r.areas.map((a) => `<label class="cm-area">${esc(a)}<input class="rule-area" data-area="${esc(a)}" inputmode="numeric" value="${st.required[a]}"></label>`).join('')}</div>
       <div class="cm-rules-top"><h2>과목 기준표</h2>${kindSeg}<span class="cm-muted">${ruleKind === '전문' ? `${kindRows.length}개 · 기준 학점은 시·도 교육감이 정해요` : `과목 ${kindRows.length}개 · 이 편제표 과목 ${r.rows.filter((x) => x.mine).length}개를 고칠 수 있어요`}</span>
-        ${ruleKind === '전문' ? '' : chipsHtml}</div>
-      ${ruleKind === '전문' ? `<div class="cm-rules-sub"><select id="rule-cat" class="gyo-edit-select" aria-label="계열·교과(군)"><option value="">계열·교과(군) 전체</option>${cats.map((x) => `<option value="${esc(x)}" ${x === ruleCat ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>${chipsHtml}</div>` : ''}
+        </div>
+      <div class="cm-rules-sub">${ruleKind === '전문' ? `<select id="rule-cat" class="gyo-edit-select" aria-label="계열·교과(군)"><option value="">계열·교과(군) 전체</option>${cats.map((x) => `<option value="${esc(x)}" ${x === ruleCat ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : ''}${chipsHtml}</div>
     </div>
     <div id="rules-scroll" class="min-h-0 flex-1 overflow-y-auto"><table id="rules-table" class="cm-rules-table"><thead><tr><th>과목</th><th>교과(군)</th><th>유형</th><th>기준학점</th><th>담당교과</th><th>최소 운영</th><th>최대 운영</th></tr></thead>
       <tbody>${rows.map((x) => `<tr class="${x.mine ? 'rule-mine' : 'rule-ref'} ${x.name === ruleOpen ? 'cm-open' : ''}" data-name="${esc(x.name)}" ${x.mine ? '' : 'title="편제표에 있는 과목만 고칠 수 있어요"'}>

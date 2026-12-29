@@ -74,11 +74,13 @@ handle('work:pick', async (event) => {
 });
 
 // 학교 정보: 이 PC에 한 번 (lib/school-info.js)
-handle('school:get', () => ({ school: schoolInfo.readSchool(schoolPath()), kinds: schoolInfo.KINDS, offices: schoolInfo.OFFICES, neisDefault: schoolInfo.DEFAULT_NEIS, regionNames: schoolInfo.REGION_NAMES }));
+// 학교 유형에 따라 편제표 필수 이수 학점·점검이 달라진다 (lib/curriculum.js KIND_RULES, 피그마 379:20492)
+const syncSchoolKind = (school = schoolInfo.readSchool(schoolPath())) => { curriculum.setSchoolKind(school?.kind); return school; };
+handle('school:get', () => ({ school: syncSchoolKind(), kinds: schoolInfo.KINDS, offices: schoolInfo.OFFICES, neisDefault: schoolInfo.DEFAULT_NEIS, regionNames: schoolInfo.REGION_NAMES }));
 handle('school:save', (event, input) => {
   const errors = schoolInfo.validateSchool(input);
   if (errors.length) return { errors };
-  return { ok: true, school: schoolInfo.writeSchool(schoolPath(), input) };
+  return { ok: true, school: syncSchoolKind(schoolInfo.writeSchool(schoolPath(), input)) };
 });
 
 // 작업 파일은 폴더를 묻지 않고 문서\Gyojeom에 둔다(사용자 결정). 확인 장치는 GYOJEOM_WORK_DIR로 바꾼다.
@@ -871,7 +873,7 @@ handle('curriculum:cca-total', (event, workFile, sem, value) => editCurriculum(w
 handle('curriculum:rules', (event, workFile) => {
   const doc = w.readDoc(workFile);
   const cur = curriculum.readCurriculum(curriculum.curriculumPath(workFile, doc.work));
-  return { entryYear: curriculum.entryYearOf(doc.work), rows: cur ? curriculum.ruleRows(cur) : null, standards: cur ? curriculum.standardsOf(cur) : null, areas: curriculum.REQUIRED_AREAS };
+  return { entryYear: curriculum.entryYearOf(doc.work), rows: cur ? curriculum.ruleRows(cur) : null, standards: cur ? curriculum.standardsOf(cur) : null, areas: curriculum.areasOf(), major: (({ title, min } = {}) => (min ? { title, min } : null))(curriculum.KIND_RULES[curriculum.standardsOf({}).kind].major) };
 });
 handle('curriculum:rule', (event, workFile, input) => editCurriculum(workFile, (cur) => curriculum.setRule(cur, input ?? {})));
 handle('curriculum:rules-reset', async (event, workFile) => {
@@ -1033,6 +1035,7 @@ ipcMain.on('character:color', (event, color) => {
 });
 
 function createWindow() {
+  try { syncSchoolKind(); } catch { /* 학교 정보가 아직 없거나 읽을 수 없으면 일반고 기준 */ }
   const win = new BrowserWindow({
     width: 1000,
     height: 720,

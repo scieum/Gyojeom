@@ -349,3 +349,38 @@ test('전문 교과 (2022 개정 총론 <표 6>·<표 7>): 등록·고치기, �
   // 과목표 순서: 보통 교과 다음 계열, 그다음 직업 계열 교과(군)
   assert.deepEqual(c.curriculumSummary(cur).school.map((x) => x.name), ['공통국어1', '고급 물리학', '선반 가공']);
 });
+
+test('학교 유형별 필수 이수 학점과 점검 (총론 <표 3>·<표 4>, 379:20492)', (t) => {
+  t.after(() => c.setSchoolKind('일반고'));
+  const cur = c.emptyCurriculum(2026);
+  const add = (category, type, name, credit, sem) => c.upsertSubject(cur, { area: '학교지정', category, type, name, credit, sems: [0, 1, 2, 3, 4, 5].map((i) => (i === sem ? credit : 0)) });
+  add('국어', '공통과목', '공통국어1', 4, 0); add('수학', '공통과목', '공통수학1', 4, 0); add('영어', '공통과목', '공통영어1', 4, 0);
+  add('기계', '전공일반', '기계 제도', 4, 1); add('기계', '전공실무', '선반 가공', 4, 2); add('과학 계열', '진로선택', '고급 물리학', 4, 3);
+  const item = (no) => c.checkCurriculum(cur).find((i) => i.no === no);
+  // 일반고: 지금과 같다
+  assert.equal(c.setSchoolKind('일반고'), '일반고');
+  assert.equal(c.areasOf().length, 9);
+  assert.equal(item('21b'), undefined);
+  assert.notEqual(item('26').status, 'info');
+  // 특성화고·마이스터고: 국·수·영 합 24, 사회·과학 합 12, 전문 교과 80, 국·수·영 상한 없음
+  assert.equal(c.setSchoolKind('마이스터고'), '특성화고');
+  assert.deepEqual(c.areasOf(), ['국·수·영', '한국사', '사회·과학', '체육', '예술', '생활·교양']);
+  assert.deepEqual(Object.values(c.standardsOf(cur).required).reduce((a, n) => a + n, 0), 64);
+  assert.deepEqual(item('21').areas.find((a) => a.area === '국·수·영').lo, 12);
+  assert.deepEqual([item('21b').status, item('21b').title], ['fail', '전문 교과 80학점 이상 (특성화고)']); // 직업 계열 8학점뿐 (과학 계열은 세지 않음)
+  assert.equal(item('26').status, 'info');
+  // 특목고: 예술 5·생활·교양 12, 전공 관련 선택 과목 68 (특목고 계열 전문 교과만)
+  assert.equal(c.setSchoolKind('특수목적고'), '특목고');
+  assert.deepEqual([c.standardsOf(cur).required.예술, c.standardsOf(cur).required['생활·교양']], [5, 12]);
+  assert.match(item('21b').detail, /지금 4학점/);
+  assert.equal(item('21c').status, 'memo');
+  // 자율고: 원문 84·75가 맞지 않아 확인 안내
+  assert.equal(c.setSchoolKind('자율형 사립고'), '자율고');
+  assert.match(item('21c').detail, /84학점.*75학점/);
+  // 학교가 고친 기준값은 그 유형일 때만 (일반고에서 고친 값은 특성화고에서 쓰지 않음)
+  c.setSchoolKind('일반고');
+  cur.standards = { ...c.DEFAULT_STANDARDS, kme_max: 70 };
+  assert.equal(c.standardsOf(cur).kme_max, 70);
+  c.setSchoolKind('특성화고');
+  assert.equal(c.standardsOf(cur).required['국·수·영'], 24);
+});
