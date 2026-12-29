@@ -22,6 +22,9 @@ test('S30 여러 반과 중복 검사',async t=>{
   const twice=await importScores([files[0],files[0]],2);
   assert.equal(twice.rows.length,1);
   assert.match(twice.files[1].error,/중복/);
+  // 지금 1학년 파일을 3학년 작업에 올리면 어느 작업에 올릴지 알려 준다 (작업 학년 = 진급할 학년)
+  const wrong=await importScores([files[0]],3);
+  assert.equal(wrong.files[0].error,'이 파일은 지금 1학년 학생 성적이에요. 이 작업은 지금 2학년 학생을 3학년 반으로 나눠요. 지금 1학년 성적은 ‘2학년’ 작업에서 올려 주세요.');
 });
 test('S30 일부 파일만 실패해도 나머지는 읽고, 잘못된 줄은 파일별 경고로 모은다 (피그마 158:8873 · 136:3849)',async t=>{
   const tmp=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'fake-grades-'));
