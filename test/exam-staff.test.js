@@ -317,3 +317,106 @@ test('감독 일람표 층별: 위치가 같은 고사실끼리 묶고, 복도�
   assert.equal(day.merges.filter(m=>m.col===5).reduce((n,m)=>n+m.rows,0),5); // 4명이 고사실 5개를 나눠 맡음
   assert.deepEqual(day.rows.map(r=>r[5]).filter(Boolean),['교사7','교사8','교사9','교사10']);
 });
+
+// 남궁 고사 매크로에서 가져온 규칙 (docs/exam-macro.md)
+function jobsFor(dates,periods,perSlot){
+  const list=[];
+  for(const d of dates)for(let p=1;p<=periods;p++)for(let k=0;k<perSlot;k++)
+    list.push({slot:d+' '+p+'교시',room:'실'+(k>>1),course:'',role:[0,1,3,2][k%4]});
+  return list;
+}
+const spread=(list,key)=>{const m=new Map();for(const j of list)m.set(key(j),(m.get(key(j))??0)+1);return m;};
+test('점수가 한 교사에게 쏠려 있어도 이번 고사 감독 횟수는 고르게 (차이 1 이하)',()=>{
+  const teachers=Array.from({length:6},(_,i)=>({id:'t'+i}));
+  const list=jobsFor(['2027-04-26','2027-04-27'],2,3);
+  assign(list,teachers,weights,()=>true,new Map(teachers.map((t,i)=>[t.id,i?100:0])));
+  assert.deepEqual([...spread(list,j=>j.teacher).values()],[2,2,2,2,2,2]);
+});
+test('제약이 없으면 횟수·하루 감독 수가 고르고 점수 차이는 가장 무거운 역할 점수 이하 (무작위 30번)',()=>{
+  let seed=7;const rand=()=>(seed=(seed*1103515245+12345)%2147483648)/2147483648;
+  for(let run=0;run<30;run++){
+    const n=5+Math.floor(rand()*20),days=2+Math.floor(rand()*3),periods=2+Math.floor(rand()*2),per=1+Math.floor(rand()*Math.min(n,8));
+    const teachers=Array.from({length:n},(_,i)=>({id:'t'+i}));
+    const list=jobsFor(Array.from({length:days},(_,i)=>'2027-05-0'+(i+1)),periods,per);
+    const scores=new Map(teachers.map(t=>[t.id,Math.floor(rand()*12)]));
+    assign(list,teachers,weights,()=>true,scores);
+    const counts=teachers.map(t=>list.filter(j=>j.teacher===t.id).length);
+    assert.ok(Math.max(...counts)-Math.min(...counts)<=1,'횟수 '+counts);
+    for(const t of teachers){
+      const d=spread(list.filter(j=>j.teacher===t.id),j=>j.slot.split(' ')[0]);
+      const per=Array.from({length:days},(_,i)=>d.get('2027-05-0'+(i+1))??0);
+      assert.ok(Math.max(...per)-Math.min(...per)<=1,t.id+' 날짜 '+per);
+    }
+    for(const slot of new Set(list.map(j=>j.slot)))assert.equal(new Set(list.filter(j=>j.slot===slot).map(j=>j.teacher)).size,per);
+  }
+});
+test('교사별 설정: 감독 제외·최대 횟수·피할 고사실·시작 점수',async t=>{
+  const {dir,year,second}=fixture(t,8);
+  await allocate(second,1,1,'2027-05-03');
+  const rule=p=>second('rules',p);
+  for(const bad of [{id:'없음'},{id:'t0',max:-1},{id:'t0',avoid:['']},{id:'t0',start:-5}])assert.ok((await rule(bad)).error);
+  await rule({id:'t0',skip:true});
+  await rule({id:'t1',max:0});
+  await rule({id:'t2',avoid:['가']});
+  for(const id of ['t3','t4','t5','t6','t7'])await rule({id,start:id==='t7'?0:500});
+  const rows=(await second('staff',config)).staff.config.rows;
+  assert.ok(rows.every(j=>!['t0','t1'].includes(j.teacher)));
+  assert.ok(rows.filter(j=>j.room==='가').every(j=>j.teacher!=='t2'));
+  assert.equal(rows.find(j=>j.role===0).teacher,'t7'); // 시작 점수가 가장 적은 교사가 가장 무거운 정감독
+  const saved=tf.openYear(dir,2027).examRules;
+  assert.deepEqual(saved.t0,{skip:true});
+  await rule({id:'t0'});
+  assert.equal(tf.openYear(dir,2027).examRules.t0,undefined);
+  assert.equal((await second('get')).staff.stats.find(s=>s.id==='t3').start,500);
+});
+test('배정할 교사가 모자란 곳을 한꺼번에 알린다',()=>{
+  const list=jobsFor(['2027-04-26','2027-04-27'],1,2);
+  assert.throws(()=>assign(list,[{id:'a'}],weights,()=>true,new Map()),/2027-04-26 1교시.*2027-04-27 1교시/);
+});
+test('학교 규모: 교사 60명 · 5일 × 4교시 · 교시마다 47자리, 불가 시간 10%도 3초 안에',()=>{
+  let seed=3;const rand=()=>(seed=(seed*1103515245+12345)%2147483648)/2147483648;
+  const teachers=Array.from({length:60},(_,i)=>({id:'t'+i}));
+  const list=jobsFor(['2027-07-05','2027-07-06','2027-07-07','2027-07-08','2027-07-09'],4,47);
+  const off=new Set([...new Set(list.map(j=>j.slot))].flatMap(s=>teachers.filter(()=>rand()<0.1).map(t=>s+t.id)));
+  const start=Date.now();
+  assign(list,teachers,weights,(t,j)=>!off.has(j.slot+t.id),new Map(teachers.map(t=>[t.id,Math.floor(rand()*30)])));
+  assert.ok(Date.now()-start<3000,(Date.now()-start)+'ms');
+  assert.ok(list.every(j=>!off.has(j.slot+j.teacher)));
+  // 횟수 차이 1 이하. 불가 시간 때문에 더 할 수 없는 교사(빈 교시를 모두 맡음)만 예외
+  const slots=[...new Set(list.map(j=>j.slot))];
+  const counts=teachers.map(t=>list.filter(j=>j.teacher===t.id).length);
+  const top=Math.max(...counts);
+  teachers.forEach((t,i)=>assert.ok(counts[i]>=top-1||counts[i]===slots.filter(s=>!off.has(s+t.id)).length,t.id+' '+counts[i]+'/'+top));
+});
+test('별도 고사실: 지정 학생은 시험이 있을 때만 따로 앉고, 정·부감독은 그 과목 교사를 피하며 출석부·결시도 따로',async t=>{
+  const {dir,year,second}=fixture(t,8);
+  year.terms[1].takes={'2:수학':{t0:1,t1:1}};
+  tf.writeYear(dir,year);
+  const rooms=[{name:'가',kind:'고사실',capacity:25},{name:'나',kind:'자습실',capacity:25},{name:'별',kind:'별도 고사실',capacity:1}];
+  await second('rooms',{term:1,rooms});
+  await second('round',1);
+  await second('schedule',[{date:'2027-05-03',period:1,key:'선택 · 수학'}]);
+  assert.match((await second('special',{ids:['없는학생']})).error,/별도 고사실 학생/);
+  await second('special',{ids:['20101','20104']}); // 20104는 수학 시험이 없다 → 자습실
+  const a=await second('allocate',[{date:'2027-05-03',period:1,key:'선택 · 수학'}]);
+  assert.equal(a.error,undefined);
+  const [slot]=a.slots;
+  const room=name=>slot.groups.find(g=>g.name===name);
+  assert.deepEqual(room('별').people.map(s=>[s.id,s.course]),[['20101','선택 · 수학']]);
+  assert.deepEqual(room('가').people.map(s=>s.id),['20102','20103']);
+  assert.ok(room('나').people.some(s=>s.id==='20104'));
+  assert.deepEqual(a.special,['20101','20104']);
+  // 명단을 바꾸면 배정을 다시 하라고 한다
+  assert.equal((await second('special',{ids:['20102']})).stale,true);
+  await second('special',{ids:['20101']});
+  const b=await second('allocate',[{date:'2027-05-03',period:1,key:'선택 · 수학'}]);
+  const rows=(await second('staff',config)).staff.config.rows;
+  const own=rows.filter(j=>j.room==='별');
+  assert.deepEqual(own.map(j=>j.role),[0,1]);
+  assert.ok(own.every(j=>!['t0','t1'].includes(j.teacher)));
+  const book=attendance(b.slots,'별도 고사실');
+  assert.equal(book.worksheets[1].getCell('D4').value,'선택 · 수학');
+  assert.equal((await second('absent',{slot:slot.id,student:'20101',reason:'질병 결시'})).absent[slot.id]['20101'],'질병 결시');
+  await second('rooms',{term:1,rooms:rooms.slice(0,2)});
+  assert.match((await second('allocate',[{date:'2027-05-03',period:1,key:'선택 · 수학'}])).error,/별도 고사실을 먼저/);
+});
