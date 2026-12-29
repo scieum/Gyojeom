@@ -90,4 +90,5 @@ try {
   console.log(`\nS1 완료 조건 통과. 화면 캡처: ${path.join(tmp, 'work.png')}`);
 } finally {
   await appRun.close();
+  fs.rmSync(path.join(tmp, 'userdata'), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); // 캐시가 쌓여 C 드라이브를 채우지 않게
 }

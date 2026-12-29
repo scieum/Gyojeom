@@ -89,4 +89,5 @@ try {
   console.log('OK: six palettes, logo, character, guides, restart and reset');
 } finally {
   await restarted.close();
+  (await import('node:fs')).rmSync(path.join(tmp, 'userdata'), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); // 캐시가 쌓이지 않게
 }

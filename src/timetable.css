@@ -220,3 +220,10 @@
 .tt-print-bar .tt-row { font-size: 13px; }
 .gyo-title .tt-soft + h1 { margin-left: 4px; }
 #app .tt-table th, #app .tt-table td { padding-top: 0; padding-bottom: 0; }
+
+/* 교과 담당 표 (피그마 207:14092·292:16673): 교사 칸 72 · 남음 64, 숫자는 보통 굵기. 칸은 평소 숫자처럼, 올리거나 누르면 입력칸 */
+#tt-takes :is(th, td).c { padding: 0; }
+#tt-takes th.c:not(:last-child) { width: 72px; }
+#tt-takes th.c:last-child { width: 64px; }
+#tt-takes :is(th, td).c:last-child { padding: 0 12px 0 4px; }
+#app #tt-takes input.tt-num { font-weight: 400; }

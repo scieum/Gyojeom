@@ -128,7 +128,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
     const mine = (p) => (subs.some((s) => p.includes(s.name)) || ts.some((t) => p.includes(t.name))) && !p.includes('맡을 교사가 없어요');
     return `<div class="tt-main"><div class="tt-top"><div class="tt-grow"><h2>${esc(short(cat))}</h2><p class="tt-sub">분반 ${total}개 · 남은 분반 ${left}개</p></div>
       <label class="tt-sub" for="tt-count">교사 수</label><input id="tt-count" class="tt-input tt-count" inputmode="numeric" value="${ts.length || ''}"><span>명</span>
-      <button type="button" id="tt-auto" class="${btnGhost}">자동 채우기</button>
+      <button type="button" id="tt-auto" class="tt-soft">자동 채우기</button>
       <button type="button" id="tt-add" class="tt-soft">교사 더하기</button></div>${form}
       ${ts.length ? '' : `<p class="tt-note">교사 수를 넣고 '자동 채우기'를 누르면 '${esc(short(cat))} 1·2·3' 교사를 만들고 분반을 시수가 고르게 나눠요. 이름과 기준 시수는 '교사·시수' 탭에서 고쳐요.</p>`}
       <table class="tt-table" id="tt-takes"><thead><tr><th>과목</th>${ts.map((t) => `<th class="c">${esc(t.name.replace(cat, '').trim() || t.name)}</th>`).join('')}<th class="c" style="width:56px">남음</th></tr></thead><tbody>
