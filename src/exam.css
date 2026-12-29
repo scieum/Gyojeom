@@ -334,3 +334,9 @@ button.ex-card:hover { border-color:#adadad; }
 .ex-roster aside > .ex-seg button { padding:0 6px; white-space:nowrap; }
 .ex-absent .ex-chips { flex:1; scrollbar-width:none; }
 .ex-absent > .ex-bar > .ex-gray { flex:none; }
+/* 감독 일람표 (피그마 389:20751): 교시 줄은 진한 남색, 역할 줄은 옅은 파랑, 첫 칸(장소)은 굵게 */
+.ex-paper .ex-board { border-collapse:collapse; }
+.ex-paper .ex-board :is(th,td) { min-width:72px; padding:5px 10px; border:1px solid #c9d3e3; }
+#app .ex-paper .ex-board thead tr:first-child th { background:#213960; color:#fff; }
+#app .ex-paper .ex-board thead tr:last-child th { background:#e8eef8; color:#213960; }
+.ex-paper .ex-board td:first-child { font-weight:600; }

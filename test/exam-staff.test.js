@@ -265,3 +265,38 @@ test('교시별 교실 이동과 자습 좌석, 당일 선택, 개인별 인쇄 
   assert.deepEqual(book.worksheets.map(w=>w.name),['교사별 전체 일정',extra.date,later.date]);
   assert.equal(book.worksheets[0].getCell('D3').value,'2027-04-02\n1교시');
 });
+test('감독 일람표: 날짜마다 한 장, 고사실 줄 × 교시마다 감독·복도감독 칸, 복도감독은 맡은 고사실에 걸쳐 칸 합치기 (피그마 389:20751)',async t=>{
+  const {second}=fixture(t);
+  await allocate(second,1,1,'2027-04-01');
+  const a=await second('get');
+  const extra={...a.slots[0],id:'2027-04-01 2교시',period:2};
+  const data=await second('staff',config);
+  const jobs=data.staff.published;
+  // 같은 날 2교시, 다음 날 1교시를 더하고 2교시는 복도감독을 둘로
+  data.staff.published=[...jobs,...jobs.map(j=>({...j,slot:extra.id})),...jobs.filter(j=>j.role===2).map(j=>({...j,slot:extra.id,room:'복도 2'})),...jobs.map(j=>({...j,slot:'2027-04-02 1교시'}))];
+  const pages=reportPages(data,'board');
+  assert.deepEqual(pages.map(p=>p.label),['4월 1일 (목)','4월 2일 (금)']);
+  const [day]=pages;
+  assert.deepEqual(day.groups.map(g=>g.text.split(' ')[0]),['','1교시','2교시']);
+  assert.equal(day.groups.reduce((n,g)=>n+g.span,0),day.columns.length);
+  assert(day.columns.includes('복도감독'));
+  const name=id=>data.staff.teachers.find(x=>x.id===id).name;
+  // 고사실·자습실 감독은 그 줄 그 교시 칸에
+  for(const j of jobs.filter(j=>j.role!==2)){
+    const row=day.rows.find(r=>r[0]===j.room);
+    assert(row.slice(1).includes(name(j.teacher)),j.room);
+  }
+  // 복도감독 칸 합치기는 고사실 줄을 빠짐없이 덮는다 (2교시는 둘로 나눔)
+  const hallCols=[...new Set(day.merges.map(m=>m.col))];
+  for(const col of hallCols)assert.equal(day.merges.filter(m=>m.col===col).reduce((n,m)=>n+m.rows,0),day.rows.length);
+  assert.equal(day.merges.filter(m=>m.col===hallCols.at(-1)).length,Math.min(2,day.rows.length));
+  // 엑셀: 날짜마다 시트, 교시 줄 칸 합치기, 복도감독 칸 합치기
+  const book=await reopen(data,{kind:'board'});
+  assert.deepEqual(book.worksheets.map(w=>w.name),['4월 1일 (목)','4월 2일 (금)']);
+  const ws=book.worksheets[0];
+  assert.match(String(ws.getCell(3,2).value),/^1교시/);
+  assert.equal(ws.getCell(4,1).value,day.columns[0]);
+  const m=day.merges[0];
+  if(m.rows>1)assert.equal(ws.getCell(5+m.row+1,m.col+1).isMerged,true);
+  assert.doesNotMatch(JSON.stringify(ws.getSheetValues()),/학생|점수/);
+});

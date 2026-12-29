@@ -346,6 +346,12 @@ try {
   await page.screenshot({path:path.join(tmp,'exam-staff.png')});
   await tab('#/exam/roster','#ex-reports');
   assert.match(await page.innerText('#ex-sheet'),/감독 교사 교사/); // 배정한 감독 이름이 출석부 아래에
+  // 감독 일람표가 처음 고른 출력물: 날짜마다 고사실 줄 × 교시 칸, 복도감독은 칸을 합쳐 (피그마 389:20751)
+  assert.equal(await page.getAttribute('[data-report="board"]','aria-pressed'),'true');
+  assert.match(await page.innerText('#exam-plan .ex-board thead'),/1교시[\s\S]*복도감독/);
+  assert.ok(await page.locator('#exam-plan .ex-board td[rowspan]').count()>0||await page.locator('#exam-plan .ex-board tbody tr').count()===1);
+  await page.locator('#ex-reports').scrollIntoViewIfNeeded();
+  await page.screenshot({path:path.join(tmp,'reports-board.png')});
   await page.click('[data-report="duty"]');
   assert.match(await page.innerText('#exam-plan'),/정감독/);
   assert.match(await page.innerText('#exam-plan'),/복도감독/);
