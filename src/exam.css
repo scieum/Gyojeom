@@ -342,3 +342,31 @@ button.ex-card:hover { border-color:#adadad; }
 #app .ex-paper .ex-board thead tr:last-child th { background:#e8eef8; color:#213960; }
 .ex-paper .ex-board .ex-board-room { font-weight:600; }
 .ex-paper .ex-board .ex-board-loc { color:#505768; }
+
+/* 별도 고사실 (피그마 408:21836 · 408:22164): 용도 표시는 주황, 학생 고르기 상자 */
+.ex-pill.ex-pill-apart { background:#fff4e6; color:#d9480f; }
+.ex-apart { display:grid; gap:12px; margin-top:12px; padding:16px; border:1px solid #e0e0e0; border-radius:12px; background:#fff; }
+.ex-apart header { display:flex; align-items:center; gap:8px; }
+.ex-apart header b { font-size:14px; }
+.ex-apart header span:last-child { margin-left:auto; font-size:13px; font-weight:600; }
+.ex-apart-line { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.ex-apart-chip { display:inline-flex; align-items:center; gap:6px; padding:5px 8px 5px 12px; border-radius:14px; background:#edf2ff; color:#364fc7; font-size:13px; font-weight:600; }
+.ex-apart-chip span { color:#4c6ef5; font-weight:400; }
+.ex-apart-chip:hover { background:#dbe4ff; }
+#ex-apart-add { width:200px; height:30px; padding:0 12px; border-radius:8px; background:#f3f3f3; font-size:13px; }
+.ex-apart p { font-size:12px; }
+/* 교사별 감독 설정 (피그마 408:22468) */
+.ex-rules { margin:12px 0; border:1px solid #e0e0e0; border-radius:12px; background:#fff; overflow:hidden; }
+.ex-rules header { display:flex; align-items:center; gap:8px; padding:14px 16px 10px; }
+.ex-rules header b { font-size:14px; }
+.ex-rules .ex-scroll { max-height:360px; overflow:auto; }
+.ex-rules input[type=number] { width:64px; height:28px; padding:0 10px; border-radius:6px; background:#f3f3f3; }
+.ex-rule-on { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+.ex-rule-rooms { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
+.ex-avoid-chip { display:inline-flex; align-items:center; gap:4px; padding:3px 6px 3px 8px; border-radius:12px; background:#fff4e6; color:#d9480f; font-size:12px; font-weight:600; }
+.ex-rule-rooms select { border:0; background:transparent; color:#4c6ef5; font-size:12px; font-weight:600; }
+/* 공통 표·입력 모양보다 앞서게 (시안: 왼쪽 정렬, 줄 41px, '+ 고사실'은 파란 글자) */
+#app #ex-rules th,#app #ex-rules td { text-align:left; padding:6px 12px; height:41px; }
+#app #ex-rules th:first-child,#app #ex-rules td:first-child { padding-left:16px; }
+#app #ex-rules input[type=number] { height:28px; min-height:0; padding:0 10px; }
+#app #ex-rules .ex-rule-rooms select { height:auto; min-height:0; padding:0; background:none; border:0; color:#4c6ef5; font-size:12px; font-weight:600; width:auto; }

@@ -21,10 +21,11 @@ export function setupRoomAdd({$,button,rooms,run,action}){
     dialog.setAttribute('aria-labelledby','ex-room-title');
     dialog.innerHTML=`<form>
       <h2 id="ex-room-title">고사실 더하기</h2>
-      <p>두 학기에 함께 쓰며 기존 배정은 그대로 유지합니다.</p>
+      <p id="new-room-guide">두 학기에 함께 쓰며 기존 배정은 그대로 유지합니다.</p>
       <div class="ex-mode"><b>용도</b><div class="ex-seg">
         <label><input type="radio" name="kind" value="고사실" checked>고사실</label>
         <label><input type="radio" name="kind" value="자습실" id="new-room-study">자습실</label>
+        <label><input type="radio" name="kind" value="별도 고사실" id="new-room-apart">별도 고사실</label>
       </div></div>
       <div class="ex-new-fields">
         <label>이름<input id="new-room-name" required autofocus placeholder="예) 시청각실"></label>
@@ -47,8 +48,12 @@ export function setupRoomAdd({$,button,rooms,run,action}){
     const grid=$('new-room-grid'),cols=$('new-room-columns'),rows=$('new-room-rows'),cap=$('new-room-cap');
     const name=$('new-room-name'),error=$('new-room-error'),save=$('new-room-save');
     const form=dialog.querySelector('form');
+    // 별도 고사실 (피그마 408:21522): 안내 문장과 버튼 이름이 바뀐다
     function refresh(){
       error.textContent='';
+      const apart=form.elements.kind.value==='별도 고사실';
+      $('new-room-guide').textContent=apart?'특별 관리 학생이 시험 있는 교시에만 따로 앉는 방이에요. 과목이 섞여도 되고, 정·부감독이 붙어요.':'두 학기에 함께 쓰며 기존 배정은 그대로 유지합니다.';
+      save.textContent=apart?'별도 고사실 더하기':'고사실 더하기';
       $('new-room-shape').hidden=cols.disabled=rows.disabled=!grid.checked;
       $('new-room-count').hidden=cap.disabled=grid.checked;
       $('new-room-total').textContent=cols.validity.valid&&rows.validity.valid?cols.value*rows.value+'석':'';

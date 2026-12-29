@@ -250,16 +250,19 @@ export function renderExam(data,opts) {
   leave=null;
   const tab=TABS[location.hash]??'period';
   if(tab!=='roster'||!data.slots.length)rosterMode='sheet';
-  const absentTotal=data.slots.reduce((n,s)=>n+s.groups.filter(g=>g.kind==='고사실').reduce((m,g)=>m+g.people.filter(p=>data.absent?.[s.id]?.[p.id]).length,0),0);
+  const absentTotal=data.slots.reduce((n,s)=>n+s.groups.filter(g=>g.kind!=='자습실').reduce((m,g)=>m+g.people.filter(p=>data.absent?.[s.id]?.[p.id]).length,0),0);
   const {subjects,students,issues,term,round,rooms,entries,slots,year,grade}=data;
-  const kinds=['고사실','자습실'];
+  const special=data.special??[];
+  // 별도 고사실: 특별 관리 학생이 시험 있는 교시에만 따로 앉는 방 (피그마 408:21836, decisions 35)
+  const kinds=['고사실','자습실','별도 고사실'];
   const lists=kinds.map(kind=>rooms.filter(r=>r.kind===kind));
   const seats=lists.map(list=>list.reduce((n,r)=>n+r.capacity,0));
   // 고사실은 수강신청 전에도 넣어 둘 수 있어 이 탭에서는 막는 말이 아니라 안내로 (CSS로 노란 띠)
   const warnings=issues.map(w=>tab==='rooms'&&/수강신청 결과를 올려/.test(w)?'수강신청 결과를 아직 올리지 않았어요. 고사실은 먼저 넣어 둬도 돼요.':w);
   if(data.stale) warnings.push('명단이나 일정이 달라졌어요. 확인 후 실을 다시 배정해 주세요.');
   const nameOf=new Map(subjects.map(c=>[c.key,c.name]));
-  const courseName=g=>g.kind==='자습실'?'시험 없는 학생':nameOf.get(g.course)??g.course;
+  const courseName=g=>g.kind==='자습실'?'시험 없는 학생':g.kind==='별도 고사실'?[...new Set(g.people.map(s=>nameOf.get(s.course)??s.course))].join('·'):nameOf.get(g.course)??g.course;
+  const subjectOf=(g,s)=>s.course?nameOf.get(s.course)??s.course:courseName(g); // 별도 고사실은 학생마다 자기 과목
   // 날짜: 저장한 날 + 시험을 넣은 날 (교시 수는 넣은 교시보다 작지 않게)
   const dayMap=new Map((data.days??[]).map(d=>[d.date,d.periods]));
   for(const e of entries) if(e.date) dayMap.set(e.date,Math.max(dayMap.get(e.date)??3,e.period));
@@ -311,25 +314,29 @@ export function renderExam(data,opts) {
       <div class="ex-bar" ${rooms.length?'':'hidden'}><div class="ex-chips">${[['전체',rooms.length],...kinds.map((k,i)=>[k,lists[i].length])].map(([k,n],i)=>`<button type="button" data-room-filter="${k}" aria-pressed="${!i}">${k} <span>${n}</span></button>`).join('')}</div>
         ${peak?`<span class="ex-gray">한 시간에 가장 많이 보는 학생 ${peak}명</span>`:''}</div>
       <div class="ex-scroll"><table class="ex-table" ${rooms.length?'':'hidden'}><thead><tr><th>이름</th><th>위치</th><th>쓰는 곳</th><th>책상 배치</th><th>자리</th></tr></thead><tbody id="ex-room-rows">
-        ${rooms.map(r=>`<tr data-room-kind="${r.kind}"><td><b>${esc(r.name)}</b></td><td class="ex-gray">${esc(r.location||'')}</td><td><span class="ex-pill">${r.kind}</span></td><td class="ex-gray">${r.rows?`${r.columns}줄 × ${r.rows}`:'—'}</td><td>${r.capacity}</td></tr>`).join('')}</tbody></table>
+        ${rooms.map(r=>`<tr data-room-kind="${r.kind}"><td><b>${esc(r.name)}</b></td><td class="ex-gray">${esc(r.location||'')}</td><td><span class="ex-pill${r.kind==='별도 고사실'?' ex-pill-apart':''}">${r.kind}</span></td><td class="ex-gray">${r.rows?`${r.columns}줄 × ${r.rows}`:'—'}</td><td>${r.capacity}</td></tr>`).join('')}</tbody></table>
+      ${lists[2].length?`<section id="ex-apart-box" class="ex-apart"><header><b>별도 고사실 학생</b><span class="ex-gray">${term}학기 ${round}회</span><span>${special.length}명</span></header>
+        <div class="ex-apart-line">${special.map(id=>{const s=students.find(x=>x.id===id);return `<button type="button" class="ex-apart-chip" data-apart-remove="${esc(id)}" aria-label="${esc(s?s.no+' '+s.name:id)} 빼기">${esc(s?s.no+' '+s.name:id)}<span aria-hidden="true">×</span></button>`;}).join('')}
+          <input id="ex-apart-add" list="ex-apart-list" placeholder="학번이나 이름으로 더하기" aria-label="별도 고사실 학생 더하기"><datalist id="ex-apart-list">${students.filter(s=>!special.includes(s.id)).map(s=>`<option value="${esc(s.no+' '+s.name)}"></option>`).join('')}</datalist></div>
+        <p class="ex-gray">시험이 있는 교시에만 ${esc(lists[2].map(r=>r.name).join('·'))}에 앉고, 없는 교시는 자습실로 가요. 명단을 바꾸면 고사실을 다시 나눠요.</p></section>`:''}
       ${rooms.length?'':`<div id="ex-rooms-empty" class="gyo-empty" ${action==='rooms'?'hidden':''}>${appearance.art('inspect',120)}<h2>아직 고사실이 없어요</h2>
         <p>${grade}학년 교실을 한 번에 불러오거나, 시청각실 같은 실을 하나씩 더해요.</p><div class="gyo-empty-act">${button('ex-rooms-import','교실 한 번에 불러오기',true)}${button('ex-rooms-add','+ 고사실 더하기')}</div></div>`}
       <section id="ex-room-edit" class="ex-edit" ${action==='rooms'?'':'hidden'}><h2>교실 불러오기</h2>
         <fieldset id="ex-room-tools">
           <div class="ex-field"><span>교실</span><select id="ex-source" aria-label="불러올 교실"></select><button type="button" id="ex-toggle" class="ex-link">전체 해제</button></div>
           <div class="ex-field"><span></span><div id="ex-pick" role="group" aria-label="불러올 교실 고르기"></div></div>
-          <div class="ex-field"><span>용도</span><div class="ex-seg" role="radiogroup" aria-label="용도">${kinds.map((k,i)=>`<label><input type="radio" name="ex-kind" id="ex-kind-${i}" value="${i}" ${i?'':'checked'}>${k}</label>`).join('')}</div></div>
+          <div class="ex-field"><span>용도</span><div class="ex-seg" role="radiogroup" aria-label="용도">${kinds.slice(0,2).map((k,i)=>`<label><input type="radio" name="ex-kind" id="ex-kind-${i}" value="${i}" ${i?'':'checked'}>${k}</label>`).join('')}</div></div>
           <div class="ex-field"><span>자리</span><div class="ex-seg" role="radiogroup" aria-label="자리 세는 법"><label><input type="radio" name="ex-grid" id="ex-use-grid" checked>책상 배치</label><label><input type="radio" name="ex-grid" id="ex-use-cap">정원만</label></div>
             <span id="ex-grid-in" class="ex-gray"><input type="number" id="ex-width" value="4" min="1" max="12" required aria-label="가로 열 수" title="가로 열 수">×<input type="number" id="ex-height" value="7" min="1" max="99" required aria-label="세로 행 수" title="세로 행 수"></span>
             <label id="ex-cap-label" class="ex-gray">정원 <input type="number" id="ex-cap" value="25" min="1" max="999" required> 명</label><strong id="ex-size"></strong></div>
           <div class="ex-act"><button type="button" id="ex-bulk" class="ex-link" title="고른 용도 목록에 있는 실의 자리를 모두 이 값으로 바꿔요">자리 일괄 바꾸기</button>${button('ex-import','고른 실 더하기',true).replace('<button','<button title="이미 넣은 실은 빼고 더해요"')}</div>
           <p id="ex-feedback" role="status">${esc(data.roomWarnings.join(' '))}</p>
         </fieldset>
-        <details id="ex-room-lists" ${rooms.length?'open':''}><summary><b>목록 보기·고치기</b><span class="ex-gray">${kinds.map((k,i)=>`${k} <span data-room-count="${i}">${lists[i].length}</span>실`).join(' · ')}</span></summary>
-        <div class="ex-rooms">${lists.map((list,i)=>`<label><span>${kinds[i]}</span><textarea id="room${i}" rows="4" placeholder="예) ${i?'시청각실, 40, 별관 1층':'2-1 교실, 4 × 7, 본관 3층'}">${esc(list.map(roomLine).join('\n'))}</textarea></label>`).join('')}</div></details>
+        <details id="ex-room-lists" ${rooms.length?'open':''}><summary><b>목록 보기·고치기</b><span class="ex-gray">${kinds.map((k,i)=>i<2||lists[i].length?`${k} <span data-room-count="${i}">${lists[i].length}</span>실`:'').filter(Boolean).join(' · ')}</span></summary>
+        <div class="ex-rooms">${lists.map((list,i)=>i>=2&&!list.length?'':`<label><span>${kinds[i]}</span><textarea id="room${i}" rows="4" placeholder="예) ${['2-1 교실, 4 × 7, 본관 3층','시청각실, 40, 별관 1층','상담실, 4, 본관 1층'][i]}">${esc(list.map(roomLine).join('\n'))}</textarea></label>`).join('')}</div></details>
         <footer><span id="ex-undo-rooms">${button('undo-rooms','변경 취소')}</span>${button('save-rooms','실 목록 저장',true)}</footer>
       </section></div>
-      <footer class="ex-sum"><b>고사실 ${lists[0].length}개 ${seats[0]}석 · 자습실 ${lists[1].length}개 ${seats[1]}석</b><span class="ex-gray">학생 ${students.length}명</span></footer>
+      <footer class="ex-sum"><b>고사실 ${lists[0].length}개 ${seats[0]}석 · 자습실 ${lists[1].length}개 ${seats[1]}석${lists[2].length?` · 별도 고사실 ${lists[2].length}개 ${seats[2]}석`:''}</b><span class="ex-gray">학생 ${students.length}명</span></footer>
     </div>
     <div data-tab="schedule" id="schedule">
       <aside id="ex-clash-panel" hidden></aside>
@@ -344,6 +351,7 @@ export function renderExam(data,opts) {
       <div id="ex-away"></div><div id="ex-overflow"></div>
       <h3>고사실</h3><div class="ex-cards" id="ex-board"></div>
       <h3>자습실</h3><div class="ex-cards" id="ex-study"></div>
+      ${lists[2].length?'<h3>별도 고사실</h3><div class="ex-cards" id="ex-apart"></div>':''}
       <div id="ex-detail"></div>`:noSlots}
       <div id="ex-staff-box"></div>
     </div>
@@ -362,7 +370,7 @@ export function renderExam(data,opts) {
       <footer class="ex-sum"><b id="ex-absent-sum"></b><span class="ex-gray" id="ex-absent-note">결시생은 따로 시험 볼 명단으로 이어져요</span></footer>
     </div>`:''}
     <section data-tab="roster" data-mode="sheet" class="ex-more"><h2>다른 출력물</h2>
-      <div class="ex-tools">${button('exam-book','시험 시간표와 고사실 출석부 저장')} ${button('study-book','자습실 출석부 저장')} ${button('print-all','전체 출석부 인쇄')}</div>
+      <div class="ex-tools">${button('exam-book','시험 시간표와 고사실 출석부 저장')} ${button('study-book','자습실 출석부 저장')}${lists[2].length?' '+button('apart-book','별도 고사실 출석부 저장'):''} ${button('print-all','전체 출석부 인쇄')}</div>
       <div id="ex-reports-box"></div></section>
     </div></section>`;
   for(const el of app.querySelectorAll('[data-tab]'))el.hidden=el.dataset.tab!==tab||!!el.dataset.mode&&el.dataset.mode!==rosterMode;
@@ -408,7 +416,16 @@ export function renderExam(data,opts) {
   on('ex-rooms-add',()=>$('ex-room-add')?.click());
   if(tab==='rooms')setupRoomAdd({$,button,rooms,run,action});
   for(const row of $('ex-room-rows').querySelectorAll('tr'))row.onclick=openEditor;
-  const readRooms=()=>lists.flatMap((_,i)=>$('room'+i).value.split('\n').filter(l=>l.trim()).map(l=>{
+  // 별도 고사실 학생: 학번·'학번 이름'·이름(한 명일 때)으로 더하고, 칩의 ×로 뺀다
+  if($('ex-apart-add'))$('ex-apart-add').onchange=e=>{
+    const v=e.target.value.trim();
+    const hit=students.filter(s=>s.no+' '+s.name===v||s.no===v||s.name===v);
+    if(hit.length!==1){$('task-error').textContent=hit.length?'같은 이름이 여럿이에요. 학번으로 골라 주세요.':'학생을 찾지 못했어요. 학번이나 이름을 확인해 주세요.';return;}
+    if(!special.includes(hit[0].id))run('special',{ids:[...special,hit[0].id]});
+  };
+  for(const el of app.querySelectorAll('[data-apart-remove]'))el.onclick=()=>run('special',{ids:special.filter(id=>id!==el.dataset.apartRemove)});
+  // 별도 고사실이 없으면 편집 칸을 그리지 않는다 → 그 종류는 지금 목록 그대로
+  const readRooms=()=>lists.flatMap((list,i)=>!$('room'+i)?list:$('room'+i).value.split('\n').filter(l=>l.trim()).map(l=>{
     const [name,n,...rest]=l.split(',');
     const location=rest.join(',').trim();
     const where=location?{location}:{};
@@ -524,8 +541,8 @@ export function renderExam(data,opts) {
   // 미리보기는 시안처럼 14줄씩 쪽을 나눠 보여 준다 (인쇄는 page 없이 전체)
   const PER=14;
   const sheet=(slot,g,page)=>`<article class="ex-sheetpaper"><h2>${g.kind} 출석부</h2><p class="ex-sub">${esc(data.schoolName?data.schoolName+' · ':'')}${year}학년도 ${term}학기 ${round}회고사</p>
-    <div class="ex-info"><span>${md(slot.date)} ${slot.period}교시 · ${esc(g.name)}${g.kind==='고사실'?' · '+esc(courseName(g)):''}</span><span>${g.people.length}명</span></div>
-    ${table('좌석|학번|이름|과목|출결|비고',g.people.map((s,i)=>[i,s]).slice(page==null?0:page*PER,page==null?undefined:page*PER+PER).map(([i,s])=>[i+1,esc(s.no),esc(s.name),esc(g.kind==='자습실'?'자습':courseName(g)),'','']))}
+    <div class="ex-info"><span>${md(slot.date)} ${slot.period}교시 · ${esc(g.name)}${g.kind!=='자습실'?' · '+esc(courseName(g)):''}</span><span>${g.people.length}명</span></div>
+    ${table('좌석|학번|이름|과목|출결|비고',g.people.map((s,i)=>[i,s]).slice(page==null?0:page*PER,page==null?undefined:page*PER+PER).map(([i,s])=>[i+1,esc(s.no),esc(s.name),esc(g.kind==='자습실'?'자습':subjectOf(g,s)),'','']))}
     <p class="ex-sign">${g.kind==='자습실'?'담당':'감독'} 교사 ${esc(supervisor(slot,g))||'<span class="ex-blank"></span>'} (서명)</p></article>`;
   const slotDays=[...new Set(slots.map(s=>s.date))];
   // 이 시간에 n명을 더 받을 수 있는 같은 용도의 실 → 옮긴 뒤 인원 (빈 실이거나 같은 과목만: 한 실에 두 과목을 섞지 않는다)
@@ -544,7 +561,7 @@ export function renderExam(data,opts) {
       card.classList.remove('ex-drop-on');
       card.querySelector('small').textContent=after!=null?`여기에 놓으면 ${after} / ${card.dataset.cap}`:'';
     }
-    const exam=slot.groups.filter(u=>u.kind==='고사실');
+    const exam=slot.groups.filter(u=>u.kind!=='자습실');
     const total=exam.reduce((n,u)=>n+u.people.length,0);
     const overs=slots.reduce((n,s)=>n+s.groups.filter(u=>u.people.length>u.capacity).length,0);
     if(!$('ex-slot-status'))return;
@@ -573,10 +590,12 @@ export function renderExam(data,opts) {
       if(!used.has(r.name))return `<div class="ex-card ex-idle" data-room="${esc(r.name)}" data-cap="${r.capacity}"><header><b>${esc(r.name)}</b><span>0 / ${r.capacity}</span></header><p class="ex-gray">${kind==='고사실'?'비어 있음':'이 시간엔 안 써요'}</p><small></small><i></i></div>`;
       const i=used.get(r.name),g=slot.groups[i],n=g.people.length;
       return `<button type="button" draggable="true" class="ex-card ${n>g.capacity?'ex-over':n===g.capacity?'ex-full':''}" data-group="${i}" data-room="${esc(g.name)}" data-cap="${g.capacity}" aria-pressed="false"><header><b>${esc(g.name)}</b><span>${n} / ${g.capacity}</span></header>
-        <p data-pick title="눌러서 또는 끌어서 다른 실로 옮겨요"><span>${esc(courseName(g))}</span><span>${n}명</span></p><small></small><i data-fill="${Math.min(100,n/g.capacity*100)}"></i></button>`;
+        ${kind==='별도 고사실'?Object.entries(Object.groupBy(g.people,s=>subjectOf(g,s))).map(([c,list])=>`<p data-pick title="눌러서 또는 끌어서 다른 실로 옮겨요"><span>${esc(c)}</span><span>${list.length}명</span></p>`).join(''):
+          `<p data-pick title="눌러서 또는 끌어서 다른 실로 옮겨요"><span>${esc(courseName(g))}</span><span>${n}명</span></p>`}<small></small><i data-fill="${Math.min(100,n/g.capacity*100)}"></i></button>`;
     }).join('');
     $('ex-board').innerHTML=cards('고사실');
     $('ex-study').innerHTML=cards('자습실');
+    if($('ex-apart'))$('ex-apart').innerHTML=cards('별도 고사실');
     const drop=card=>{const g=slot.groups[moving];run('group',{slot:slot.id,from:g.name,to:card.dataset.room,ids:g.people.map(s=>s.id)});};
     for(const card of app.querySelectorAll('#preview .ex-card')){
       card.onclick=e=>{
@@ -619,8 +638,10 @@ export function renderExam(data,opts) {
     const row=(g,i)=>`<button type="button" class="ex-row" data-sheet="${i}" aria-pressed="false"><span>${esc(g.name)}</span><span class="ex-gray">${g.kind==='자습실'?g.people.length+'명':esc(courseName(g))+' '+g.people.length}</span></button>`;
     const examRooms=[...rooms.filter(r=>r.kind==='고사실'),...exam.filter(g=>!rooms.some(r=>r.name===g.name))];
     const study=slot.groups.map((g,i)=>[g,i]).filter(([g])=>g.kind==='자습실');
+    const apart=slot.groups.map((g,i)=>[g,i]).filter(([g])=>g.kind==='별도 고사실');
     $('ex-room-list').innerHTML=`<h3>고사실 ${examRooms.length}</h3>${examRooms.map(r=>used.has(r.name)?row(slot.groups[used.get(r.name)],used.get(r.name)):`<div class="ex-row ex-idle"><span>${esc(r.name)}</span><span>비어 있음</span></div>`).join('')}
-      ${study.length?`<h3>자습실 ${study.length}</h3>${study.map(([g,i])=>row(g,i)).join('')}`:''}`;
+      ${study.length?`<h3>자습실 ${study.length}</h3>${study.map(([g,i])=>row(g,i)).join('')}`:''}
+      ${apart.length?`<h3>별도 고사실 ${apart.length}</h3>${apart.map(([g,i])=>row(g,i)).join('')}`:''}`;
     for(const el of $('ex-room-list').querySelectorAll('[data-sheet]'))el.onclick=()=>selectSheet(+el.dataset.sheet);
     $('print-slot').textContent=`이 시간 출석부 모두 인쇄 · ${slot.groups.length}장`;
     $('print-slot').onclick=()=>{printPick.scope='slot';rosterMode='print';redraw();};
@@ -688,7 +709,7 @@ export function renderExam(data,opts) {
   // 결시생 표시: 고사실마다 학생별 결시 체크와 사유. 바꾸면 바로 작업 파일에 저장한다
   function showAbsent(){
     const slot=slots[pick.slot],marks=data.absent?.[slot.id]??{};
-    const exam=slot.groups.filter(g=>g.kind==='고사실');
+    const exam=slot.groups.filter(g=>g.kind!=='자습실');
     if(!exam.some(g=>g.name===absentRoom))absentRoom=exam[0]?.name;
     const g=exam.find(u=>u.name===absentRoom);
     const at=$('ex-absent-slot');
@@ -698,7 +719,7 @@ export function renderExam(data,opts) {
     const count=u=>u.people.filter(s=>marks[s.id]).length;
     $('ex-absent-rooms').innerHTML=exam.map(u=>`<button type="button" data-absent-room="${esc(u.name)}" aria-pressed="${u===g}">${esc(u.name)} <span>${count(u)}</span></button>`).join('');
     for(const el of $('ex-absent-rooms').querySelectorAll('button'))el.onclick=()=>{absentRoom=el.dataset.absentRoom;absentScroll=0;showAbsent();};
-    $('ex-absent-rows').innerHTML=g?g.people.map((s,i)=>`<tr class="${marks[s.id]?'ex-absent-on':''}"><td>${i+1}</td><td class="ex-gray">${esc(s.no)}</td><td><b>${esc(s.name)}</b></td><td>${esc(courseName(g))}</td>
+    $('ex-absent-rows').innerHTML=g?g.people.map((s,i)=>`<tr class="${marks[s.id]?'ex-absent-on':''}"><td>${i+1}</td><td class="ex-gray">${esc(s.no)}</td><td><b>${esc(s.name)}</b></td><td>${esc(subjectOf(g,s))}</td>
       <td><input type="checkbox" data-absent="${esc(s.id)}" aria-label="${esc(s.name)} 결시" ${marks[s.id]?'checked':''}></td>
       <td>${marks[s.id]?`<select data-reason="${esc(s.id)}" aria-label="${esc(s.name)} 결시 사유">${data.reasons.map(r=>`<option ${r===marks[s.id]?'selected':''}>${r}</option>`).join('')}</select>`:''}</td></tr>`).join(''):
       '<tr><td colspan="6" class="ex-gray">이 시간엔 시험 보는 고사실이 없어요</td></tr>';
@@ -740,6 +761,8 @@ export function renderExam(data,opts) {
   on('study-book',()=>run('attendance','자습실'));
   $('study-book').disabled=!slots.some(s=>s.groups.some(g=>g.kind==='자습실'));
   on('exam-book',()=>run('attendance','고사실'));
+  on('apart-book',()=>run('attendance','별도 고사실'));
+  if($('apart-book'))$('apart-book').disabled=!slots.some(s=>s.groups.some(g=>g.kind==='별도 고사실'));
   on('print-all',()=>printPages(slots.flatMap(s=>s.groups.map(g=>sheet(s,g))).join('')));
   setupReports(data,staffContext);
   setupStaff(data,staffContext);
