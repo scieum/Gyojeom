@@ -1,4 +1,4 @@
 {
-  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.6.4\",\"bytes\":120555711,\"sha256\":\"a6854f34f1f257fd9dbc00b236ad3b55f75da5101f9ad5198ea0bee1beae3dab\",\"notes\":\"수강신청 결과를 1학기·2학기로 나눠 올리고 두 학기를 나란히 볼 수 있어요. 학생과목선택 내역 양식도 파일 하나로 읽어요. 자율고·특목고·특성화고·마이스터고 필수 이수 학점으로 점검하고, 2022 개정 전문 교과 과목을 쓸 수 있어요.\"}",
-  "signature": "MLqP3CjTFSeNvB051gI2xkrWi1eyJvF8iseKJwf3iradQlYx7Eplw5E2cV1sVo+zgFS9sfB92wU2u4e1+nR1Dw=="
+  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.6.5\",\"bytes\":120541409,\"sha256\":\"fa10ceeeb60ab17b8b233f3eff86107a5212afd3238fac0f7fb545a94dfdf78b\",\"notes\":\"교점 안에서 새 버전을 받을 때 늘 실패하던 문제를 고쳤어요\\n업데이트가 멈추면 받다가 멈췄는지 설치가 안 됐는지와 해 볼 일을 교점 화면 안의 창으로 알려 줘요\\n실패 창에서 바로 다시 시도하거나 다운로드 페이지를 열 수 있어요\\n수강신청 결과에서 과목명 아래 단위(학점) 줄과 성명/단위 칸이 있는 양식도 읽어요\"}",
+  "signature": "NzCSkO+iOCvZ7XhPr4JwdLdkijKOhIikqRUhjbBYCz/NLIt30wpeuWwPlJ6RWh2pr9l/5O7tPZ08QtCHsPqCCA=="
 }
