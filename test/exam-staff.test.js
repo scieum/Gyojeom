@@ -300,3 +300,20 @@ test('감독 일람표: 날짜마다 한 장, 고사실 줄 × 교시마다 감�
   if(m.rows>1)assert.equal(ws.getCell(5+m.row+1,m.col+1).isMerged,true);
   assert.doesNotMatch(JSON.stringify(ws.getSheetValues()),/학생|점수/);
 });
+test('감독 일람표 층별: 위치가 같은 고사실끼리 묶고, 복도감독 수가 층 수와 같으면 층마다 한 명, 다르면 고르게 나누되 이름은 빠짐없이',()=>{
+  const rooms=['2-1','2-2','2-3','2-4','2-5'];
+  const loc=['본관 3층','본관 3층','본관 4층','본관 4층','본관 4층'];
+  const teachers=Array.from({length:12},(_,i)=>({id:'t'+i,name:'교사'+i}));
+  const job=(slot,room,role,i)=>({slot,grade:2,room,course:role===2?'':'문학',role,teacher:'t'+i});
+  const s1='2027-04-26 1교시',s2='2027-04-26 2교시';
+  const published=[...rooms.map((r,i)=>job(s1,r,0,i)),job(s1,'복도 1',2,5),job(s1,'복도 2',2,6),
+    ...rooms.map((r,i)=>job(s2,r,0,i)),...[7,8,9,10].map((t,i)=>job(s2,'복도 '+(i+1),2,t))];
+  const [day]=reportPages({rooms:rooms.map((name,i)=>({name,location:loc[i]})),staff:{published,teachers}},'board');
+  assert.deepEqual(day.columns,['위치','장소','정감독','복도감독','정감독','복도감독']);
+  assert.deepEqual(day.rows.map(r=>r[0]),['본관 3층','','본관 4층','','']);
+  assert.deepEqual(day.merges.filter(m=>m.col===0),[{row:0,col:0,rows:2},{row:2,col:0,rows:3}]);
+  assert.deepEqual(day.merges.filter(m=>m.col===3).map(m=>[m.row,m.rows]),[[0,2],[2,3]]); // 층마다 한 명
+  assert.deepEqual(day.rows.map(r=>r[3]).filter(Boolean),['교사5','교사6']);
+  assert.equal(day.merges.filter(m=>m.col===5).reduce((n,m)=>n+m.rows,0),5); // 4명이 고사실 5개를 나눠 맡음
+  assert.deepEqual(day.rows.map(r=>r[5]).filter(Boolean),['교사7','교사8','교사9','교사10']);
+});

@@ -339,4 +339,5 @@ button.ex-card:hover { border-color:#adadad; }
 .ex-paper .ex-board :is(th,td) { min-width:72px; padding:5px 10px; border:1px solid #c9d3e3; }
 #app .ex-paper .ex-board thead tr:first-child th { background:#213960; color:#fff; }
 #app .ex-paper .ex-board thead tr:last-child th { background:#e8eef8; color:#213960; }
-.ex-paper .ex-board td:first-child { font-weight:600; }
+.ex-paper .ex-board .ex-board-room { font-weight:600; }
+.ex-paper .ex-board .ex-board-loc { color:#505768; }

@@ -13,10 +13,11 @@ export function setupReports(data,ctx){
   // 감독 일람표: 교시 줄 + 역할 줄, 복도감독은 맡은 고사실에 걸쳐 칸을 합친다 (피그마 389:20751)
   const boardTable=page=>{
     const span=new Map(page.merges.map(m=>[m.row+':'+m.col,m.rows]));
+    const room=page.columns[0]==='위치'?1:0; // 위치(층) 칸이 있으면 장소는 둘째 칸
     const hidden=new Set(page.merges.flatMap(m=>Array.from({length:m.rows-1},(_,k)=>(m.row+k+1)+':'+m.col)));
     return `<table class="ex-board"><thead><tr>${page.groups.map(g=>`<th colspan="${g.span}">${esc(g.text)}</th>`).join('')}</tr>
       <tr>${page.columns.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead>
-      <tbody>${page.rows.map((row,i)=>`<tr>${row.map((v,c)=>hidden.has(i+':'+c)?'':`<td${span.has(i+':'+c)?` rowspan="${span.get(i+':'+c)}"`:''}>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      <tbody>${page.rows.map((row,i)=>`<tr>${row.map((v,c)=>hidden.has(i+':'+c)?'':`<td${span.has(i+':'+c)?` rowspan="${span.get(i+':'+c)}"`:''}${c===room?' class="ex-board-room"':c<room?' class="ex-board-loc"':''}>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   };
   const article=(kind,page)=>`<article class="ex-paper"><header><h2>${esc(examTitle(data,kind))} · ${reportNames[kind]}</h2><strong>${esc(page.label)}</strong></header>${page.groups?boardTable(page):table(page.columns.join('|'),page.rows.map(row=>row.map(v=>esc(v))))}</article>`;
   $('ex-reports-box').insertAdjacentHTML('afterbegin',`<section class="ex-box" id="ex-reports">
@@ -53,7 +54,7 @@ export function setupReports(data,ctx){
     day.hidden=isStudent||isTeacher||!byKind[kind].length;
     day.replaceChildren(...(day.hidden?[]:byKind[kind].map(p=>new Option(p.label,p.id))));
     const hints={
-      board:'날짜마다 한 장이에요. 고사실마다 교시별 감독을, 복도감독은 맡은 고사실에 걸쳐 보여 줘요.',
+      board:'날짜마다 한 장이에요. 고사실에 위치(층)를 적어 두면 층별로 묶고, 복도감독도 층마다 맡겨요.',
       duty:'날짜를 선택하면 학급과 장소별로 매 교시 근무하는 감독교사를 볼 수 있습니다.',
       teachers:'첫 시트는 전 교사의 날짜·교시별 장소와 역할입니다. 뒤에는 날짜별 감독표가 있습니다. 업무 점수는 제외합니다.',
       student:'시험과 자습 모두 교시별로 이동할 교실과 좌석을 표시합니다. 전체 인쇄는 학생마다 새 페이지에서 시작합니다.',
