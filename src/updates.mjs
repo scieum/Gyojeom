@@ -1,5 +1,7 @@
 ﻿// Public releases, newest first. Dates use Korea Standard Time. Keep history available offline.
 export const releases = [
+  { version: '0.6.3', date: '2026-12-29', title: '새 업데이트 안내 창과 성취도 환산 기본값',
+    detail: '업데이트 안내를 교점 화면 안의 창으로 바꾸고 주요 내용을 목록으로 보여 줘요. 진급반 성취도 환산표에 기본값이 들어가고, 편제표가 없을 때 앞뒤 입학년도 편제표를 복사할 수 있어요.' },
   { version: '0.6.2', date: '2026-12-29', title: '학교 유형과 학생 쌍 한 번에 올리기',
     detail: '진급반 조건에서 남녀공학·남고·여고를 고르고, 분리 필요 학생·운동부·쌍둥이·같은 반 희망을 한 구역에서 엑셀 한 번으로 올릴 수 있어요. 빈 화면에는 바로 가는 버튼을 두었어요.' },
   { version: '0.6.1', date: '2026-12-29', title: '위쪽 업데이트 버튼과 나이스 성적 파일 읽기',
