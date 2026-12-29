@@ -1022,7 +1022,7 @@ async function showCurriculumStandards(notice) {
   const c = await window.gyojeom.getCurriculum(current.filePath);
   if (readFailed(c)) return;
   const s = c.summary;
-  const num = (cls, v, extra = '') => `<input class="${cls} block w-16 text-right" value="${esc(v ?? '')}" ${extra}>`;
+  const num = (cls, v, extra = '') => `<input class="${cls} block w-16 text-center" value="${esc(v ?? '')}" ${extra}>`; // 숫자·입력칸은 모두 가운데 (사용자 2026-12-29, 피그마 368:23112)
   const sum = (list) => list.reduce((a, n) => a + n, 0);
   const section = (title, html, note = '') => `<div class="mt-6 border-t border-[#e0e0e0] pt-6"><h2 class="mb-1">${title}</h2>${note ? `<p class="mb-3 text-[#707070]">${note}</p>` : ''}${html}</div>`;
   const semHead = (first, last = '합계') => `<thead><tr class="border-b text-left"><th class="py-1">${first}</th>${SEM_NAMES.map((n) => `<th class="px-2 text-center">${n}</th>`).join('')}<th class="px-2 text-center">${last}</th></tr></thead>`;
@@ -1034,12 +1034,12 @@ async function showCurriculumStandards(notice) {
       const all = [...s.school.map((x) => [x, '학교 지정']), ...s.groups.flatMap((g) => g.subjects.map((x) => [x, g.name]))];
       return `<form id="standards-form" class="gyo-panel">
       <h2 class="mb-2">학기별 학점 합계</h2>
-      <table id="sem-totals" class="w-full text-sm">${semHead('구분')}
+      <table id="sem-totals" class="w-full table-fixed text-sm">${semHead('구분')}
         <tbody>${[['교과', s.totals], ['창체', s.ccaTotals], ['계', s.totals.map((n, i) => n + s.ccaTotals[i])]].map(([name, list]) =>
-          `<tr class="border-b ${name === '계' ? 'font-semibold' : ''}"><td class="py-1">${name}</td>${list.map((n) => `<td class="px-2 text-center">${n}</td>`).join('')}<td class="px-2 text-center font-semibold">${sum(list)}</td></tr>`).join('')}</tbody>
+          `<tr class="border-b ${name === '계' ? 'bg-[#edf2ff] font-semibold' : ''}"><td class="py-1">${name}</td>${list.map((n) => `<td class="px-2 text-center">${n}</td>`).join('')}<td class="px-2 text-center font-semibold">${sum(list)}</td></tr>`).join('')}</tbody>
       </table>
       <p class="mt-2 text-[#707070]">기준: 교과 ${st.subject} · 창체 ${st.cca} · 총 ${st.total}학점 이상. 맞는지 따져 보기는 점검에서 해요.</p>
-      ${section('창체 학기별 시수', `<table id="cca-table" class="w-full text-sm">${semHead('활동')}
+      ${section('창체 학기별 시수', `<table id="cca-table" class="w-full table-fixed text-sm">${semHead('활동')}
         <tbody>${s.cca.map((r) => `<tr class="cca-row border-b"><td class="py-1 pr-2">${esc(r.name)}</td>${r.sems.map((n) => `<td class="px-2"><input class="cca-sem mx-auto block w-16 text-center" value="${esc(n || '')}"></td>`).join('')}<td class="px-2 text-center">${r.credit}</td></tr>`).join('')}</tbody>
         </table>`, '학기마다 창체 합은 9 이하로 넣어요.')}
       ${section('기준 학점', `<div class="flex flex-wrap gap-6">
@@ -1049,10 +1049,10 @@ async function showCurriculumStandards(notice) {
         ${s.areas.map((a) => `<label class="flex items-center gap-2">${a} ${num('st-req', st.required[a], `data-area="${esc(a)}"`)}</label>`).join('')}</div>`,
         `합계 ${sum(s.areas.map((a) => st.required[a]))}학점. 한국사는 사회와 따로, 기술·가정/정보·제2외국어/한문·교양은 생활·교양으로 세요.`)}
       ${section('과목 기준표 <a href="#/curriculum/rules" id="rules-link" class="ml-2 text-[13px] font-normal text-[#4c6ef5] hover:underline">2022 개정 과목 전체 보기 →</a>', `<table id="base-table" class="w-full text-sm">
-        <thead><tr class="border-b text-left"><th class="py-1">구분</th><th>과목</th><th>교과(군)</th><th class="px-2 text-right">편성 학점</th><th class="pl-2">기준 학점</th><th>최소</th><th>최대</th></tr></thead>
+        <thead><tr class="border-b text-left"><th class="py-1">구분</th><th>과목</th><th>교과(군)</th><th class="px-2 text-center">편성 학점</th><th class="px-2 text-center">기준 학점</th><th class="px-2 text-center">최소</th><th class="px-2 text-center">최대</th></tr></thead>
         <tbody>${all.map(([x, where]) => `<tr class="base-row border-b" data-id="${x.id}"><td class="py-1 pr-2 text-[#707070]">${esc(where)}</td><td class="pr-2">${esc(x.name)}</td>
-          <td class="pr-2 text-[#707070]">${esc(x.category)}</td><td class="px-2 text-right">${x.credit}</td>
-          <td class="px-2">${num('b-base', x.base)}</td><td class="pr-2">${num('b-min', x.min_credit)}</td><td>${num('b-max', x.max_credit)}</td></tr>`).join('')}</tbody>
+          <td class="pr-2 text-[#707070]">${esc(x.category)}</td><td class="px-2 text-center">${x.credit}</td>
+          <td class="px-2">${num('b-base mx-auto', x.base)}</td><td class="px-2">${num('b-min mx-auto', x.min_credit)}</td><td class="px-2">${num('b-max mx-auto', x.max_credit)}</td></tr>`).join('')}</tbody>
         </table>`, '과목마다 운영할 수 있는 최소·최대 학점을 넣으면 점검에서 편성 학점이 그 안에 있는지 봐요. 비워 두면 보지 않아요.')}
       <div id="standards-errors"></div>
       <div class="mt-4 flex items-center gap-3"><button id="standards-save" class="${btn}">저장</button>${notice ? `<span id="standards-saved" class="text-[#2f9e44]">${esc(notice)}</span>` : ''}</div>
