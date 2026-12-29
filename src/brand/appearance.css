@@ -74,3 +74,17 @@
 .gyo-providers img { width:40px; height:40px }
 .gyo-recent { display:grid; grid-template-columns:34px minmax(0,1fr); align-items:center; column-gap:12px; overflow-wrap:anywhere }
 .gyo-recent img { grid-row:1/3 }
+/* 빈 화면 (피그마 '빈 화면과 고사실 정리' 348:21774): 캐릭터 120 · 제목 17 · 설명 13 · 버튼. 캐릭터 움직임은 motion.css, 나타날 때 살짝 떠오름 */
+.gyo-empty { display:flex; flex:1; flex-direction:column; align-items:center; justify-content:center; gap:8px; min-height:360px; padding:24px; text-align:center }
+.gyo-empty[hidden] { display:none }
+.gyo-empty .gyo-art { width:120px; margin-bottom:4px }
+.gyo-empty h2 { margin:0; font-size:17px; font-weight:700; color:#141414 }
+.gyo-empty p { margin:0; font-size:13px; color:#707070 }
+.gyo-empty-act { display:flex; gap:8px; margin-top:12px }
+@media (prefers-reduced-motion: no-preference) {
+  .gyo-empty > * { animation:gyo-rise .36s ease-out backwards }
+  .gyo-empty > :nth-child(2) { animation-delay:.06s }
+  .gyo-empty > :nth-child(3) { animation-delay:.1s }
+  .gyo-empty > :nth-child(4) { animation-delay:.14s }
+}
+@keyframes gyo-rise { from { opacity:0; transform:translateY(6px) } }

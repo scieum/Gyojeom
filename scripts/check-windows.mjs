@@ -53,7 +53,7 @@ try {
   await page.waitForSelector('.ex-tab-period');
   await go(page,'#/exam/rooms');
   await page.waitForSelector('#ex-room-add');
-  if (!await page.isVisible('#ex-room-edit')) await page.click('#ex-room-list-edit');
+  if (!await page.isVisible('#ex-room-edit')) await page.click('#ex-room-list-edit, #ex-rooms-import'); // 고사실이 없으면 빈 화면의 불러오기
   await page.waitForSelector('#save-rooms');
   console.log('Packaged app checked using 201 generated students.');
 }finally{await app.close();}

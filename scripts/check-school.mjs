@@ -152,20 +152,29 @@ try {
   await page.click('[data-term="1"][data-round="1"]');
   await page.waitForSelector('[data-term="1"][data-round="1"][aria-pressed=true]');
   await page.screenshot({path:path.join(tmp,'exam.png')});
-  await tab('#/exam/rooms','#ex-import');
+  // 고사실이 없으면 캐릭터 빈 화면 → '교실 한 번에 불러오기'로 고치기 칸을 연다 (피그마 348:22411 · 348:24618)
+  await tab('#/exam/rooms','#ex-rooms-empty:not([hidden])');
+  assert.equal(await page.isVisible('#ex-room-edit'),false);
+  await page.waitForTimeout(600); // 빈 화면이 떠오르는 움직임이 끝난 뒤
+  await page.screenshot({path:path.join(tmp,'rooms-empty.png')});
+  await page.click('#ex-rooms-import');
+  assert.equal(await page.isVisible('#ex-rooms-empty'),false);
+  assert.equal(await page.innerText('#ex-import'),'고른 8실 더하기');
   await page.click('#ex-import');
+  assert.equal(await page.innerText('[data-room-count="0"]'),'8');
+  await page.screenshot({path:path.join(tmp,'rooms-import.png')});
   assert.equal((await page.inputValue('#room0')).split('\n').length,8);
   assert.match(await page.inputValue('#room0'),/2-8, 4 × 7/);
   await page.fill('#ex-width','5');
   await page.fill('#ex-height','6');
   await page.click('#ex-bulk');
   assert.match(await page.inputValue('#room0'),/2-8, 5 × 6/);
-  await page.uncheck('#ex-use-grid');
+  await page.check('#ex-use-cap');
   await page.fill('#ex-cap','28');
   await page.click('#ex-bulk');
   assert.match(await page.inputValue('#room0'),/2-8, 28/);
   await page.selectOption('#ex-source','1');
-  await page.selectOption('#ex-kind','1');
+  await page.check('#ex-kind-1');
   await page.click('#ex-import');
   assert.match(await page.inputValue('#room1'),/과학실 2, 28/);
   await page.click('#undo-rooms');

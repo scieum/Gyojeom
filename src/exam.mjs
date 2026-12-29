@@ -43,24 +43,38 @@ function initPlanner({data,$,esc,button,readRooms,addDate,refresh,dayList,times,
   const special=Object.entries(specialRooms).flatMap(([name,n])=>Array.from({length:n},(_,i)=>n===1?name:name+' '+(i+1)));
   $('ex-source').innerHTML=[names,special].map((list,i)=>`<option value="${i}" ${list.length?'':'disabled'}>${i?'시간표 특별실':grade+'학년 교실'} · ${list.length}실</option>`).join('');
   $('ex-source').value=names.length?'0':'1';
+  // 고른 교실 수 · 전체 선택 글자 · 목록마다 실 수를 지금 상태로 (피그마 348:24618)
+  function counts(){
+    const list=$('ex-source').value==='0'?names:special;
+    const inputs=[...$('ex-pick').querySelectorAll('input')];
+    const existing=new Set(readRooms().map(r=>r.name));
+    const fresh=list.filter((name,i)=>inputs[i]?.checked&&!existing.has(name)).length;
+    $('ex-import').textContent=fresh?`고른 ${fresh}실 더하기`:'고른 실 더하기';
+    $('ex-toggle').textContent=inputs.length&&inputs.every(el=>el.checked)?'전체 해제':'전체 선택';
+    for(const i of [0,1]){const n=document.querySelector(`[data-room-count="${i}"]`);if(n)n.textContent=$('room'+i).value.split('\n').filter(l=>l.trim()).length;}
+  }
   function listRooms(){
     const list=$('ex-source').value==='0'?names:special;
-    $('ex-pick').innerHTML=list.map(name=>`<label><input type="checkbox" checked> ${esc(name)}</label>`).join('');
+    $('ex-pick').innerHTML=list.map(name=>`<label><input type="checkbox" checked>${esc(name)}</label>`).join('');
     $('ex-import').disabled=!list.length;
+    counts();
   }
   listRooms();
   $('ex-source').addEventListener('change',listRooms);
+  $('ex-pick').addEventListener('change',counts);
+  for(const i of [0,1])$('room'+i).addEventListener('input',counts);
   $('ex-toggle').onclick=()=>{
     const inputs=[...$('ex-pick').querySelectorAll('input')];
     const all=inputs.every(el=>el.checked);
     inputs.forEach(el=>el.checked=!all);
+    counts();
   };
   function bulk(importing){
     const grid=$('ex-use-grid').checked;
     const inputs=grid?[$('ex-width'),$('ex-height')]:[$('ex-cap')];
     if(!inputs.every(el=>el.reportValidity()))return;
     const size=inputs.map(el=>el.value).join(' × ');
-    const area=$('room'+$('ex-kind').value);
+    const area=$('room'+document.querySelector('input[name="ex-kind"]:checked').value);
     const list=$('ex-source').value==='0'?names:special;
     const existing=new Set(readRooms().map(r=>r.name));
     if(importing){
@@ -74,15 +88,17 @@ function initPlanner({data,$,esc,button,readRooms,addDate,refresh,dayList,times,
       $('ex-feedback').textContent=area.value?'정원을 변경했어요. 실 목록을 저장하세요.':'변경할 실이 없어요.';
     }
     refresh();
+    counts();
   }
   function updateSize(){
     const grid=$('ex-use-grid').checked;
     $('ex-cap-label').hidden=grid;
+    $('ex-grid-in').hidden=!grid;
     $('ex-cap').disabled=grid;
     $('ex-width').disabled=$('ex-height').disabled=!grid;
-    $('ex-size').textContent=grid?'정원 '+(+$('ex-width').value * +$('ex-height').value)+'명':'';
+    $('ex-size').textContent=grid?(+$('ex-width').value * +$('ex-height').value)+'석':'';
   }
-  for(const id of ['ex-use-grid','ex-width','ex-height'])$(id).addEventListener('input',updateSize);
+  for(const id of ['ex-use-grid','ex-use-cap','ex-width','ex-height'])$(id).addEventListener('input',updateSize);
   updateSize();
   $('ex-import').onclick=()=>bulk(true);
   $('ex-bulk').onclick=()=>bulk(false);
@@ -238,7 +254,8 @@ export function renderExam(data,opts) {
   const kinds=['고사실','자습실'];
   const lists=kinds.map(kind=>rooms.filter(r=>r.kind===kind));
   const seats=lists.map(list=>list.reduce((n,r)=>n+r.capacity,0));
-  const warnings=[...issues];
+  // 고사실은 수강신청 전에도 넣어 둘 수 있어 이 탭에서는 막는 말이 아니라 안내로 (CSS로 노란 띠)
+  const warnings=issues.map(w=>tab==='rooms'&&/수강신청 결과를 올려/.test(w)?'수강신청 결과를 아직 올리지 않았어요. 고사실은 먼저 넣어 둬도 돼요.':w);
   if(data.stale) warnings.push('명단이나 일정이 달라졌어요. 확인 후 실을 다시 배정해 주세요.');
   const nameOf=new Map(subjects.map(c=>[c.key,c.name]));
   const courseName=g=>g.kind==='자습실'?'시험 없는 학생':nameOf.get(g.course)??g.course;
@@ -256,7 +273,7 @@ export function renderExam(data,opts) {
   const seg=(attrs,items)=>`<div class="ex-seg">${items.map(([label,attr,on])=>`<button type="button" ${attr} aria-pressed="${on}">${label}</button>`).join('')}</div>`;
   const header={
     period:['',button('ex-next','다음: 고사실',true)],
-    rooms:[`자리 ${seats[0]}석`,button('ex-room-list-edit','목록 편집')+button('ex-room-add','+ 고사실 더하기')+button('ex-next','다음: 시험 시간표',true)],
+    rooms:[`자리 ${seats[0]}석`,(rooms.length?button('ex-room-list-edit','목록 편집'):'')+button('ex-room-add','+ 고사실 더하기')+button('ex-next','다음: 시험 시간표',true)],
     schedule:['<span id="ex-clashes" class="ex-warn"></span>',button('allocate','다음: 고사실 배정',true)],
     assign:['<span id="ex-slot-status"></span>',(slots.length?button('ex-cancel-move','취소')+button('ex-redo','다시 나누기'):'')+button('ex-next','다음: 출석부',true)],
     roster:!slots.length?['','']:rosterMode==='print'?['<span id="ex-print-count"></span>',button('ex-pdf-many','PDF로 저장')+button('ex-print-many','모두 인쇄',true)]:
@@ -290,25 +307,25 @@ export function renderExam(data,opts) {
       <div class="ex-line"><div><h2>감독</h2><p>1년 동안 같게 써요</p></div><div><fieldset id="annual"></fieldset></div></div>
     </div>
     <div data-tab="rooms" class="ex-roomtab">
-      <div class="ex-bar"><div class="ex-chips">${[['전체',rooms.length],...kinds.map((k,i)=>[k,lists[i].length])].map(([k,n],i)=>`<button type="button" data-room-filter="${k}" aria-pressed="${!i}">${k} <span>${n}</span></button>`).join('')}</div>
+      <div class="ex-bar" ${rooms.length?'':'hidden'}><div class="ex-chips">${[['전체',rooms.length],...kinds.map((k,i)=>[k,lists[i].length])].map(([k,n],i)=>`<button type="button" data-room-filter="${k}" aria-pressed="${!i}">${k} <span>${n}</span></button>`).join('')}</div>
         ${peak?`<span class="ex-gray">한 시간에 가장 많이 보는 학생 ${peak}명</span>`:''}</div>
-      <div class="ex-scroll"><table class="ex-table"><thead><tr><th>이름</th><th>위치</th><th>쓰는 곳</th><th>책상 배치</th><th>자리</th></tr></thead><tbody id="ex-room-rows">
-        ${rooms.map(r=>`<tr data-room-kind="${r.kind}"><td><b>${esc(r.name)}</b></td><td class="ex-gray">${esc(r.location||'')}</td><td><span class="ex-pill">${r.kind}</span></td><td class="ex-gray">${r.rows?`${r.columns}줄 × ${r.rows}`:'—'}</td><td>${r.capacity}</td></tr>`).join('')||'<tr><td colspan="5" class="ex-gray">아직 고사실이 없어요. ‘+ 고사실 더하기’로 넣어요.</td></tr>'}</tbody></table>
-      <section id="ex-room-edit" class="ex-edit" ${rooms.length&&action!=='rooms'?'hidden':''}><h2>고사실과 자습실 고치기</h2>
-        <p>두 학기에 함께 쓸 실을 한 줄에 하나씩 ‘2-1 교실, 4 × 7, 본관 3층’처럼 이름, 책상 배치(가로 줄 × 세로 행, 또는 자리 수), 위치 차례로 적어요. 위치는 비워도 돼요.</p>
+      <div class="ex-scroll"><table class="ex-table" ${rooms.length?'':'hidden'}><thead><tr><th>이름</th><th>위치</th><th>쓰는 곳</th><th>책상 배치</th><th>자리</th></tr></thead><tbody id="ex-room-rows">
+        ${rooms.map(r=>`<tr data-room-kind="${r.kind}"><td><b>${esc(r.name)}</b></td><td class="ex-gray">${esc(r.location||'')}</td><td><span class="ex-pill">${r.kind}</span></td><td class="ex-gray">${r.rows?`${r.columns}줄 × ${r.rows}`:'—'}</td><td>${r.capacity}</td></tr>`).join('')}</tbody></table>
+      ${rooms.length?'':`<div id="ex-rooms-empty" class="gyo-empty" ${action==='rooms'?'hidden':''}>${appearance.art('inspect',120)}<h2>아직 고사실이 없어요</h2>
+        <p>${grade}학년 교실을 한 번에 불러오거나, 시청각실 같은 실을 하나씩 더해요.</p><div class="gyo-empty-act">${button('ex-rooms-import','교실 한 번에 불러오기',true)}${button('ex-rooms-add','+ 고사실 더하기')}</div></div>`}
+      <section id="ex-room-edit" class="ex-edit" ${action==='rooms'?'':'hidden'}><h2>교실 불러오기</h2>
+        <p>두 학기에 함께 써요. 더한 뒤 ‘실 목록 저장’을 눌러야 목록에 들어가요.</p>
         <fieldset id="ex-room-tools">
-          <div class="ex-tools"><select id="ex-source" aria-label="불러올 교실"></select>${button('ex-toggle','전체 선택 / 해제')}</div>
-          <div id="ex-pick"></div>
-          <div class="ex-tools"><select id="ex-kind" aria-label="용도"><option value="0">고사실</option><option value="1">자습실</option></select>
-          <label><input type="checkbox" id="ex-use-grid" checked> 열·행 직접 지정</label>
-          <label>가로 <input type="number" id="ex-width" value="4" min="1" max="12" required>열</label>
-          <label>세로 <input type="number" id="ex-height" value="7" min="1" max="99" required>행</label>
-          <strong id="ex-size"></strong>
-          <label id="ex-cap-label">정원 <input type="number" id="ex-cap" value="25" min="1" max="999" required> 명</label>
-          ${button('ex-import','선택한 실 더하기')}${button('ex-bulk','선택한 용도에 일괄 적용')}</div>
+          <div class="ex-field"><span>교실</span><select id="ex-source" aria-label="불러올 교실"></select><button type="button" id="ex-toggle" class="ex-link">전체 해제</button></div>
+          <div class="ex-field"><span></span><div id="ex-pick" role="group" aria-label="불러올 교실 고르기"></div></div>
+          <div class="ex-field"><span>용도</span><div class="ex-seg" role="radiogroup" aria-label="용도">${kinds.map((k,i)=>`<label><input type="radio" name="ex-kind" id="ex-kind-${i}" value="${i}" ${i?'':'checked'}>${k}</label>`).join('')}</div></div>
+          <div class="ex-field"><span>자리</span><div class="ex-seg" role="radiogroup" aria-label="자리 세는 법"><label><input type="radio" name="ex-grid" id="ex-use-grid" checked>책상 배치</label><label><input type="radio" name="ex-grid" id="ex-use-cap">정원만</label></div>
+            <span id="ex-grid-in" class="ex-gray">가로 <input type="number" id="ex-width" value="4" min="1" max="12" required aria-label="가로 열 수"> 열 × 세로 <input type="number" id="ex-height" value="7" min="1" max="99" required aria-label="세로 행 수"> 행</span>
+            <label id="ex-cap-label" class="ex-gray">정원 <input type="number" id="ex-cap" value="25" min="1" max="999" required> 명</label><strong id="ex-size"></strong></div>
+          <div class="ex-act"><span class="ex-gray">이미 넣은 실은 빼고 더해요</span>${button('ex-bulk','고른 용도 자리 모두 바꾸기')}${button('ex-import','고른 실 더하기',true)}</div>
           <p id="ex-feedback" role="status">${esc(data.roomWarnings.join(' '))}</p>
         </fieldset>
-        <div class="ex-rooms">${lists.map((list,i)=>`<label>${kinds[i]}<textarea id="room${i}" rows="4" placeholder="${kinds[i]}1, 25&#10;${kinds[i]}2, 25">${esc(list.map(roomLine).join('\n'))}</textarea></label>`).join('')}</div>
+        <div class="ex-rooms">${lists.map((list,i)=>`<label><span>${kinds[i]} · <b data-room-count="${i}">${list.length}</b>실</span><textarea id="room${i}" rows="4" placeholder="예) ${i?'시청각실, 40, 별관 1층':'2-1 교실, 4 × 7, 본관 3층'}">${esc(list.map(roomLine).join('\n'))}</textarea></label>`).join('')}</div>
         <footer><span id="ex-undo-rooms">${button('undo-rooms','변경 취소')}</span>${button('save-rooms','실 목록 저장',true)}</footer>
       </section></div>
       <footer class="ex-sum"><b>고사실 ${lists[0].length}개 ${seats[0]}석 · 자습실 ${lists[1].length}개 ${seats[1]}석</b><span class="ex-gray">학생 ${students.length}명</span></footer>
@@ -384,8 +401,10 @@ export function renderExam(data,opts) {
     for(const b of app.querySelectorAll('[data-room-filter]'))b.setAttribute('aria-pressed',String(b===el));
     for(const row of $('ex-room-rows').querySelectorAll('[data-room-kind]'))row.hidden=el.dataset.roomFilter!=='전체'&&row.dataset.roomKind!==el.dataset.roomFilter;
   };
-  const openEditor=()=>{$('ex-room-edit').hidden=false;$('ex-room-edit').scrollIntoView({block:'start'});};
+  const openEditor=()=>{$('ex-rooms-empty')?.setAttribute('hidden','');$('ex-room-edit').hidden=false;$('ex-room-edit').scrollIntoView({block:'start'});};
   on('ex-room-list-edit',openEditor);
+  on('ex-rooms-import',openEditor);
+  on('ex-rooms-add',()=>$('ex-room-add')?.click());
   if(tab==='rooms')setupRoomAdd({$,button,rooms,run,action});
   for(const row of $('ex-room-rows').querySelectorAll('tr'))row.onclick=openEditor;
   const readRooms=()=>lists.flatMap((_,i)=>$('room'+i).value.split('\n').filter(l=>l.trim()).map(l=>{
