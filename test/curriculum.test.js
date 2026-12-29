@@ -326,3 +326,26 @@ test('D8: 교육청 제출 파일 — 점검 전 잠김, 점검 뒤 고치면 �
   c.setCcaTotal(cur, 0, 4);
   assert.deepEqual(c.submitState(cur), { checked: false, checkedAt: null, savedAt: null, savedFile: null });
 });
+
+test('전문 교과 (2022 개정 총론 <표 6>·<표 7>): 등록·고치기, 기준 학점 비움, 과목 기준표, 정렬', () => {
+  const sp = require('../lib/subjects-specialized');
+  assert.equal(sp.SPECIAL_SUBJECTS.length, 663);
+  assert.equal(sp.SPECIAL_CATEGORIES.length, 22);
+  assert.ok(sp.SPECIAL_SUBJECTS.every((x) => !x.name.includes('⋅'))); // 가운뎃점은 교점·나이스와 같은 ·
+  const normal = new Set(c.OPTIONS.subjects.filter((x) => !x.special).map((x) => x.name));
+  assert.ok(sp.SPECIAL_SUBJECTS.every((x) => !normal.has(x.name))); // 보통 교과와 같은 이름은 보통 교과 쪽
+  const cur = c.emptyCurriculum(2026);
+  c.upsertSubject(cur, { area: '학교지정', category: '국어', type: '공통과목', name: '공통국어1', credit: 4, sems: [4, 0, 0, 0, 0, 0] });
+  assert.deepEqual(c.validateSubject(cur, { area: '학교지정', category: '기계', type: '전공실무', name: '선반 가공', credit: 4, sems: [0, 0, 4, 0, 0, 0] }), []);
+  c.upsertSubject(cur, { area: '학교지정', category: '기계', type: '전공실무', name: '선반 가공', credit: 4, sems: [0, 0, 4, 0, 0, 0] });
+  c.upsertSubject(cur, { area: '학교지정', category: '과학 계열', type: '진로선택', name: '고급 물리학', credit: 4, sems: [0, 0, 0, 4, 0, 0] });
+  assert.deepEqual(c.validateSubject(cur, { area: '학교지정', category: '없는 교과', type: '전공실무', name: '가', credit: 4, sems: [4, 0, 0, 0, 0, 0] }), ['교과(군)를 목록에서 골라 주세요.']);
+  const rows = c.ruleRows(cur);
+  const lathe = rows.find((x) => x.name === '선반 가공');
+  assert.deepEqual([lathe.base, lathe.min, lathe.max, lathe.special, lathe.mine], [null, null, null, true, true]); // 시·도 교육감이 정함
+  assert.equal(rows.find((x) => x.name === '고급 물리학').base, null); // 계열 진로선택도 보통 교과 기본값을 쓰지 않는다
+  assert.equal(rows.find((x) => x.name === '공통국어1').special, false);
+  assert.equal(rows.filter((x) => x.special).length, 663);
+  // 과목표 순서: 보통 교과 다음 계열, 그다음 직업 계열 교과(군)
+  assert.deepEqual(c.curriculumSummary(cur).school.map((x) => x.name), ['공통국어1', '고급 물리학', '선반 가공']);
+});

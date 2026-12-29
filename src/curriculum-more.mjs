@@ -101,10 +101,14 @@ export function bindCca(file, s, redraw) {
 
 // ── 과목 기준표 (136:4228). 이 편제표 과목은 누르면 그 줄에서 바로 고침(바로 저장), 나머지는 2022 개정 기본값 보기
 let ruleType = '전체';
+let ruleKind = '보통'; // 보통 교과 / 전문 교과 (피그마 373:20101)
+let ruleCat = ''; // 전문 교과의 계열·교과(군), ''이면 전체
 let ruleOpen = null; // 고치는 과목 이름
 export async function showRules({ app, file, el, workHeader, notice }) {
   const r = await more('rules', file);
-  const types = [['전체', null], ['공통', '공통과목'], ['일반', '일반선택'], ['진로', '진로선택'], ['융합', '융합선택']];
+  const types = ruleKind === '전문' ? [['전체', null], ['진로', '진로선택'], ['융합', '융합선택'], ['전문 공통', '전문공통'], ['전공 일반', '전공일반'], ['전공 실무', '전공실무']]
+    : [['전체', null], ['공통', '공통과목'], ['일반', '일반선택'], ['진로', '진로선택'], ['융합', '융합선택']];
+  if (!types.some(([k]) => k === ruleType)) ruleType = '전체';
   const head = workHeader('편제표', { action: r.rows ? '<button type="button" id="rules-reset" class="cm-btn-ghost">처음 값으로 되돌리기</button>' : '' });
   if (!r.rows) {
     app.replaceChildren(el(`<section>${head}<div id="rules-empty" class="gyo-panel"><p class="mb-1 font-semibold">${r.entryYear}학년도 입학 편제표가 아직 없어요.</p><a href="#/curriculum" class="text-[#4c6ef5] hover:underline">과목표에서 시작하기</a></div></section>`));
@@ -112,22 +116,31 @@ export async function showRules({ app, file, el, workHeader, notice }) {
   }
   const st = r.standards;
   const need = add(r.areas.map((a) => st.required[a]));
-  const rows = r.rows.filter((x) => ruleType === '전체' || x.type === types.find(([k]) => k === ruleType)[1]);
+  const kindRows = r.rows.filter((x) => Boolean(x.special) === (ruleKind === '전문'));
+  const cats = [...new Set(r.rows.filter((x) => x.special).map((x) => x.category))];
+  if (!cats.includes(ruleCat)) ruleCat = '';
+  const scoped = kindRows.filter((x) => ruleKind !== '전문' || !ruleCat || x.category === ruleCat);
+  const rows = scoped.filter((x) => ruleType === '전체' || x.type === types.find(([k]) => k === ruleType)[1]);
+  const kindSeg = `<span class="cm-seg" role="group" aria-label="보통 교과·전문 교과">${[['보통', '보통 교과'], ['전문', '전문 교과']].map(([k, l]) => `<button type="button" class="rule-kind ${ruleKind === k ? 'cm-on' : ''}" data-kind="${k}" aria-pressed="${ruleKind === k}">${l}</button>`).join('')}</span>`;
+  const chipsHtml = `<span class="cm-chips">${types.map(([k, t]) => `<button type="button" class="rule-type ${ruleType === k ? 'cm-on' : ''}" data-type="${k}">${k} <span>${t ? scoped.filter((x) => x.type === t).length : scoped.length}</span></button>`).join('')}</span>`;
   const cell = (x, f, v) => (x.name === ruleOpen ? `<input class="rule-in" data-name="${esc(x.name)}" data-field="${f}" value="${esc(v ?? '')}" ${f === 'dept' ? '' : 'inputmode="numeric"'} aria-label="${esc(x.name)} ${{ base: '기준학점', dept: '담당교과', min: '최소 운영', max: '최대 운영' }[f]}">` : esc(v ?? ''));
   app.replaceChildren(el(`<section class="gyo-full">${head}
     <div id="rules" class="cm-rules">
       <div class="cm-rules-top"><h2>교과(군)별 필수 이수 학점</h2><span class="cm-muted">필수 ${need} · 자율 ${st.subject - need} · 교과 ${st.subject}</span>${notice ? `<span id="rules-notice" class="cm-err" role="status">${esc(notice)}</span>` : ''}</div>
       <div class="cm-areas">${r.areas.map((a) => `<label class="cm-area">${esc(a)}<input class="rule-area" data-area="${esc(a)}" inputmode="numeric" value="${st.required[a]}"></label>`).join('')}</div>
-      <div class="cm-rules-top"><h2>과목 기준표</h2><span class="cm-muted">과목 ${r.rows.length}개 · 이 편제표 과목 ${r.rows.filter((x) => x.mine).length}개를 고칠 수 있어요</span>
-        <span class="cm-chips">${types.map(([k, t]) => `<button type="button" class="rule-type ${ruleType === k ? 'cm-on' : ''}" data-type="${k}">${k} <span>${t ? r.rows.filter((x) => x.type === t).length : r.rows.length}</span></button>`).join('')}</span></div>
+      <div class="cm-rules-top"><h2>과목 기준표</h2>${kindSeg}<span class="cm-muted">${ruleKind === '전문' ? `${kindRows.length}개 · 기준 학점은 시·도 교육감이 정해요` : `과목 ${kindRows.length}개 · 이 편제표 과목 ${r.rows.filter((x) => x.mine).length}개를 고칠 수 있어요`}</span>
+        ${ruleKind === '전문' ? '' : chipsHtml}</div>
+      ${ruleKind === '전문' ? `<div class="cm-rules-sub"><select id="rule-cat" class="gyo-edit-select" aria-label="계열·교과(군)"><option value="">계열·교과(군) 전체</option>${cats.map((x) => `<option value="${esc(x)}" ${x === ruleCat ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>${chipsHtml}</div>` : ''}
     </div>
     <div id="rules-scroll" class="min-h-0 flex-1 overflow-y-auto"><table id="rules-table" class="cm-rules-table"><thead><tr><th>과목</th><th>교과(군)</th><th>유형</th><th>기준학점</th><th>담당교과</th><th>최소 운영</th><th>최대 운영</th></tr></thead>
       <tbody>${rows.map((x) => `<tr class="${x.mine ? 'rule-mine' : 'rule-ref'} ${x.name === ruleOpen ? 'cm-open' : ''}" data-name="${esc(x.name)}" ${x.mine ? '' : 'title="편제표에 있는 과목만 고칠 수 있어요"'}>
-        <td><b>${esc(x.name)}</b></td><td>${esc(x.category.replace('(역사/도덕 포함)', ''))}</td><td class="cm-muted">${esc(x.type.replace(/과목|선택$/, ''))}</td>
-        <td>${cell(x, 'base', x.base)}</td><td>${cell(x, 'dept', x.dept)}</td><td>${cell(x, 'min', x.min)}</td><td>${cell(x, 'max', x.max)}</td></tr>`).join('')}</tbody></table></div></section>`));
+        <td><b>${esc(x.name)}</b></td><td>${esc(x.category.replace('(역사/도덕 포함)', ''))}</td><td class="cm-muted">${esc({ 전문공통: '전문 공통', 전공일반: '전공 일반', 전공실무: '전공 실무' }[x.type] ?? x.type.replace(/과목|선택$/, ''))}</td>
+        <td>${x.special && x.base == null && x.name !== ruleOpen ? '—' : cell(x, 'base', x.base)}</td><td>${cell(x, 'dept', x.dept)}</td><td>${cell(x, 'min', x.min)}</td><td>${cell(x, 'max', x.max)}</td></tr>`).join('')}</tbody></table></div></section>`));
   const redraw = (msg) => showRules({ app, file, el, workHeader, notice: msg });
   document.getElementById('rules-reset')?.addEventListener('click', async () => { const res = await more('rules-reset', file); if (!res.canceled) redraw(res.errors?.[0]); });
   document.querySelectorAll('.rule-type').forEach((b) => b.addEventListener('click', () => { ruleType = b.dataset.type; redraw(); }));
+  document.querySelectorAll('.rule-kind').forEach((b) => b.addEventListener('click', () => { ruleKind = b.dataset.kind; ruleType = '전체'; redraw(); }));
+  document.getElementById('rule-cat')?.addEventListener('change', (e) => { ruleCat = e.target.value; redraw(); });
   document.querySelectorAll('.rule-mine').forEach((tr) => tr.addEventListener('click', (e) => { if (e.target.tagName !== 'INPUT' && ruleOpen !== tr.dataset.name) { ruleOpen = tr.dataset.name; redraw(); } }));
   const save = (input, req) => input.addEventListener('change', async () => { const res = await more('rule', file, req()); redraw(res.errors?.[0]); });
   document.querySelectorAll('.rule-area').forEach((i) => save(i, () => ({ area: i.dataset.area, value: i.value.trim() })));

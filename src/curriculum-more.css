@@ -70,6 +70,10 @@
 .cm-chips button { height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid #e0e0e0; font-size: 13px; }
 .cm-chips button span { color: #707070; }
 .cm-chips button.cm-on { background: #f3f3f3; border-color: #f3f3f3; font-weight: 600; }
+/* 전문 교과 아랫줄 (373:20101): 계열·교과(군) 고르기 + 유형 칩 */
+.cm-rules-sub { display: flex; align-items: center; gap: 8px; margin: -4px 0 12px; }
+.cm-rules-sub .cm-chips { margin-left: 0; }
+#app .cm-rules-sub select.gyo-edit-select { width: 156px; height: 28px; min-height: 28px; background: #f3f3f3; }
 .cm-areas { display: grid; grid-template-columns: repeat(9, 1fr); gap: 8px; margin-bottom: 24px; }
 .cm-area { display: block; padding: 8px; border: 1px solid #e0e0e0; border-radius: 8px; color: #707070; font-size: 12px; }
 #app #rules .cm-area input { display: block; width: 100%; margin-top: 4px; }

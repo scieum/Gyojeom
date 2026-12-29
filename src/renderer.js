@@ -419,7 +419,8 @@ async function showCurriculum(error, edit) {
   const s = c.summary;
   const prev = s || error ? [] : await window.gyojeom.curriculumMore('previous', current.filePath); // 비었을 때 지난해 카드에 가장 가까운 편제표 (136:953)
   // S21 정렬: 교과(군) 목록 순서 또는 처음 학점이 있는 학기 순서 (같으면 원래 순서)
-  const catOrder = (x) => c.options.category.indexOf(x.category);
+  const allCats = [...c.options.category, ...c.options.specialCategory]; // 보통 교과 다음 전문 교과 (373:20101)
+  const catOrder = (x) => allCats.indexOf(x.category);
   const semOrder = (x) => { const i = x.sems.findIndex((n) => n > 0); return i < 0 ? 9 : i; };
   const sortKey = curriculumSort === 'semester' ? (x) => [semOrder(x), catOrder(x), x.id] : (x) => [catOrder(x), x.id];
   const sorted = (list) => [...list].sort((a, b) => { const ka = sortKey(a); const kb = sortKey(b); for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i]; return 0; });
@@ -434,6 +435,13 @@ async function showCurriculum(error, edit) {
   const subj = edit ? all.find((x) => x.id === edit.id) ?? null : null;
   const v = edit?.typed ?? subj ?? { ...{ area: '학교지정', group: s?.groups[0]?.name ?? '', category: c.options.category[0], type: c.options.type[0], kind: '', name: '', note: '', credit: 4, sems: ['', '', '', '', '', ''] }, ...(edit?.preset ?? {}) };
   const opt = (list, cur, label = (x) => x) => list.map((x) => `<option value="${esc(x)}" ${x === cur ? 'selected' : ''}>${esc(label(x))}</option>`).join('');
+  // 묶음 목록 (피그마 373:20426): 보통 교과 / 전문 교과 · 계열 / 전문 교과 · 직업 계열. 목록에 없는 값(예전 파일)은 맨 위에 그대로 둔다
+  const groupOpt = (groups, cur) => (groups.some(([, list]) => list.includes(cur)) || !cur ? '' : opt([cur], cur)) + groups.map(([label, list]) => `<optgroup label="${esc(label)}">${opt(list, cur)}</optgroup>`).join('');
+  const catGroups = [['보통 교과', c.options.category], ['전문 교과 · 계열', c.options.tracks.filter((t) => t.track !== '직업 계열').map((t) => t.category)], ['전문 교과 · 직업 계열', c.options.tracks.filter((t) => t.track === '직업 계열').map((t) => t.category)]];
+  // 과목유형은 교과(군)에 맞춘 것만: 보통 교과 4개 · 특목고 계열 진로·융합 · 직업 계열 전문 공통·전공 일반·전공 실무
+  const vocational = c.options.tracks.filter((t) => t.track === '직업 계열').map((t) => t.category);
+  const typesFor = (cat) => (vocational.includes(cat) ? c.options.specialType : c.options.specialCategory.includes(cat) ? ['진로선택', '융합선택'] : c.options.type);
+  const typeOpt = (cat, cur) => (typesFor(cat).includes(cur) || !cur ? '' : opt([cur], cur)) + opt(typesFor(cat), cur);
   const kindLabel = (x) => x || (v.area === '학생선택' ? '선택과목' : '지정과목');
   const cellIn = (id, val, cls = 'text-center') => `<input id="${id}" class="gyo-cell-input ${cls}" ${id === 'f-name' ? 'list="f-name-options" autocomplete="off" placeholder="과목 이름 (교과(군)를 고르면 후보가 나와요)"' : 'inputmode="numeric"'} value="${esc(val ?? '')}">`;
   // 교과(군)마다 2022 개정 보통 교과 후보 과목 (lib/curriculum.js SUBJECT_LIST)
@@ -446,7 +454,8 @@ async function showCurriculum(error, edit) {
   const num = (n) => `<td class="${line} text-center tabular-nums">${n || ''}</td>`;
   // 유형 칸: 공통·일반·진로·융합마다 색이 다른 둥근 사각형 (사용자 결정, 둥글기는 design.md의 8)
   const TYPE_TAG = { 공통: 'bg-[#f3f3f3] text-[#707070]', 일반: 'bg-[#edf2ff] text-[#4c6ef5]', 진로: 'bg-[#ebfbee] text-[#2f9e44]', 융합: 'bg-[#fff8e6] text-[#d97757]' };
-  const typeTag = (t) => { const k = t.replace(/과목|선택$/, ''); return `<span class="type-tag inline-flex h-5 w-[34px] items-center justify-center rounded-lg text-[12px] ${TYPE_TAG[k] ?? 'text-[#707070]'}">${esc(k)}</span>`; };
+  // 전문 교과 유형은 두 글자로 (전문 공통·전공 일반·전공 실무)
+  const typeTag = (t) => { const k = { 전문공통: '전문', 전공일반: '전공', 전공실무: '실무' }[t] ?? t.replace(/과목|선택$/, ''); return `<span class="type-tag inline-flex h-5 w-[34px] items-center justify-center rounded-lg text-[12px] ${TYPE_TAG[k] ?? 'text-[#707070]'}">${esc(k)}</span>`; };
   // 교차·무학기·고시외는 과목 이름 뒤에 '*교차'처럼 붙이고 그 표시만 색을 달리 (사용자 결정): 교차·무학기 주황, 고시외 초록
   const marks = (x) => [...String(x.note ?? '').split(/[\s,·]+/).filter(Boolean).map((t) => [t, /교차|무학기/.test(t) ? 'text-[#d97757]' : 'text-[#707070]']), ...(x.outside ? [['고시외', 'text-[#2f9e44]']] : [])]
     .map(([t, c]) => ` <span class="subject-mark text-[12px] ${c}">*${esc(t)}</span>`).join('')
@@ -491,8 +500,8 @@ async function showCurriculum(error, edit) {
           <label class="block text-[12px] leading-[17px] text-[#707070]">그룹<select id="f-group" class="gyo-edit-select mt-1 flex w-[120px]" ${v.area === '학생선택' ? '' : 'disabled'}>${s.groups.length ? opt(s.groups.map((g) => g.name), v.group) : '<option value="">그룹 없음</option>'}</select></label>
           ${s.groups.length ? '' : `<p id="f-group-none" class="mb-2 self-end text-[12px] text-[#707070]" ${v.area === '학생선택' ? '' : 'hidden'}>선택 그룹이 없어요 — <a href="#/curriculum/groups" class="text-[#4c6ef5] hover:underline">선택 그룹 탭</a>에서 만들어요</p>`}`
           : `<input type="hidden" id="f-area" value="${esc(v.area)}"><input type="hidden" id="f-group" value="${esc(v.group ?? '')}">`}
-        ${sel('f-category', '교과(군)', c.options.category, v.category, (x) => x, 'w-[112px]')}
-        ${sel('f-type', '과목유형', c.options.type, v.type, (x) => x, 'w-[120px]')}
+        <label class="block text-[12px] leading-[17px] text-[#707070]">교과(군)<select id="f-category" class="gyo-edit-select mt-1 flex w-[112px]">${groupOpt(catGroups, v.category)}</select></label>
+        <label class="block text-[12px] leading-[17px] text-[#707070]">과목유형<select id="f-type" class="gyo-edit-select mt-1 flex w-[120px]">${typeOpt(v.category, v.type)}</select></label>
         ${sel('f-kind', '과목구분', c.options.kind, v.kind ?? '', kindLabel, 'w-[136px]')}
         <input type="hidden" id="f-note" value="${esc(v.note ?? '')}">
         <label class="mb-[3px] flex h-8 items-center gap-2 text-[13px]"><input type="checkbox" id="f-outside" class="gyo-check" ${v.outside ? 'checked' : ''}>고시외</label>
@@ -634,7 +643,10 @@ async function showCurriculum(error, edit) {
     const name = document.getElementById('f-name');
     const list = el(`<datalist id="f-name-options">${candidates(v.category)}</datalist>`);
     name.after(list);
+    const type = document.getElementById('f-type');
+    const retype = (cat, want = type.value) => { type.innerHTML = opt(typesFor(cat), typesFor(cat).includes(want) ? want : typesFor(cat)[0]); };
     document.getElementById('f-category').addEventListener('change', (e) => {
+      retype(e.target.value);
       list.innerHTML = candidates(e.target.value);
       name.focus();
       try { name.showPicker(); } catch { /* 후보 목록을 바로 못 열면 과목 칸을 누르면 열린다 */ }
@@ -643,7 +655,7 @@ async function showCurriculum(error, edit) {
       const hit = c.options.subjects.find((x) => x.name === name.value.trim());
       if (!hit) return;
       document.getElementById('f-category').value = hit.category;
-      document.getElementById('f-type').value = hit.type;
+      retype(hit.category, hit.type);
       list.innerHTML = candidates(hit.category);
     });
   }
@@ -1179,7 +1191,7 @@ async function showCurriculumView(notice) {
         <button type="button" id="view-hwpx" class="${btnGhost} shrink-0 whitespace-nowrap">한글(HWPX)로 저장</button>
         <button type="button" id="view-pdf" class="${btn} shrink-0 whitespace-nowrap">PDF로 저장</button></div>
       <div class="cs-intake"><div><b>입학생 3개년 편성표</b><p>교육과정 편제 점검시스템에서 ‘NEIS 엑셀 가져오기’로 불러올 수 있어요.</p></div><button id="export-intake" type="button" class="${btn}">입학생 편성표 저장</button></div>
-      ${more.printView(curriculumView, s, { school: sc.school, categories: c.options.category })}</div>`;
+      ${more.printView(curriculumView, s, { school: sc.school, categories: [...c.options.category, ...c.options.specialCategory] })}</div>`;
   app.replaceChildren(el(`<section>${workHeader('편제표')}${body}</section>`));
   VIEWS.forEach(([k]) => document.getElementById(`view-${k}-tab`)?.addEventListener('click', () => { curriculumView = k; showCurriculumView(); }));
   const save = (id, run) => document.getElementById(id)?.addEventListener('click', async (e) => {

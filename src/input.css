@@ -216,3 +216,7 @@ body.ai-meter-on .gyo-full { height: calc(100vh - 46px); }
 .update-ask .ua-btns button:hover { background: #e6e6e6; }
 .update-ask .ua-btns .ua-primary { background: #4c6ef5; color: #fff; }
 .update-ask .ua-btns .ua-primary:hover { background: #3b5bdb; }
+
+/* 고르기 목록의 묶음 제목 (373:20426): 보통 교과 / 전문 교과 · 계열 / 전문 교과 · 직업 계열 */
+#app .gyo-edit-select optgroup { padding-top: 4px; color: #707070; font-size: 11px; font-weight: 600; }
+#app .gyo-edit-select optgroup option { color: #141414; font-size: 13px; font-weight: 400; }
