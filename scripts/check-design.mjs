@@ -22,6 +22,11 @@ const SIZE = `${rules.frame.width}×${rules.frame.height}`;
 const MANUAL = ['엑셀을 열어', '엑셀에서 고', '손으로 고', '직접 고쳐', '직접 고친', '직접 수정'];
 const FILES = { '01': ['references.md'], '02': ['screen-spec.md'], '03': ['concept.md'], '04': ['tokens.json', 'components.json', 'screens.json'], '05': ['review.json', 'review.md'] };
 
+FILES['03'].push('ai-features.md');
+// 비교 대상과 동적으로 이름을 만드는 백업 4종, 기존 사이드바 원본만 허용한다.
+FILES.match = [...read(path.join(root, 'scripts', 'check-match.mjs')).matchAll(/\bref:\s*['"]([\w-]+\.png)['"]/g)].map(m => m[1]);
+FILES.match.push('backup.png','backup-empty.png','backup-saved.png','backup-error.png','ai-sidebar.png');
+
 class Stop extends Error {
   constructor(code, msg) { super(msg); this.code = code; }
 }
@@ -54,6 +59,8 @@ function strayFiles() {
 function realStudentIds(nodes) {
   const { makeStudents } = createRequire(import.meta.url)('./fixtures.js');
   const fake = new Set(makeStudents().map((s) => s.student_no));
+  // 초기 시안은 같은 가상 학생의 반을 한 자리로 적었다 (20101 → 2101).
+  for (const no of [...fake]) if (/^\d0[1-9]\d{2}$/.test(no)) fake.add(no[0]+no.slice(2));
   const found = new Set();
   for (const n of nodes) for (const m of String(n.text ?? '').matchAll(/(?<![\d\-./:])\d{4,5}(?![\d가-힣\-./:])/g)) if (!fake.has(m[0])) found.add(m[0]);
   if (found.size) throw new Stop(3, `가짜가 아닌 학번이 화면에 있어요: ${[...found].join(', ')}`);

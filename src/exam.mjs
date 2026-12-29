@@ -32,7 +32,7 @@ const short=d=>{const [,m,dd]=d.split('-');return `${+m}/${+dd} (${wd(d)})`;};
 // 교시 시간을 아직 안 넣었으면 시안처럼 9시부터 50분 시험 · 30분 쉼
 const timeOf=(times,p)=>times?.[p-1]??[clock(540+(p-1)*80),clock(590+(p-1)*80)];
 
-function initPlanner({data,$,esc,button,readRooms,addDate,refresh,dayList,times}){
+function initPlanner({data,$,esc,button,readRooms,addDate,refresh,dayList,times,separate}){
   const {subjects,students}=data;
   let selected=null;
   let clashAt=null,fix=0; // 누른 겹침 칸('날짜/교시')과 고른 고치는 방법 (피그마 164:12210)
@@ -125,11 +125,13 @@ function initPlanner({data,$,esc,button,readRooms,addDate,refresh,dayList,times}
         if(ids.has(s.id))overlap.add(s.no);
         ids.add(s.id);
       }
-      if(overlap.size)clashes++;
+      const kept=overlap.size&&separate.some(r=>r.date===day&&r.period===p&&
+        students.every(s=>!overlap.has(s.no)||r.ids.includes(s.id)));
+      if(overlap.size&&!kept)clashes++;
       const groups=new Set(courses.map(c=>c.key.split(' · ')[0]));
       const label=courses.length>1&&groups.size===1?[...groups][0]:'';
       const short=courses.length&&!overlap.size?lackOf(courses):'';
-      const head=label||overlap.size?`<div class="ex-cellhead"><span>${esc(label)}</span>${overlap.size?`<strong>겹침 ${overlap.size}명</strong>`:''}</div>`:'';
+      const head=label||overlap.size?`<div class="ex-cellhead"><span>${esc(label)}</span>${overlap.size?`<strong>${kept?'따로 시험':'겹침'} ${overlap.size}명</strong>`:''}</div>`:'';
       return `<td data-day="${day}" data-p="${p}" class="${overlap.size?'ex-clash':''} ${overlap.size&&clashAt===day+'/'+p?'ex-clash-on':''}" ${overlap.size?`title="겹치는 학생 ${esc([...overlap].join(', '))}"`:''}>${head}
         ${indices.map(i=>{const c=byKey.get(dates[i].key);return `<div class="ex-course">${c?chip(c):'<span>과목 재확인</span>'}<span>${c?c.members.length+'명':''}</span><button type="button" class="ex-x" data-remove="${i}" aria-label="${esc(dates[i].key)} 빼기" ${locked?'disabled':''}>×</button></div>`;}).join('')}
         ${indices.length?'':'<span class="ex-gray">비어 있음</span>'}${short?`<small>${esc(short)}</small>`:''}${selected&&!locked?`<button class="ex-drop" type="button" aria-label="${day} ${p}교시에 놓기">여기에 놓기</button>`:''}</td>`;
@@ -151,6 +153,8 @@ function initPlanner({data,$,esc,button,readRooms,addDate,refresh,dayList,times}
     else{
       const [day,p]=clashAt.split('/');
       const involved=inCell.filter(c=>c.members.some(s=>taking.get(s.id)>1));
+      const previous=separate.findIndex(r=>r.date===day&&r.period===+p);
+      const kept=previous>=0&&people.every(s=>separate[previous].ids.includes(s.id));
       const fixes=[...involved].sort((a,b)=>a.members.length-b.members.length).flatMap(c=>{
         const ids=new Set(c.members.map(s=>s.id));
         let best=null;
@@ -167,7 +171,15 @@ function initPlanner({data,$,esc,button,readRooms,addDate,refresh,dayList,times}
         <ul>${people.map(s=>`<li><span>${esc(s.name)}</span><span class="ex-gray">${esc(s.no)}</span></li>`).join('')}</ul>
         <h3>고치는 방법</h3>${fixes.map((f,i)=>`<button type="button" class="ex-fix" data-fix="${i}" aria-pressed="${i===fix}"><b>${esc(josa(f.course.name,['을','를']))} ${short(f.day)} ${f.p}교시로</b><span>겹침 0명${f.empty?' · 빈 시간이에요':''}</span></button>`).join('')||
           '<p class="ex-gray">겹치지 않는 시간이 없어요. 기간 탭에서 날짜나 교시를 더해요.</p>'}
-        ${fixes.length?button('ex-fix-go',esc(fixes[fix].course.name)+' 옮기기',true):''}`;
+        ${fixes.length?button('ex-fix-go',esc(fixes[fix].course.name)+' 옮기기',true):''}
+        <p class="ex-gray">학생마다 먼저 넣은 과목을 보고 나머지는 따로 시험을 봐요.</p>
+        ${button('ex-keep',kept?'따로 시험 취소':'그대로 두기 ('+people.length+'명은 따로 시험)')}`;
+      $('ex-keep').onclick=()=>{
+        if(previous>=0)separate.splice(previous,1);
+        if(!kept)separate.push({date:day,period:+p,keys:inCell.map(c=>c.key),ids:people.map(s=>s.id)});
+        clashAt=null;
+        refresh();
+      };
       $('ex-clash-close').onclick=()=>{clashAt=null;refresh();};
       for(const el of panel.querySelectorAll('[data-fix]'))el.onclick=()=>{fix=+el.dataset.fix;refresh();};
       if(fixes.length)$('ex-fix-go').onclick=()=>{
@@ -310,7 +322,7 @@ export function renderExam(data,opts) {
     </div>
     <div data-tab="assign" id="preview">${slots.length?`
       <div class="ex-bar"><div id="ex-day-seg"></div><div id="ex-period-seg"></div><span id="ex-slot-note" class="ex-gray"></span></div>
-      <div id="ex-overflow"></div>
+      <div id="ex-away"></div><div id="ex-overflow"></div>
       <h3>고사실</h3><div class="ex-cards" id="ex-board"></div>
       <h3>자습실</h3><div class="ex-cards" id="ex-study"></div>
       <div id="ex-detail"></div>`:noSlots}
@@ -406,9 +418,16 @@ export function renderExam(data,opts) {
   const initialState=$('ex-state').textContent;
   const dis=(id,v)=>{const el=$(id);if(el)el.disabled=v;};
   let conflict=false;
+  const separate=[...(data.separate??[])];
+  const changed=dates=>JSON.stringify(dates)!==JSON.stringify(entries)||JSON.stringify(separate)!==JSON.stringify(data.separate??[]);
   function refresh(){
     const dates=readDates();
-    const dirty=JSON.stringify(dates)!==JSON.stringify(entries);
+    for(let i=separate.length-1;i>=0;i--){
+      const r=separate[i];
+      const keys=dates.filter(d=>d.date===r.date&&d.period===r.period).map(d=>d.key);
+      if(JSON.stringify(keys)!==JSON.stringify(r.keys))separate.splice(i,1);
+    }
+    const dirty=changed(dates);
     const roomDirty=lists.some((_,i)=>$('room'+i).value!==$('room'+i).defaultValue);
     $('preview').hidden=tab!=='assign'||dirty||roomDirty;
     $('ex-state').textContent=roomDirty?'실 목록 편집 중':dirty?'일정 편집 중':initialState;
@@ -430,12 +449,13 @@ export function renderExam(data,opts) {
       dis('allocate',true);
     }
     leave=roomDirty?()=>run('rooms',{term,rooms:readRooms()}):!dirty?null:
-      conflict?()=>confirm('겹치는 시험이 있어 시간표를 저장할 수 없어요. 고친 것을 버리고 옮길까요?'):()=>run('schedule',dates);
+      conflict?()=>confirm('겹치는 시험이 있어 시간표를 저장할 수 없어요. 고친 것을 버리고 옮길까요?'):()=>run('schedule',{entries:dates,separate});
     $('task-error').textContent=[...warnings,conflict&&tab!=='schedule'?'겹치는 과목을 다른 교시로 옮겨 주세요.':roomDirty?'실 목록을 저장해야 시간표를 고칠 수 있어요.':dirty&&tab!=='schedule'?'학기나 실을 바꾸려면 일정을 먼저 저장하세요.':''].filter(Boolean).join(' ');
   }
-  const draw=initPlanner({data,$,esc,button,readRooms,addDate,refresh,dayList,times});
+  const draw=initPlanner({data,$,esc,button,readRooms,addDate,refresh,dayList,times,separate});
   entries.forEach(addDate);
   on('undo-dates',()=>{
+    separate.splice(0,separate.length,...(data.separate??[]));
     $('dates').replaceChildren();
     entries.forEach(addDate);
     refresh();
@@ -455,11 +475,11 @@ export function renderExam(data,opts) {
   });
   for(const id of ['dates','room0','room1']) on(id,refresh,'input');
   on('save-rooms',()=>run('rooms',{term,rooms:readRooms()}));
-  on('save-dates',()=>run('schedule',readDates()));
+  on('save-dates',()=>run('schedule',{entries:readDates(),separate}));
   // 다음: 고사실 배정 — 고친 일정이 있거나 아직 안 나눴을 때만 새로 나눈다 (손으로 옮긴 자리를 지키려고)
   if($('allocate'))$('allocate').onclick=async()=>{
     const dates=readDates();
-    if(!slots.length||JSON.stringify(dates)!==JSON.stringify(entries)){if(!await run('allocate',dates))return;}
+    if(!slots.length||changed(dates)){if(!await run('allocate',{entries:dates,separate}))return;}
     location.hash='#/exam/assign';
   };
   if($('ex-redo'))$('ex-redo').onclick=()=>{if(confirm('손으로 옮긴 자리가 처음 나눈 대로 돌아가요. 다시 나눌까요?'))run('allocate',entries);};
@@ -512,6 +532,7 @@ export function renderExam(data,opts) {
   if($('ex-cancel-move'))$('ex-cancel-move').onclick=()=>{moving=null;markTargets();};
   function showSlot(){
     const slot=slots[pick.slot];
+    $('ex-away').innerHTML=slot.away?.length?`<details open><summary>따로 시험 ${new Set(slot.away.map(s=>s.id)).size}명</summary>${slot.away.map(s=>`<p>${esc(s.no)} ${esc(s.name)} · 지금 보는 과목 ${esc(s.sits)} · 따로 볼 과목 ${esc(s.course)}</p>`).join('')}</details>`:'';
     const exam=slot.groups.filter(g=>g.kind==='고사실');
     moving=null;
     const courses=[...new Set(exam.map(g=>g.course))];

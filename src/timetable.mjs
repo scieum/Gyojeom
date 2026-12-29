@@ -106,6 +106,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
   async function poll() {
     while (state.solving && $('tt-progress')?.isConnected) {
       const p = await window.gyojeom.timetableTask(path, 'progress');
+      if (!state.solving || location.hash !== hash || !$('tt-progress')) return;
       if (!p.running && !mine) { state.solving = null; if (await call('get')) draw(); return; }
       if (p.running && $('tt-progress')) { state.solving = p; $('tt-progress').outerHTML = progressCard(p); }
       await sleep(150);

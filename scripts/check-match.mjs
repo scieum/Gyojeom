@@ -459,7 +459,9 @@ const CASES = [
 // 진급반: 2027학년도 3학년 작업 (2학년 성적을 올림)
 async function promoteWork(ctx) {
   await go(ctx.page, '#/');
-  const work = await newWork(ctx, '2028', '3');
+  // 앞 시안의 부분 성공 자료가 남아 있으면 다음 시안에서 처음 올리기 버튼이 사라진다.
+  const work = await newWork(ctx, String(2028 + (ctx.promotionIndex ?? 0)), '3');
+  ctx.promotionIndex = (ctx.promotionIndex ?? 0) + 1;
   await go(ctx.page, '#/promote/scores');
   await ctx.page.locator('#pick-scores').waitFor();
   return work;

@@ -169,7 +169,17 @@ try {
   await page.click(first,{position:{x:40,y:150}});
   await page.waitForSelector('#ex-clash-panel h2');
   assert.match(await page.innerText('#ex-clash-panel'),/겹치는 학생 1명[\s\S]*10117/);
-  await page.click('#ex-clash-close');
+  await page.click('#ex-keep');
+  assert.match(await page.innerText(first),/따로 시험 1명/);
+  assert.ok(await page.isEnabled('#allocate'));
+  await page.click('#allocate');
+  await page.waitForSelector('#ex-away details');
+  assert.match(await page.innerText('#ex-away'),/10117.*화학.*생명과학/);
+  await tab('#/exam/schedule','#ex-matrix table');
+  assert.match(await page.innerText(first),/따로 시험 1명/);
+  await page.click(first,{position:{x:40,y:150}});
+  await page.click('#ex-keep');
+  assert.ok(await page.isDisabled('#allocate'));
   assert.ok(await page.isHidden('#ex-clash-panel'));
   // 겹침이 있으면 저장할 수 없어 옮기기 전에 묻는다 (아니요 → 시간표에 그대로 남음)
   await page.evaluate(()=>{window.confirm=()=>false;location.hash='#/exam';});
