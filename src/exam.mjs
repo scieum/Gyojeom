@@ -82,6 +82,7 @@ function initPlanner({data,$,esc,button,readRooms,addDate,refresh,dayList,times,
       if(!chosen.length){$('ex-feedback').textContent='새로 더할 실을 선택하세요. 이미 등록한 실은 제외합니다.';return;}
       area.value=[area.value.trim(),...chosen.map(n=>n+', '+size)].filter(Boolean).join('\n');
       $('ex-feedback').textContent=chosen.length+'실을 더했어요. 실 목록을 저장하세요.';
+      $('ex-room-lists').open=true; // 더한 실을 바로 보게
     }else{
       // 이름과 위치는 두고 크기만 바꾼다
       area.value=area.value.split('\n').filter(l=>l.trim()).map(l=>{const [n,,...rest]=l.split(',');return [n.trim(),size,...rest.map(x=>x.trim())].join(', ');}).join('\n');
@@ -314,18 +315,18 @@ export function renderExam(data,opts) {
       ${rooms.length?'':`<div id="ex-rooms-empty" class="gyo-empty" ${action==='rooms'?'hidden':''}>${appearance.art('inspect',120)}<h2>아직 고사실이 없어요</h2>
         <p>${grade}학년 교실을 한 번에 불러오거나, 시청각실 같은 실을 하나씩 더해요.</p><div class="gyo-empty-act">${button('ex-rooms-import','교실 한 번에 불러오기',true)}${button('ex-rooms-add','+ 고사실 더하기')}</div></div>`}
       <section id="ex-room-edit" class="ex-edit" ${action==='rooms'?'':'hidden'}><h2>교실 불러오기</h2>
-        <p>두 학기에 함께 써요. 더한 뒤 ‘실 목록 저장’을 눌러야 목록에 들어가요.</p>
         <fieldset id="ex-room-tools">
           <div class="ex-field"><span>교실</span><select id="ex-source" aria-label="불러올 교실"></select><button type="button" id="ex-toggle" class="ex-link">전체 해제</button></div>
           <div class="ex-field"><span></span><div id="ex-pick" role="group" aria-label="불러올 교실 고르기"></div></div>
           <div class="ex-field"><span>용도</span><div class="ex-seg" role="radiogroup" aria-label="용도">${kinds.map((k,i)=>`<label><input type="radio" name="ex-kind" id="ex-kind-${i}" value="${i}" ${i?'':'checked'}>${k}</label>`).join('')}</div></div>
           <div class="ex-field"><span>자리</span><div class="ex-seg" role="radiogroup" aria-label="자리 세는 법"><label><input type="radio" name="ex-grid" id="ex-use-grid" checked>책상 배치</label><label><input type="radio" name="ex-grid" id="ex-use-cap">정원만</label></div>
-            <span id="ex-grid-in" class="ex-gray">가로 <input type="number" id="ex-width" value="4" min="1" max="12" required aria-label="가로 열 수"> 열 × 세로 <input type="number" id="ex-height" value="7" min="1" max="99" required aria-label="세로 행 수"> 행</span>
+            <span id="ex-grid-in" class="ex-gray"><input type="number" id="ex-width" value="4" min="1" max="12" required aria-label="가로 열 수" title="가로 열 수">×<input type="number" id="ex-height" value="7" min="1" max="99" required aria-label="세로 행 수" title="세로 행 수"></span>
             <label id="ex-cap-label" class="ex-gray">정원 <input type="number" id="ex-cap" value="25" min="1" max="999" required> 명</label><strong id="ex-size"></strong></div>
-          <div class="ex-act"><span class="ex-gray">이미 넣은 실은 빼고 더해요</span>${button('ex-bulk','고른 용도 자리 모두 바꾸기')}${button('ex-import','고른 실 더하기',true)}</div>
+          <div class="ex-act"><button type="button" id="ex-bulk" class="ex-link" title="고른 용도 목록에 있는 실의 자리를 모두 이 값으로 바꿔요">자리 일괄 바꾸기</button>${button('ex-import','고른 실 더하기',true).replace('<button','<button title="이미 넣은 실은 빼고 더해요"')}</div>
           <p id="ex-feedback" role="status">${esc(data.roomWarnings.join(' '))}</p>
         </fieldset>
-        <div class="ex-rooms">${lists.map((list,i)=>`<label><span>${kinds[i]} · <b data-room-count="${i}">${list.length}</b>실</span><textarea id="room${i}" rows="4" placeholder="예) ${i?'시청각실, 40, 별관 1층':'2-1 교실, 4 × 7, 본관 3층'}">${esc(list.map(roomLine).join('\n'))}</textarea></label>`).join('')}</div>
+        <details id="ex-room-lists" ${rooms.length?'open':''}><summary><b>목록 보기·고치기</b><span class="ex-gray">${kinds.map((k,i)=>`${k} <span data-room-count="${i}">${lists[i].length}</span>실`).join(' · ')}</span></summary>
+        <div class="ex-rooms">${lists.map((list,i)=>`<label><span>${kinds[i]}</span><textarea id="room${i}" rows="4" placeholder="예) ${i?'시청각실, 40, 별관 1층':'2-1 교실, 4 × 7, 본관 3층'}">${esc(list.map(roomLine).join('\n'))}</textarea></label>`).join('')}</div></details>
         <footer><span id="ex-undo-rooms">${button('undo-rooms','변경 취소')}</span>${button('save-rooms','실 목록 저장',true)}</footer>
       </section></div>
       <footer class="ex-sum"><b>고사실 ${lists[0].length}개 ${seats[0]}석 · 자습실 ${lists[1].length}개 ${seats[1]}석</b><span class="ex-gray">학생 ${students.length}명</span></footer>

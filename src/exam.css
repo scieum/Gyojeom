@@ -110,7 +110,14 @@
 #ex-grid-in[hidden], #ex-cap-label[hidden] { display:none; }
 #ex-room-edit #ex-size { color:#4c6ef5; }
 .ex-act { display:flex; align-items:center; justify-content:flex-end; gap:8px; }
-.ex-act .ex-gray { font-size:12px; }
+.ex-act { gap:16px; }
+/* 목록은 접어 두고 개수만 (피그마 348:24618 '목록 접힘'). 열면 두 칸 */
+#ex-room-lists > summary { display:flex; align-items:center; gap:8px; cursor:pointer; list-style:none; font-size:13px; color:#505768; }
+#ex-room-lists > summary::-webkit-details-marker { display:none; }
+#ex-room-lists > summary::before { content:'›'; display:inline-block; width:8px; font-size:15px; font-weight:600; color:#707070; transition:transform .15s; }
+#ex-room-lists[open] > summary::before { transform:rotate(90deg); }
+#ex-room-lists > summary .ex-gray { margin-left:auto; font-size:12px; }
+#ex-room-lists .ex-rooms { margin-top:12px; }
 #ex-room-edit #ex-feedback { margin:-6px 0 0; color:#364fc7; text-align:right; }
 #ex-feedback:empty { display:none; }
 .ex-rooms label > span { font-size:12px; font-weight:600; color:#505768; }
