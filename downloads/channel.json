@@ -1,4 +1,4 @@
 {
-  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.6.7\",\"bytes\":120490322,\"sha256\":\"6fc798778275550da0715b66335e29d47dbb02e0b277d31c14d1c8b677c634b5\",\"notes\":\"고사 출력물에 날짜마다 한 장씩 감독 일람표가 생겼어요\\n고사실마다 교시별 정감독·자습감독·부감독을 보여 줘요\\n복도감독은 맡은 고사실에 걸쳐 칸을 합쳐 보여 줘요\\n화면에서 인쇄하거나 날짜마다 시트로 엑셀 저장할 수 있어요\"}",
-  "signature": "UKYhXQQVVjQIh8rb4dj5Bx1LkFqXmOLSKC39g1qV22KL46xN4h6LOAj27OaLkbCsoubfJQ4JYTnGi6sbfarbBQ=="
+  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.6.8\",\"bytes\":120540775,\"sha256\":\"d10a7112428c7d3f53f1d4901f2c37ff0ac53f472d373547cae582256da5929a\",\"notes\":\"이동반 작업표에서 학생별 선택 과목과 타임별 인원을 함께 보고 미배정 학생을 찾아 분반을 옮길 수 있어요.\\n교과서 주문 기준 엑셀을 불러오고 반별 수령 목록과 학생별 확인서를 만들 수 있어요.\\n별도 고사실과 교사별 감독 조건을 설정하고 층별 감독 일람표를 볼 수 있어요.\\n지난 학년도 수강신청 결과를 연결해 학생별 선택 과목 이수학점을 확인할 수 있어요.\"}",
+  "signature": "6aJW0peFFMyLNbpNsnyQGVbwK9evMyUGyVuCrI3izKwyS3dO+1kIWAIZLmYyiRHCnh0BIeeYP+2saiE7SONlBg=="
 }
