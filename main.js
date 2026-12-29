@@ -486,6 +486,11 @@ handle('assign:manual', (event, filePath, no, subjectId, targetId, changes) => {
 });
 handle('assign:student', (event, filePath, no) => {
   const doc = w.readDoc(filePath);
+  let student;
+  try { student = require('./lib/student-ids').findStudent(doc,no); }
+  catch(e){ return {error:e.message}; }
+  if(student)no=student.student_no;
+  else return {error:'배정된 학생이 없어요. 이름, 구학번 또는 신학번을 확인하세요.'};
   const rows = schedule.studentPlan(doc, String(no).trim());
   for (const row of rows) if (row.section_id == null) {
     const targets = manualAssign.choices(doc,String(no).trim(),row.subject_id);
@@ -494,7 +499,7 @@ handle('assign:student', (event, filePath, no) => {
   if (!String(no).trim()) return { error: '수강신청 결과에 적힌 학번을 넣어 주세요.' };
   if (rows.length === 0) return { error: '그 학번으로 배정된 학생이 없어요. 수강신청 결과의 학번과 일치하는지 확인해 주세요.' };
   const st = doc.student.find((s) => s.student_no === String(no).trim());
-  return { name: st ? st.name : '', rows };
+  return { name: st.name, no:st.student_no, old:st.prev_no||st.student_no, next:st.new_student_no, rows };
 });
 
 handle('assign:move', (event, filePath, no, subjectId, sectionId) => {

@@ -22,7 +22,7 @@ export async function assignTools({ app, file, esc, btn, btnGhost, banner, refre
         ${from ? `<div class="flex items-center gap-2 border-t border-[#e0e0e0] px-4 py-3"><label for="bulk-from" class="text-[12px] font-semibold text-[#707070]">분반</label>
           <select id="bulk-from" class="w-[260px]">${multi.map((x) => `<option value="${x.id}" ${x === from ? 'selected' : ''}>${esc(label(x))}</option>`).join('')}</select></div>
         <div id="bulk-list" class="max-h-[246px] overflow-y-auto">${from.students.map((s) => `<label class="flex items-center gap-2.5 border-t border-[#e0e0e0] px-4 py-2.5"><input type="checkbox" class="bulk-pick" value="${esc(s.no)}" data-to="${s.to.join(' ')}">
-          <span>${esc(s.name)}</span><span class="text-[12px] text-[#707070]">${esc(s.no)}${s.manual ? ' · 손으로 옮김' : ''}</span><span class="bulk-why ml-auto text-[12px] text-[#adadad]"></span></label>`).join('')}</div>
+          <span>${esc(s.name)}</span><span class="text-[12px] text-[#707070]">${esc(s.old||s.no)}${s.next?' → '+esc(s.next):''}${s.manual ? ' · 손으로 옮김' : ''}</span><span class="bulk-why ml-auto text-[12px] text-[#adadad]"></span></label>`).join('')}</div>
         <div class="flex items-center gap-2 border-t border-[#e0e0e0] px-4 py-3"><label for="bulk-to" class="sr-only">옮길 분반</label>
           <select id="bulk-to" class="w-[200px]">${multi.filter((x) => x.subject_id === from.subject_id && x !== from).map((x) => `<option value="${x.id}">${esc(`${x.index}반${x.block ? ` (${x.block})` : ''} · ${x.max != null ? `${x.load}/${x.max}` : `${x.load}명`}`)}</option>`).join('')}</select>
           <button type="button" id="bulk-go" class="${btn}" disabled>0명 옮기기</button></div>`

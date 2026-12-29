@@ -1,0 +1,2 @@
+#!/bin/sh
+exec node scripts/figma-first.cjs check

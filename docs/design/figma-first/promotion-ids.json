@@ -1,0 +1,15 @@
+{
+  "url": "https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/?node-id=332-17767",
+  "before": {
+    "src/promotion-view.mjs": "45a101355e55f881dd7138a70af9fe93fe3e99ad",
+    "src/promotion.css": "50f7e84b4f19624473e3673dc2e2adee3b564d77"
+  },
+  "working": {
+    "src/promotion-view.mjs": "45a101355e55f881dd7138a70af9fe93fe3e99ad",
+    "src/promotion.css": "50f7e84b4f19624473e3673dc2e2adee3b564d77"
+  },
+  "states": [
+    "https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/?node-id=337-18848",
+    "https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/?node-id=337-19618"
+  ]
+}

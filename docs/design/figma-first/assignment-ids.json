@@ -1,0 +1,16 @@
+{
+  "url": "https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/?node-id=332-18225",
+  "headAtDesign": {
+    "src/renderer.js": "e9d5de791828fdf7ff4efb773c68e575b0230424"
+  },
+  "before": {
+    "src/renderer.js": "97755a6fa4c2eb23a35e185989bf2f0a4b2936a6",
+    "src/assign.css": "6106d6edbc071517651d76d663edecf1de4ab872",
+    "src/later.mjs": "3214d7122a39920c38c48cbe65442c427602fa62"
+  },
+  "working": {
+    "src/renderer.js": "97755a6fa4c2eb23a35e185989bf2f0a4b2936a6",
+    "src/assign.css": "6106d6edbc071517651d76d663edecf1de4ab872",
+    "src/later.mjs": "3214d7122a39920c38c48cbe65442c427602fa62"
+  }
+}

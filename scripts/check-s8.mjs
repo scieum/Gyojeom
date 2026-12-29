@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { launch, prepare, ok } from './check-helpers.mjs';
 
 const require = createRequire(import.meta.url);
-const { makeEnrollXlsx } = require('./fixtures.js');
+const { makeEnrollXlsx, makePromoteXlsx } = require('./fixtures.js');
 const schedule = require('../lib/schedule.js');
 
 // 작업 파일을 보고, 옮길 수 있는 경우와 시간이 겹치는 경우를 하나씩 찾는다
@@ -26,16 +26,23 @@ const load = async (id) => Number(await page.locator(`#assign-table tr`).nth(id)
 try {
   const enrollFile = path.join(tmp, '수강신청.xlsx');
   await makeEnrollXlsx(enrollFile);
-  const workFile = await prepare(ctx, 'assign', { enrollFile });
+  const promoteFile=path.join(tmp,'진급.xlsx');
+  await makePromoteXlsx(promoteFile);
+  const workFile = await prepare(ctx, 'assign', { enrollFile,promoteFile });
   const doc = JSON.parse(fs.readFileSync(workFile, 'utf8'));
   const idx = (sectionId) => doc.section.findIndex((x) => x.id === sectionId); // 표의 줄 순서 = section 순서
 
   // 1) 완료 조건: 옮기면 원래 분반은 1명 줄고 새 분반은 1명 는다
   const good = findCase(doc, null);
   const before = [await load(idx(good.from)), await load(idx(good.to))];
-  await page.fill('#move-no', good.no);
+  const next=doc.student.find(s=>s.student_no===good.no).new_student_no;
+  assert.ok(next);
+  await page.fill('#move-no',next);
   await page.click('#move-form button');
   const row = page.locator(`#move-table tr[data-subject="${good.subject}"]`);
+  await row.waitFor();
+  const text=await page.innerText('#move-box');
+  assert.ok(text.includes(good.no)&&text.includes(next));
   await row.locator('select').selectOption(String(good.to));
   await row.locator('button').click();
   await page.locator('#move-msg').waitFor();

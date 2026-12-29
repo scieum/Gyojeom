@@ -77,6 +77,8 @@ export async function renderPromote(data, ctx) {
   const $ = (id) => document.getElementById(id);
   const { list, classes, courses } = data;
   const people = new Map(list.map((s) => [s.no, s]));
+  const newIds = new Map((data.numbers??[]).map(r=>[r.prev_no,r.new_student_no]));
+  const idText = no=>newIds.has(no)?no+' → '+newIds.get(no):no;
   const plan = Object.fromEntries(list.filter((s) => s.room).map((s) => [s.no, s.room]));
   const placed = list.some((s) => s.room);
   if (action === 'choose' || (tab === 'board' && !placed && !courses.length && !ui.compare && !ui.pending)) {
@@ -249,7 +251,7 @@ export async function renderPromote(data, ctx) {
     const hint = () => (ui.sort === 'zRank' ? 'z점수 = (원점수 − 과목 평균) ÷ 표준편차' : `반영 과목 ${used}개 · 학점 × 학년 비율로 가중`) + (data.skipped ? ` · 제외한 기록 ${data.skipped}건` : '');
     const head = (label, key) => `<th class="r ${ui.sort === key ? 'on' : ''}">${label}${ui.sort === key ? ' ↑' : ''}</th>`;
     const table = () => `<thead><tr><th>학번</th><th>이름</th><th class="r">산출 과목</th><th class="r">평균 등급</th>${head('등급 석차', 'gradeRank')}<th class="r">z점수 평균</th>${head('z점수 석차', 'zRank')}</tr></thead>
-      <tbody>${[...data.students].filter((s) => (s.no + s.name).includes(ui.query)).sort((a, b) => (a[ui.sort] ?? Infinity) - (b[ui.sort] ?? Infinity) || a.no.localeCompare(b.no))
+      <tbody>${[...data.students].filter((s) => (idText(s.no) + s.name).includes(ui.query)).sort((a, b) => (a[ui.sort] ?? Infinity) - (b[ui.sort] ?? Infinity) || a.no.localeCompare(b.no))
         .map((s) => `<tr data-no="${esc(s.no)}"><td class="g">${esc(s.no)}</td><td><b>${esc(s.name)}</b></td><td class="r">${s.marks.length}</td><td class="r">${f2(s.grade)}</td>
           <td class="r ${ui.sort === 'gradeRank' ? 'on' : 'g'}">${s.gradeRank ?? '—'}</td><td class="r">${f2(s.z)}</td><td class="r ${ui.sort === 'zRank' ? 'on' : 'g'}">${s.zRank ?? '—'}</td></tr>`).join('')}</tbody>`;
     page(`${total}명`, button('print-rank', '인쇄') + link('#/promote/rules', '다음: 조건', true),
@@ -320,7 +322,7 @@ export async function renderPromote(data, ctx) {
     const fields = [['sports', '운동부', 'sportMode'], ['twins', '쌍둥이', 'twinMode'], ['together', '같은 반 희망']];
     const rooms = () => Array.from({ length: Math.max(0, Math.min(99, rules.count | 0)) }, (_, i) => i + 1);
     const chips = (key) => rooms().map((n) => { const on = !rules.limits[key]?.length || rules.limits[key].includes(n); return `<button type="button" class="pm-chip ${on ? 'on' : ''}" data-key="${esc(key)}" data-n="${n}" aria-pressed="${on}">${n}</button>`; }).join('');
-    const who = (no) => `<b>${esc(people.get(no)?.name ?? '?')}</b><span>${esc(no)}</span>`;
+    const who = (no) => `<b>${esc(people.get(no)?.name ?? '?')}</b><span>${esc(idText(no))}</span>`;
     const male = list.filter((s) => s.gender === '남').length, female = list.filter((s) => s.gender === '여').length;
     const limited = () => Object.keys(rules.limits).filter((k) => k !== '남' && k !== '여');
     const modeSelect = (id) => `<select aria-label="${id === 'sportMode' ? '운동부' : '쌍둥이'} 배정 방법" id="${id}">${[['info', '명단만'], ['apart', '분리 필수'], ['same', '같은 반 희망']].map(([v, l]) => `<option value="${v}" ${rules[id] === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
@@ -347,7 +349,7 @@ export async function renderPromote(data, ctx) {
           ${data.preferred && placed ? `<p class="pm-hint">같은 반 희망 ${data.preferred - data.unmet.length}/${data.preferred}쌍 반영</p>${data.unmet.length ? `<details><summary>미반영 명단</summary>${data.unmet.map((pair) => pair.map((no) => esc(no + ' ' + (people.get(no)?.name ?? ''))).join(' · ')).join('<br>')}</details>` : ''}` : ''}`);
       for (const side of [0, 1]) $('pair-' + side)?.addEventListener('input', (e) => {
         const q = e.target.value.trim();
-        $('suggest-' + side).innerHTML = q ? list.filter((s) => (s.name + s.no).includes(q) && !ui.pair.includes(s.no)).slice(0, 6).map((s) => `<button type="button" data-pick="${side}" data-no="${esc(s.no)}">${dot(s.gender)}${esc(s.name)}<span>${esc(s.no)}${s.room ? ' · ' + s.room + '반' : ''}</span></button>`).join('') : '';
+        $('suggest-' + side).innerHTML = q ? list.filter((s) => (s.name + idText(s.no)).includes(q) && !ui.pair.includes(s.no)).slice(0, 6).map((s) => `<button type="button" data-pick="${side}" data-no="${esc(s.no)}">${dot(s.gender)}${esc(s.name)}<span>${esc(s.no)}${s.room ? ' · ' + s.room + '반' : ''}</span></button>`).join('') : '';
       });
       if (ui.pair.length) $(ui.pair[0] ? 'pair-1' : 'pair-0')?.focus();
     }
@@ -431,11 +433,25 @@ export async function renderPromote(data, ctx) {
       ? `<div class="pm-empty">${appearance.art('inspect', 96)}<h2>아직 진급번호를 붙일 수 없어요</h2><p>${placed ? '반 배정에서 미배정·조건 위반 학생을 먼저 해결해 주세요' : '반 배정을 마치면 반마다 이름순으로 진급번호가 붙어요'}</p>${link('#/promote', '반 배정 보기')}</div>`
       : `<div class="pm-tools"><div class="pm-rooms"><button type="button" data-room="0" aria-pressed="${!ui.room}">전체 <span>${rows.length}</span></button>${groups.map(([n, g]) => `<button type="button" data-room="${n}" aria-pressed="${ui.room === n}">${n}반 <span>${g.length}</span></button>`).join('')}</div>
         <span class="pm-hint">${data.applied ? '학생 자료에 넘겼어요 · ' : ''}진급번호는 반마다 이름순으로 매겨요</span></div>
-        <table class="pm-table pm-export"><thead><tr><th class="r">학년</th><th class="r">반</th><th class="r">번호</th><th>이름</th><th class="r">→</th><th>진급반</th><th class="r">진급번호</th><th class="r">진급학번</th></tr></thead>
-        <tbody>${shown.map(([n, g]) => { const m = g.filter((r) => people.get(r.prev_no)?.gender === '남').length, f = g.filter((r) => people.get(r.prev_no)?.gender === '여').length;
-          return `<tr class="pm-group"><td colspan="8"><b>${grade}학년 ${n}반</b><span>${g.length}명 · 남 ${m} · 여 ${f}</span></td></tr>` + g.map((r) => `<tr><td class="r">${r.prev_no[0]}</td><td class="r">${+r.prev_no.slice(1, -2)}</td><td class="r">${+r.prev_no.slice(-2)}</td><td><b>${esc(r.name)}</b></td><td></td><td>${grade}학년 ${r.new_class}반</td><td class="r">${r.new_number}</td><td class="r"><b>${esc(r.new_student_no)}</b></td></tr>`).join(''); }).join('')}</tbody></table>`;
-    page(rows ? `${rows.length}명` : '', rows ? button('export', '엑셀로 저장') + button('apply', '학생 자료로 넘기기', true) : '', body);
+        <div class="pm-ids"><b>학번 대조</b><input id="pm-id-query" type="search" class="pm-search" aria-label="이름, 구학번 또는 신학번 검색" placeholder="이름, 구학번 또는 신학번 검색">${button('pm-neis-open','나이스 양식 채우기')}</div>
+        <table class="pm-table pm-crosscheck"><thead><tr><th>성명</th><th>구학번</th><th>신학번</th><th>진급반</th><th class="r">번호</th></tr></thead>
+        ${shown.map(([n,g])=>`<tbody><tr class="pm-group"><td colspan="5"><b>${grade}학년 ${n}반</b><span>${g.length}명 · 남 ${g.filter(r=>people.get(r.prev_no)?.gender==='남').length} · 여 ${g.filter(r=>people.get(r.prev_no)?.gender==='여').length}</span></td></tr>${g.map(r=>`<tr data-student-id="${esc([r.name,r.prev_no,r.new_student_no].join(' '))}"><td><b>${esc(r.name)}</b></td><td>${esc(r.prev_no)}</td><td><b>${esc(r.new_student_no)}</b></td><td>${grade}학년 ${n}반</td><td class="r">${r.new_number}</td></tr>`).join('')}</tbody>`).join('')}</table><p id="pm-no-id" hidden>일치하는 학생이 없어요.</p>`;
+    page(rows ? `${rows.length}명` : '', rows ? button('export', '진급자료 저장') + button('apply', '학생 자료로 넘기기', true) : '', body);
     $('pm-main').addEventListener('click', (e) => { const b = e.target.closest('[data-room]'); if (b) { ui.room = +b.dataset.room; renderPromote(data, { ...ctx, action: 'get' }); } });
+    $('pm-id-query')?.addEventListener('input',e=>{
+      const q=e.target.value.trim();
+      let count=0;
+      for(const group of app.querySelectorAll('.pm-crosscheck tbody')){
+        const before=count;
+        for(const tr of group.querySelectorAll('[data-student-id]')){
+          tr.hidden=!tr.dataset.studentId.includes(q);
+          if(!tr.hidden)count++;
+        }
+        group.hidden=before===count;
+      }
+      $('pm-no-id').hidden=!!count;
+    });
+    $('pm-neis-open')?.addEventListener('click',async()=> (await import('./promotion-neis.mjs')).openNeis({api,path,rows,esc}));
     $('export')?.addEventListener('click', () => run('export'));
     $('apply')?.addEventListener('click', async () => { if (confirm('기존 진급자료를 현재 배정안으로 바꿀까요?')) { await run('apply'); renderSide(); } });
     return;
@@ -584,7 +600,10 @@ export async function renderPromote(data, ctx) {
       const why = chosen.pinned ? '반이 고정돼' : key ? `${key === '남' || key === '여' ? key + '학생' : nameOf(key)} 반이 아니라` : '분리 필요 학생이나 같은 이름 때문에';
       (blocked[why] ??= []).push(r);
     }
-    side = `<aside class="pm-side"><h2>${esc(chosen.name)}</h2><p class="pm-sub">${esc(chosen.no)} · 지금 ${plan[chosen.no] ? plan[chosen.no] + '반' : '미배정'} ${dot(chosen.gender)} ${esc(chosen.gender ?? '')}</p>
+    const identity=data.numbers?.find(r=>r.prev_no===chosen.no);
+    side = `<aside class="pm-side"><h2>${esc(chosen.name)}</h2>
+      <p class="pm-sub" id="pm-student-ids">구학번 ${esc(chosen.no)} · 신학번 ${identity?esc(identity.new_student_no)+(data.applied?'':' (예정)'):'미부여'} ${dot(chosen.gender)} ${esc(chosen.gender??'')}</p>
+      <p class="pm-sub">${identity?(data.applied?'학생 자료 반영 완료':'현재 배정안 기준')+' · '+data.grade+'학년 '+identity.new_class+'반 '+identity.new_number+'번':plan[chosen.no]?plan[chosen.no]+'반':'미배정'}</p>
       <dl class="pm-facts"><div><dt>평균 등급</dt><dd>${f2(chosen.grade)}</dd></div><div><dt>등급 석차</dt><dd>${chosen.gradeRank ?? '—'} / ${data.students.length}</dd></div><div><dt>z점수 평균</dt><dd>${f2(chosen.z)}</dd></div>
       <div><dt>${data.grade}학년 선택</dt><dd>${esc(chosen.choices.map(nameOf).join(' · ') || '—')}</dd></div></dl>
       <h3>옮길 수 있는 반</h3>${opts.map((o) => `<button type="button" class="pm-opt ${o === target ? 'on' : ''}" data-target="${o.r}"><b>${o.r}반</b><span>${o.from.total} → ${o.to.total}명</span>

@@ -301,7 +301,7 @@ function openSearch() {
   const secOf = (x) => d?.sections.subjects.find((y) => y.name === x.name && y.group === x.group)?.sections;
   const subjects = (d?.enroll.subjects ?? []).map((x) => ({ label: x.name, sub: `${x.group} · ${secOf(x) ? `분반 ${secOf(x)}개 · ` : ''}신청 ${x.count}명`, go: () => { location.hash = '#/work/sections'; } }));
   const missOf = (no) => d?.unassigned?.find((y) => y.student_no === no)?.subject;
-  const students = (d?.students ?? []).map((x) => ({ label: x.name, sub: `${x.student_no}${missOf(x.student_no) ? ` · ${missOf(x.student_no)} 미배정` : ''}`, key: x.student_no, go: () => { pendingStudent = x.student_no; if (location.hash === '#/work/assign') route(); else location.hash = '#/work/assign'; } }));
+  const students = (d?.students ?? []).map((x) => ({ label: x.name, sub: `${x.prev_no||x.student_no}${x.new_student_no?' → '+x.new_student_no:''}${missOf(x.student_no) ? ` · ${missOf(x.student_no)} 미배정` : ''}`, key: [x.prev_no,x.student_no,x.new_student_no].filter(Boolean).join(' '), go: () => { pendingStudent = x.student_no; if (location.hash === '#/work/assign') route(); else location.hash = '#/work/assign'; } }));
   const dlg = el(`<div id="search-dialog" role="dialog" aria-modal="true" aria-label="찾기" class="fixed inset-0 z-50 flex items-start justify-center bg-black/20 pt-[72px]">
     <div class="w-[560px] rounded-xl border border-[#e0e0e0] bg-white p-2 shadow-xl">
       <div class="flex items-center gap-2"><div class="relative flex-1"><svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#707070]" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M7 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10z M10.6 10.6 14 14"/></svg><input id="search-input" class="h-10 w-full pl-9!" placeholder="메뉴, 과목, 학생 이름이나 학번" autocomplete="off" aria-controls="search-results"></div>
@@ -1666,7 +1666,7 @@ async function showPromote(error) {
     body += `${read}<div class="mb-4 flex items-center rounded-lg bg-[#f3f3f3] px-4 py-3"><span>수강신청 결과를 올리면 학번으로 저절로 짝지어요</span><a href="#/work/upload/enroll" class="ml-auto font-semibold">수강신청 결과 올리기</a></div>
       ${table(p.list.map((r) => ({ no: r.prev_no, name: r.name, cls: r.new_class, num: r.new_number, newNo: r.new_student_no })), true)}`;
   } else {
-    const rows = d.students.filter((s) => s.new_class != null).map((s) => ({ no: s.student_no, name: s.name, cls: s.new_class, num: s.new_number, newNo: s.new_student_no }));
+    const rows = d.students.filter((s) => s.new_class != null).map((s) => ({ no: s.prev_no || s.student_no, name: s.name, cls: s.new_class, num: s.new_number, newNo: s.new_student_no }));
     const card = (title, sub, list, hint) => `<div class="rounded-xl border border-[#e0e0e0]"><div class="border-b border-[#e0e0e0] px-4 pb-3 pt-4"><h2>${title}</h2><p class="mt-0.5 text-xs text-[#707070]">${sub}</p></div>
         ${list.length ? list.map((r) => `<div class="flex items-center gap-4 border-t border-[#e0e0e0] px-4 py-3 first:border-t-0"><span class="w-[52px] text-[#707070]">${esc(r.student_no)}</span><b>${esc(r.name)}</b><span class="ml-auto text-xs text-[#707070]">${hint}</span></div>`).join('') : '<p class="px-4 py-3 text-[#adadad]">없어요</p>'}</div>`;
     body += miss
@@ -1976,6 +1976,11 @@ async function showAssign(error, move) {
   const d = await window.gyojeom.getWork(current.filePath);
   if (readFailed(d)) return;
   const a = d.assign, u = a.done ? d.unassigned : [];
+  const studentsById = new Map(d.students.map(s=>[s.student_no,s]));
+  const idsFor = no=>{
+    const s=studentsById.get(no);
+    return s?.new_student_no?'구학번 '+(s.prev_no||no)+' · 신학번 '+s.new_student_no:no;
+  };
   // 고른 미배정 학생: 미배정 화면·찾기 창에서 넘어온 학생, 없으면 첫 학생. 미배정이 아닌 학생을 찾았으면 학번 옮기기로
   const pick = move?.no ? u.find((x) => x.student_no === move.no && (move.subjectId != null ? x.subject_id === move.subjectId : !move.subject || x.subject === move.subject)) : u[0];
   const plan = pick ? await window.gyojeom.getStudentPlan(current.filePath, pick.student_no) : null;
@@ -1984,7 +1989,7 @@ async function showAssign(error, move) {
   const full = (o) => o.max != null && o.load >= o.max;
   let sel = row?.options.find(o => o.id === move?.to) ?? row?.options.find(o => !o.blocked && !o.changes.length)
     ?? row?.options.find(o => !o.blocked) ?? row?.options[0];
-  const side = pick ? `<aside class="as-side" id="move-side"><h2>${esc(pick.name)}</h2><p class="as-sub">${esc(pick.student_no)} · ${esc(pick.subject)}</p>
+  const side = pick ? `<aside class="as-side" id="move-side"><h2>${esc(pick.name)}</h2><p class="as-sub">${esc(idsFor(pick.student_no))} · ${esc(pick.subject)}</p>
       <p class="as-why">${esc(pick.group)} · 수동 배정</p>
       ${row?.options.length ? `<p class="as-label">배정할 분반</p><div id="move-cards">${row.options.map((o) => `<button type="button" class="as-card${o === sel ? ' as-sel' : ''}${full(o) ? ' as-full' : ''}" data-id="${o.id}" aria-pressed="${o===sel}">
         <span><b>${esc(pick.subject)} ${n(o)}반</b><small>${o.max != null ? `${o.load}/${o.max}` : `${o.load}명`}</small></span>
@@ -1993,14 +1998,14 @@ async function showAssign(error, move) {
       <div class="as-foot">${move?.text ? `<div class="as-err" role="alert" id="move-msg">${esc(move.text)}</div>` : ''}
         ${sel ? `<button type="button" id="move-go" class="${btn} w-full justify-center"></button>` : ''}</div></aside>` : '';
   const list = u.length ? `<table class="as-table"><thead><tr><th>학생</th><th>과목</th><th>막힌 이유</th></tr></thead>
-      <tbody id="assign-list">${u.map((x, i) => `<tr data-i="${i}" class="${x === pick ? 'as-on' : ''}"><td><b>${esc(x.name)}</b><small>${esc(x.student_no)}</small></td><td>${esc(x.subject)}</td><td><span class="as-tag ${unassignedWhy(x).tone}">${unassignedWhy(x).tag}</span></td></tr>`).join('')}</tbody></table>` : '';
+      <tbody id="assign-list">${u.map((x, i) => `<tr data-i="${i}" class="${x === pick ? 'as-on' : ''}"><td><b>${esc(x.name)}</b><small>${esc(idsFor(x.student_no))}</small></td><td>${esc(x.subject)}</td><td><span class="as-tag ${unassignedWhy(x).tone}">${unassignedWhy(x).tag}</span></td></tr>`).join('')}</tbody></table>` : '';
   const rest = !a.done
     ? `<p id="assign-empty" class="text-gray-500">${d.blocks.placed ? '아직 배정하지 않았어요.' : '먼저 <a class="fix-link" href="#/work/blocks">분반을 시간 묶음에 놓아 주세요.</a>'}</p>`
     : pick ? '' : `${(a.coverage||[]).map(r=>`<p class="mt-2 text-sm" data-mixed-audit>${esc(r.group)} · ${r.times}교시 이수 ${r.complete}/${r.total}명 · 빈 교시 발생 ${r.gaps}명 · 중복 ${r.overlaps}명 · 정원 초과 ${r.over}분반${r.missingCaps?' · 정원 미입력 '+r.missingCaps+'분반':''}</p>`).join('')}
         <div id="later-assign"></div>
         <form id="move-form" class="mt-4 rounded border p-4">
           <h2 class="mb-2 font-semibold">학생 옮기기 <span class="text-sm font-normal text-gray-500">같은 과목의 다른 분반으로만 옮길 수 있어요</span></h2>
-          <label>학번 <input id="move-no" class="ml-1 w-28 rounded border px-2 py-1" value="${esc(move?.no ?? '')}"></label>
+          <label>이름 또는 구·신학번 <input id="move-no" class="ml-1 w-28 rounded border px-2 py-1" value="${esc(move?.no ?? '')}"></label>
           <button class="${btnGhost} ml-2">찾기</button>
           <div id="move-box" class="mt-3"></div>
         </form>
@@ -2011,7 +2016,7 @@ async function showAssign(error, move) {
     <section class="gyo-full">
       ${workHeader('배정', {
         status: a.done ? `<span id="assign-unassigned" class="${a.unassigned ? 'text-[#e03131]' : 'text-[#2f9e44]'}">미배정 ${a.unassigned}명</span>` : '',
-        action: `<span class="flex gap-2">${a.done && !pick ? `<button type="button" id="later-balance" class="${btnGhost}">고르게 나누기</button>` : ''}<button id="assign-run" class="${btnGhost}" ${d.blocks.placed ? '' : 'disabled'}>${a.done ? '다시 배정' : '학생 배정'}</button></span>` })}
+        action: `<span class="flex gap-2">${pick ? '<input id="assign-id-query" type="search" aria-label="이름, 구학번 또는 신학번 검색" placeholder="이름, 구학번 또는 신학번 검색">' : ''}${a.done && !pick ? `<button type="button" id="later-balance" class="${btnGhost}">고르게 나누기</button>` : ''}<button id="assign-run" class="${btnGhost}" ${d.blocks.placed ? '' : 'disabled'}>${a.done ? '다시 배정' : '학생 배정'}</button></span>` })}
       <div id="assign-body" class="as-body">${pick ? `<div class="as-split"><div>${err}${list}</div>${side}</div>` : `${list}<div class="as-pad">${err}${rest}</div>`}</div>
     </section>`));
   document.getElementById('assign-run').addEventListener('click', async (e) => {
@@ -2024,6 +2029,13 @@ async function showAssign(error, move) {
   });
   if (!a.done) return;
   if (pick) {
+    document.getElementById('assign-id-query').oninput=e=>{
+      const q=e.target.value.trim();
+      for(const tr of app.querySelectorAll('#assign-list tr')){
+        const x=u[tr.dataset.i];
+        tr.hidden=!(x.name+' '+idsFor(x.student_no)).includes(q);
+      }
+    };
     for (const tr of app.querySelectorAll('#assign-list tr')) tr.onclick = () => showAssign(null, { no: u[tr.dataset.i].student_no, subjectId: u[tr.dataset.i].subject_id });
     const cards = [...app.querySelectorAll('.as-card')];
     const top = Math.max(1, ...row?.options.map((o) => o.max ?? o.load) ?? []);
@@ -2086,10 +2098,11 @@ async function showMoveBox(no, msg) {
   const box = document.getElementById('move-box');
   const res = await window.gyojeom.getStudentPlan(current.filePath, no);
   if (res.error) { box.replaceChildren(el(`<p id="move-msg" class="text-red-700" role="alert">${esc(res.error)}</p>`)); return; }
+  no = res.no;
   const hint = msg?.text?.includes('시간 겹침') ? '다른 과목과 시간이 겹쳐요. 다른 시간 묶음의 분반을 골라 주세요.'
     : msg?.text?.includes('최대 인원') ? '정원에 여유가 있는 분반을 골라 주세요.' : '';
   box.replaceChildren(el(`<div>
-    <p class="mb-2">${esc(no)} ${esc(res.name)}</p>
+    <p class="mb-2">${esc(res.name)} · 구학번 ${esc(res.old)}${res.next ? ' · 신학번 '+esc(res.next) : ''}</p>
     ${msg?.text ? `<p id="move-msg" class="mb-2 ${msg.ok ? 'text-green-700' : 'text-red-700'}" role="${msg.ok ? 'status' : 'alert'}">${esc(msg.text)}</p>` : ''}
     ${hint ? `<p class="mb-2 text-sm">${hint}</p>` : ''}
     <table class="w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1">과목</th><th>지금 분반</th><th>옮길 분반</th><th></th></tr></thead>

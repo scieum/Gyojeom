@@ -97,3 +97,6 @@
 .as-wide { padding: 24px; }
 .as-un[hidden] { display: none; }
 #app .as-err[role="alert"] { margin: 0 0 12px; padding: 9px 16px; border: 0; border-radius: 8px; background: #fff0f0; color: #141414; font-size: 13px; line-height: 18px; }
+
+#app #assign-id-query { width:232px; max-width:24vw; padding:0 10px; font-size:13px; }
+#assign-list tr[hidden] { display:none; }
