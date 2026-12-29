@@ -642,6 +642,11 @@ handle('assign:move', (event, filePath, no, subjectId, sectionId) => {
 
 // '나중' 기능 L3·L4·L6·L7 (lib/later.js, 피그마 '나중 기능 (12-29)')
 const later = require('./lib/later');
+handle('later:assignment-grid', (_, file) => {
+  const v = mobile.view(w.readDoc(file));
+  return (v.assignment.length ? v.assignment : v.enrollment)
+    .map(({ student_no, subject_id, section_id }) => [student_no, subject_id, section_id]);
+});
 handle('later:assign-view', (event, filePath) => later.assignView(w.readDoc(filePath)));
 handle('later:move-many', (event, filePath, nos, subjectId, sectionId) => {
   const doc = w.readDoc(filePath);

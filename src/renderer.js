@@ -1785,7 +1785,10 @@ const groupRow = (name, pick, from) => `<tr class="border-t border-[#e0e0e0] ${f
 const groupLabel = (name, pick) => (pick != null && !String(name).includes('택') ? `${name} · 택${pick}` : name);
 
 // 피그마 '/work/sections'(136:3032, 159:5932·6214·6481·6713): 위에 원하는 반 인원, 아래 선택 묶음마다 과목 줄이 있는 표 하나. 저장은 제목 줄 오른쪽
+let openGroupEditor = false;
 async function showSections(saved = false) {
+  const editGroups = openGroupEditor;
+  openGroupEditor = false;
   if (!current) { location.hash = '#/'; return; }
   const d = await window.gyojeom.getWork(current.filePath);
   if (readFailed(d)) return;
@@ -1863,6 +1866,7 @@ async function showSections(saved = false) {
     for (const [sel, show] of [['#sections-form', !on], ['#group-edit', on], ['.sec-main', !on], ['.sec-edit', on], ['#sections-status', !on]]) document.querySelector(sel).hidden = !show;
   };
   document.getElementById('group-open')?.addEventListener('click', () => editing(true));
+  if (editGroups) document.getElementById('group-open')?.click();
   document.getElementById('group-close').addEventListener('click', () => editing(false));
   document.getElementById('group-rows').addEventListener('input', fillGroupSelects);
   document.getElementById('group-edit').addEventListener('change', fillGroupSelects);
@@ -2104,7 +2108,20 @@ async function showAssign(error, move) {
         action: `<span class="flex gap-2">${pick ? '<input id="assign-id-query" type="search" aria-label="이름, 구학번 또는 신학번 검색" placeholder="이름, 구학번 또는 신학번 검색">' : ''}${a.done && !pick ? `<button type="button" id="later-balance" class="${btnGhost}">고르게 나누기</button>` : ''}<button id="assign-run" class="${btnGhost}" ${d.blocks.placed ? '' : 'disabled'}>${a.done ? '다시 배정' : '학생 배정'}</button></span>` })}
       <div id="assign-body" class="as-body">${pick ? `<div class="as-split"><div>${err}${list}</div>${side}</div>` : `${list}<div class="as-pad">${err}${rest}</div>`}</div>
     </section>`));
-  document.getElementById('assign-run').addEventListener('click', async (e) => {
+  const run = document.getElementById('assign-run');
+  if (d.sections.groups.length) {
+    const grid = el(`<button id="open-grid" class="${btnGhost}">이동반 작업표</button>`);
+    run.before(grid);
+    grid.onclick = async () => {
+      const { openGrid } = await import('./assignment-grid.mjs');
+      if (grid.isConnected) openGrid(app, d, esc, showAssign, groups => {
+        openGroupEditor = groups;
+        location.hash = '#/work/sections';
+      });
+    };
+  }
+  run.addEventListener('click', async (e) => {
+    document.getElementById('open-grid')?.remove();
     e.target.disabled = true;
     document.getElementById('title-status')?.remove(); // 시안 '계산 중': 미배정 수는 다 끝난 뒤에 다시 보인다
     document.getElementById('assign-body').replaceChildren(el(`<div id="assign-status" class="as-busy" role="status"><b>배정하는 중…</b><p>학생 ${d.enroll.students}명을 시간이 겹치지 않는 분반에 넣고 있어요</p><i></i></div>`));

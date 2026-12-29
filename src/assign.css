@@ -103,3 +103,42 @@
 /* 빈 화면이 배정·미배정 판 가운데 오게 (피그마 348:22054 · 348:22242) */
 .as-body:has(.gyo-empty), .as-pad:has(> .gyo-empty) { display: flex; flex-direction: column; }
 .as-pad:has(> .gyo-empty) { flex: 1; }
+
+/* 이동반 작업표 */
+#app dialog.ag { position: fixed; inset: 0; margin: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; padding: 0 20px 16px; background: white; color: #262626; font-size: 13px; }
+.ag[open], .ag section:not([hidden]) { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.ag section:not([hidden]), .ag-space { flex: 1; }
+.ag-bar, .ag-options { display: flex; align-items: center; gap: 10px; min-height: 56px; }
+.ag header { border-bottom: 1px solid #dee2e6; }
+#app .ag h2 { font-size: 19px; font-weight: 600; }
+#app .ag h3 { display: flex; align-items: center; justify-content: space-between; min-height: 42px; font-size: 15px; font-weight: 600; }
+.ag small { font-size: 12px; font-weight: 400; color: #666; }
+.ag button, .ag input[type=search], .ag select { padding: 0 14px; height: 32px; background: #f5f6f8; border-radius: 6px; font-weight: 600; }
+.ag select { max-width: 32%; }
+.ag button:hover, .ag .ag-on td, .ag tbody tr:hover td { background: #edf2ff; }
+.ag button:disabled { color: #707070; cursor: default; }
+.ag button.ag-primary { background: #4263eb; color: white; }
+.ag-panes { display: grid; flex: 1; grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr); gap: 28px; min-height: 0; }
+.ag-scroll { overflow: auto; min-height: 0; }
+#app .ag td { padding-block: 0; }
+#app .ag tbody tr { height: 28px; }
+#app .ag .ag-scroll { scrollbar-width: thin; }
+#app .ag table { border-collapse: separate; border-spacing: 0; min-width: 100%; text-align: center; font-size: 12px; }
+.ag td { min-width: 44px; height: 28px; border-right: 1px solid #dee2e6; border-bottom: 1px solid #dee2e6; padding: 0 5px; background: white; white-space: nowrap; }
+.ag thead { position: sticky; top: 0; z-index: 2; }
+.ag thead td { background: #f5f6f8; font-weight: 600; }
+.ag-panes thead tr:first-child td { height: 56px; }
+.ag td:first-child, #ag-left td:nth-child(2) { position: sticky; left: 0; z-index: 1; }
+#ag-left td:first-child, #ag-left td:nth-child(2) { min-width: 76px; max-width: 76px; overflow: hidden; text-overflow: ellipsis; }
+#ag-left td:nth-child(2) { left: 76px; }
+#ag-left thead td:nth-child(n+3) { min-width: 48px; max-width: 65px; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+#ag-left tbody td:nth-child(n+3) { padding: 0; }
+#ag-left button { width: 100%; height: 27px; padding: 0 3px; border-radius: 0; color: #4263eb; background: transparent; }
+#ag-left button.ag-miss, .ag-warn { color: #d9480f; }
+#ag-left button.ag-miss { background: #fff4e6; }
+#ag-left button:hover, #ag-left button.ag-picked { box-shadow: inset 0 0 0 2px #4263eb; }
+.ag .ag-over { color: #c92a2a; font-weight: bold; }
+#ag-detail { margin-top: 20px; padding: 16px 0; border-top: 1px solid #dee2e6; max-height: 38%; overflow: auto; flex-shrink: 0; }
+.ag-options { flex-wrap: wrap; padding: 10px 0; }
+#ag-groups td { height: 38px; min-width: 100px; }
+#ag-groups .ag-scroll { margin-bottom: 24px; }
