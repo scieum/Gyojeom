@@ -109,7 +109,7 @@ docs/          기획 문서, 결정 기록, 디자인 하네스
 1. `package.json` 버전을 올리고 소스를 커밋해요. 빌드에는 .NET Framework 4.8(WPF·C# 컴파일러)과 NSIS 3의 `makensis.exe`(PATH 또는 `MAKENSIS` 환경 변수)가 필요해요.
 2. `npm run css` 후 `node scripts/build-windows.cjs`로 설치 파일을 만들어요.
 3. 확인은 새 임시 폴더에 `/S /EXTRACTONLY /D=임시폴더의절대경로`로 풀고 `node scripts/check-windows.mjs "풀린 Gyojeom.exe 경로"`를 돌려요.
-4. `node scripts/sign-release.cjs "변경 사항"`으로 업데이트 정보에 서명해요. 개인 키는 배포 PC의 `%LOCALAPPDATA%\GyojeomPublisher`에만 두고 저장소에 넣지 않아요. 키를 바꾸면 이전 버전이 새 서명을 믿지 않아요.
+4. `node scripts/sign-release.cjs "변경 사항"`으로 업데이트 정보에 서명해요. 변경 사항은 한 줄에 한 항목으로 적어요(줄바꿈으로 나누면 업데이트 묻는 창의 "주요 업데이트 내용"에 한 줄씩 보여요). 개인 키는 배포 PC의 `%LOCALAPPDATA%\GyojeomPublisher`에만 두고 저장소에 넣지 않아요. 키를 바꾸면 이전 버전이 새 서명을 믿지 않아요.
 5. GitHub Releases 태그 `v메이저.마이너.패치`에 `Gyojeom-Setup.exe`를 올리고, 공개 파일의 SHA-256·크기를 비교한 뒤 `website/downloads/channel.json`, `release.js`, 상세페이지, `src/updates.mjs`, 이 README의 버전 기록을 고쳐요. 설치 파일은 Git에 넣지 않아요.
 
 홈페이지 미리보기: `python -m http.server 4187 --bind 127.0.0.1 --directory website` · 시연 영상 재녹화(FFmpeg 필요): `node scripts/record-demo.mjs`

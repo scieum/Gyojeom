@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('gyojeom', {
   onUpdateState: (cb) => ipcRenderer.on('update:state', (_e, state) => cb(state)),
   installUpdate: () => ipcRenderer.invoke('update:install'),
   restartUpdate: () => ipcRenderer.invoke('update:restart'),
+  answerUpdate: (choice) => ipcRenderer.invoke('update:answer', choice), // 묻는 창: install · later
   appVersion: () => ipcRenderer.invoke('app:version'),
   openDetails: () => ipcRenderer.invoke('app:openDetails'),
   ai: (action, ...args) => ipcRenderer.invoke(`ai:${action}`, ...args), // status · set · login · cancel · install · ask · ping · usage · refresh

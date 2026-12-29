@@ -28,5 +28,37 @@ export function paintUpdatePill() {
   };
 }
 
-window.gyojeom.onUpdateState?.((s) => { state = s; paintUpdatePill(); });
-window.gyojeom.updateState?.().then((s) => { if (s) { state = s; paintUpdatePill(); } }).catch(() => {});
+// 묻는 창 (피그마 366:19498): 손 흔드는 캐릭터와 새 버전, 주요 업데이트 내용, 미루면 자동으로 받는 마지막 안내
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+// 배포 정보의 줄마다 한 항목. 한 줄짜리 글이면 문장마다 나눈다
+const noteItems = (notes) => {
+  const lines = String(notes ?? '').split('\n').map((l) => l.replace(/^\s*[·•\-*]\s*/, '').trim()).filter(Boolean);
+  return lines.length > 1 ? lines : (lines[0] ?? '').split(/(?<=[다요]\.)\s+/).filter(Boolean);
+};
+function paintAsk() {
+  let box = document.getElementById('update-ask');
+  const ask = state?.ask;
+  if (!ask) { if (box?.open) box.close(); box?.remove(); return; }
+  if (box?.dataset.version === ask.version && box.open) return;
+  box?.remove();
+  box = document.createElement('dialog');
+  box.id = 'update-ask';
+  box.className = 'update-ask';
+  box.dataset.version = ask.version;
+  box.setAttribute('aria-labelledby', 'update-ask-title');
+  box.innerHTML = `<div class="ua-hero">${typeof appearance === 'undefined' ? '' : appearance.art('hello', 120)}<div>
+      <span class="ua-chip">새 버전이 나왔어요</span><h2 id="update-ask-title">교점 ${esc(ask.version)}</h2>
+      <p>지금 쓰는 버전 ${esc(ask.current)} · 약 ${esc(ask.mb)}MB</p></div></div>
+    <h3>주요 업데이트 내용</h3><ul>${noteItems(ask.notes).map((n) => `<li>${esc(n)}</li>`).join('')}</ul>
+    <p class="ua-warn">${ask.last ? '이번에 미루면 다음 확인 때 자동으로 받아요.' : `${ask.limit}번 미루거나 14일이 지나면 자동으로 받아요.`} (미룬 횟수 ${ask.skips}/${ask.limit})</p>
+    <p class="ua-info">작업은 그대로 두고, 다음에 교점을 열 때 새 버전이 적용돼요.</p>
+    <div class="ua-btns"><button type="button" data-answer="later">다음에 하기</button><button type="button" data-answer="install" class="ua-primary" autofocus>지금 업데이트</button></div>`;
+  const answer = (choice) => { box.close(); window.gyojeom.answerUpdate?.(choice); };
+  box.addEventListener('click', (e) => { const b = e.target.closest('[data-answer]'); if (b) answer(b.dataset.answer); });
+  box.addEventListener('cancel', (e) => { e.preventDefault(); answer('later'); }); // Esc = 다음에 하기 (예전 창과 같다)
+  document.body.append(box);
+  box.showModal();
+}
+
+window.gyojeom.onUpdateState?.((s) => { state = s; paintUpdatePill(); paintAsk(); });
+window.gyojeom.updateState?.().then((s) => { if (s) { state = s; paintUpdatePill(); paintAsk(); } }).catch(() => {});

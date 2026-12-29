@@ -485,6 +485,21 @@ const CASES = [
     },
     async after(ctx) { await updateSend(ctx, null); },
   })),
+  // 피그마 366:19498 업데이트 묻는 창: 메인이 보내는 ask를 그대로 보내 찍는다 (처음 안내 · 이번에 미루면 자동인 마지막 안내)
+  ...[['update-ask', 0, false], ['update-ask-last', 4, true]].map(([name, skips, last]) => ({
+    name, ref: name + '.png', max: 0.021, region: PANEL,
+    async setup(ctx) {
+      if (!current) await CASES[0].setup(ctx);
+      fs.writeFileSync(path.join(path.dirname(current), '2026학년도_입학_편제표.gyojeom'), JSON.stringify(groupsFixture()));
+      await go(ctx.page, '#/curriculum/groups');
+      await ctx.page.locator('#groups-list').waitFor();
+      await updateSend(ctx, { state: 'available', version: '0.6.2', ask: { version: '0.6.2', current: '0.6.0', mb: 121, skips, limit: 5, last,
+        notes: ['진급반 조건에서 학교 유형(남녀공학·남고·여고)을 고를 수 있어요', '분리 필요·운동부·쌍둥이·같은 반 희망을 엑셀 한 번으로 올려요', '빈 화면에서 할 일로 바로 가는 버튼이 생겼어요'].join('\n') } });
+      await ctx.page.locator('#update-ask[open]').waitFor();
+      await ctx.page.mouse.move(5, 715);
+    },
+    async after(ctx) { await updateSend(ctx, null); },
+  })),
   {
     name: 'update-compact', ref: 'update-compact.png', max: 0.021, region: { x: 0, y: 0, width: 48, height: 160 },
     async setup(ctx) {
