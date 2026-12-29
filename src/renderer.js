@@ -1617,6 +1617,10 @@ async function showEnroll(error, context, failedFile) {
   const missing = new Set(d.curriculumMatch?.missing ?? []);
   let action = '';
   let body, fileRow = '';
+  const subjectTable = (list, id) => `<div class="${stuTable}"><table class="w-full">
+        <thead class="${stuHead}"><tr><th class="px-4">과목</th><th class="px-4 text-right">신청 인원</th></tr></thead>
+        <tbody id="${id}">${[...new Set(list.map((x) => x.group))].map((g) => `<tr class="enroll-group border-t bg-white"><td colspan="2" class="h-8 px-4 py-0! text-[12px] font-semibold text-[#141414]">${esc(g)}</td></tr>
+          ${list.filter((x) => x.group === g).map((x) => `<tr class="subject-row border-t"><td class="px-4 ${missing.has(x.name) ? 'text-[#f59f00]' : ''}">${esc(x.name)}</td><td class="px-4 text-right">${x.count}명</td></tr>`).join('')}`).join('')}</tbody></table></div>`;
   if (error) {
     action = `<button id="enroll-pick" class="${btn}">다른 파일 고르기</button>`;
     body = `${banner('bad', 'enroll-error', `<p class="font-semibold text-[#141414]">파일을 읽지 못했어요 · ${esc(error)}</p>`, `${failedFile ? `${esc(failedFile)} · ` : ''}줄을 고친 파일을 다시 올리거나, 그 학생을 지우고 올려요`)}
@@ -1630,15 +1634,11 @@ async function showEnroll(error, context, failedFile) {
     body = dropZone('enroll-drop', 'enroll-empty', '수강신청 결과 엑셀을 끌어다 놓아요', 'enroll-pick');
   } else {
     action = `<button id="enroll-pick" class="${btnGhost}">다시 올리기</button>`;
-    const groups = [...new Set(s.subjects.map((x) => x.group))];
     fileRow = `<div class="mb-4 flex items-center gap-2">${fileIcon}<b>${esc(s.file)}</b><span class="text-xs text-[#707070]">${uploadedAt(s.at)}</span>
         <p id="enroll-summary" class="ml-auto text-[15px] font-semibold">학생 ${s.students}명 · 과목 ${s.subjects.length}개</p></div>`;
     body = `${curriculumMatchBox(d.curriculumMatch, s.subjects)}
       ${s.warnings.length ? banner('warn', 'enroll-warnings', `<p class="font-semibold">신청 과목 수 확인 ${s.warnings.length}건</p><p>묶음별로 선택한 과목 수를 확인하세요. 잘못된 신청은 원본에서 고친 뒤 다시 올려 주세요.</p><ul class="max-h-24 list-disc overflow-auto pl-5">${s.warnings.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`) : ''}
-      <div class="${stuTable}"><table class="w-full">
-        <thead class="${stuHead}"><tr><th class="px-4">과목</th><th class="px-4 text-right">신청 인원</th></tr></thead>
-        <tbody id="enroll-table">${groups.map((g) => `<tr class="enroll-group border-t bg-white"><td colspan="2" class="h-8 px-4 py-0! text-[12px] font-semibold text-[#141414]">${esc(g)}</td></tr>
-          ${s.subjects.filter((x) => x.group === g).map((x) => `<tr class="subject-row border-t"><td class="px-4 ${missing.has(x.name) ? 'text-[#f59f00]' : ''}">${esc(x.name)}</td><td class="px-4 text-right">${x.count}명</td></tr>`).join('')}`).join('')}</tbody></table></div>`;
+      `;
   }
   // 올리는 방법: 한 번에 / 학기별로 나눠 (사용자 2026-12-29, 피그마 377:19995 · 377:20140 · 377:20304). 고른 방법은 이 PC에 작업마다 기억
   const modeKey = 'enroll-mode:' + current.filePath;
@@ -1649,15 +1649,20 @@ async function showEnroll(error, context, failedFile) {
       <span class="ml-auto text-[12px] text-[#707070]">${split ? '학기마다 따로 올려요. 다시 올려도 다른 학기는 그대로예요.' : '두 학기가 든 파일 하나, 또는 학기 파일 두 개를 한 번에 올려요.'}</span></div>`;
     if (split) {
       const semZone = (n) => `<div id="enroll-drop-${n}" class="flex min-h-0 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#e0e0e0] p-6 text-center [&_.gyo-art]:w-[96px]!">${appearance.art('upload')}<h2 class="mt-2 text-[15px]">${n}학기 수강신청 결과</h2><p class="text-[#707070]">아직 안 올렸어요</p><button type="button" id="enroll-pick-${n}" class="${btn} mt-2">파일 고르기</button></div>`;
+      // 파일 상자는 두 줄로 낮게 (윗줄 '2학기 · 파일 이름', 아랫줄 학생·과목·올린 시각, 사용자 2026-12-29)
       const semCard = (x) => x.subjects
-        ? `<div class="flex items-center gap-3 rounded-xl border border-[#e0e0e0] px-5 py-3.5"><div class="min-w-0 flex-1"><p class="text-[12px] font-semibold text-[#2f9e44]">${x.semester}학기</p><p class="truncate font-semibold">${esc(x.file ?? '')}</p>
+        ? `<div class="flex items-center gap-3 rounded-xl border border-[#e0e0e0] px-4 py-2.5"><div class="min-w-0 flex-1"><p class="flex min-w-0 items-baseline gap-2"><b class="shrink-0 text-[12px] text-[#2f9e44]">${x.semester}학기</b><span class="truncate font-semibold">${esc(x.file ?? '')}</span></p>
           <p class="truncate text-[12px] text-[#707070]">학생 ${x.students}명 · 과목 ${x.subjects}개${x.at ? ` · ${uploadedAt(x.at)}` : ''}</p></div><button type="button" id="enroll-pick-${x.semester}" class="${btnGhost}">다시 올리기</button></div>`
-        : `<div id="enroll-drop-${x.semester}" class="flex items-center gap-3 rounded-xl border-2 border-dashed border-[#e0e0e0] px-5 py-3.5"><div class="min-w-0 flex-1"><p class="text-[12px] font-semibold text-[#707070]">${x.semester}학기</p><p class="text-[#707070]">아직 안 올렸어요</p></div><button type="button" id="enroll-pick-${x.semester}" class="${btn}">파일 고르기</button></div>`;
-      body = has ? `<div id="enroll-semesters" class="mb-4 grid shrink-0 grid-cols-2 gap-4">${s.semesters.map(semCard).join('')}</div>${body}` : `<div id="enroll-semesters" class="grid min-h-0 flex-1 grid-cols-2 gap-4">${[1, 2].map(semZone).join('')}</div>`;
+        : `<div id="enroll-drop-${x.semester}" class="flex items-center gap-3 rounded-xl border border-dashed border-[#e0e0e0] px-4 py-2.5"><div class="min-w-0 flex-1"><p class="flex items-baseline gap-2"><b class="text-[12px] text-[#707070]">${x.semester}학기</b><span class="text-[#707070]">아직 안 올렸어요</span></p>
+          <p class="text-[12px] text-[#adadad]">파일을 고르거나 끌어다 놓아요</p></div><button type="button" id="enroll-pick-${x.semester}" class="${btn}">파일 고르기</button></div>`;
+      // 두 학기를 반반: 학기마다 파일 상자 + 그 학기 과목 표 (사용자 2026-12-29, 피그마 378:739 · 378:519)
+      const half = (x) => `<div class="flex min-h-0 flex-col gap-4">${semCard(x)}${x.subjects ? subjectTable(s.subjects.filter((y) => y.semester === x.semester), `enroll-table-${x.semester}`)
+        : `<div class="flex min-h-0 flex-1 items-center justify-center rounded-xl bg-[#f7f8fb] text-[#707070]">${x.semester}학기 파일을 올리면 과목이 여기 보여요</div>`}</div>`;
+      body = has ? `${body}<div id="enroll-semesters" class="grid min-h-0 flex-1 grid-cols-2 gap-4">${s.semesters.map(half).join('')}</div>` : `<div id="enroll-semesters" class="grid min-h-0 flex-1 grid-cols-2 gap-4">${[1, 2].map(semZone).join('')}</div>`;
       action = '';
-    } else body = fileRow + body;
+    } else body = fileRow + body + (has ? subjectTable(s.subjects, 'enroll-table') : '');
     body = modeRow + body;
-  } else body = fileRow + body;
+  } else body = fileRow + body; // 읽기 실패: 표 없이 문제가 있는 곳만
   if (!split) action=(action||'')+`<button type="button" id="enroll-pair" class="${btnGhost}">두 학기 함께 올리기</button>`;
   app.replaceChildren(el(stuPage(workHeader('학생 자료', { action }), body)));
   for (const b of document.querySelectorAll('[data-enroll-mode]')) b.onclick = () => { localStorage.setItem(modeKey, b.dataset.enrollMode); showEnroll(); };
