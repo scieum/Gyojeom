@@ -1,5 +1,7 @@
 ﻿// Public releases, newest first. Dates use Korea Standard Time. Keep history available offline.
 export const releases = [
+  { version: '0.6.2', date: '2026-12-29', title: '학교 유형과 학생 쌍 한 번에 올리기',
+    detail: '진급반 조건에서 남녀공학·남고·여고를 고르고, 분리 필요 학생·운동부·쌍둥이·같은 반 희망을 한 구역에서 엑셀 한 번으로 올릴 수 있어요. 빈 화면에는 바로 가는 버튼을 두었어요.' },
   { version: '0.6.1', date: '2026-12-29', title: '위쪽 업데이트 버튼과 나이스 성적 파일 읽기',
     detail: '새 버전이 나오면 사이드바 위쪽 [업데이트] 버튼으로 바로 받고 다시 열 수 있어요. 지금 나이스 교과학습발달상황 엑셀을 읽고, 교사 이름 입력·홈 파일 삭제·다른 학년 편제표 복사를 더했어요.' },
   { version: '0.6.0', date: '2026-12-29', title: '진급반 학번 연동과 고사 감독 일정',
