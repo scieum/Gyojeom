@@ -1,5 +1,7 @@
 ﻿// Public releases, newest first. Dates use Korea Standard Time. Keep history available offline.
 export const releases = [
+  { version: '0.6.6', date: '2026-12-29', title: '여러 양식의 수강신청 결과 읽기와 교점 양식',
+    detail: '이름 칸이 성명·이름·name, 학점 줄이 학점·단위여도, 학년·반·번호로 나뉘어 있어도 수강신청 결과를 읽어요. 압핀 내보내기와 학생과목선택 내역도 그대로 읽고, 수강신청 결과 화면에서 교점 양식을 받을 수 있어요.' },
   { version: '0.6.5', date: '2026-12-29', title: '자동 업데이트 고침과 실패 안내 창',
     detail: '교점 안에서 새 버전을 받을 때 늘 실패하던 문제를 고쳤어요. 업데이트가 멈추면 받다가 멈췄는지 설치가 안 됐는지와 해 볼 일을 교점 화면 안의 창으로 알려 줘요. 0.6.4 이하에서는 이번 한 번만 다운로드 페이지에서 받아 설치해 주세요.' },
   { version: '0.6.4', date: '2026-12-29', title: '수강신청 학기별 올리기와 학교 유형별 기준 학점',
