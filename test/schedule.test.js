@@ -230,3 +230,26 @@ test('막힘의 원인: 같은 시간 묶음에만 있는 두 과목을 짚는�
   assert.deepEqual(blockCause(picks, sections), { subjects: [1, 2], students: 2, blocks: [2] });
   assert.equal(blockCause(new Map([['c', [1, 3]]]), sections), null);
 });
+
+test('두 줄로 나눈 과목: 첫 줄 분반은 한 타임에, 둘째 줄 분반은 다른 한 타임에 함께 (손으로 옮기면 줄째로)', async () => {
+  const doc = await fixtureDoc(['6', '6'], '2');
+  const first = doc.subject.find((x) => x.group === '1학기 [택6]');
+  const n = doc.enrollment.filter((e) => e.subject_id === first.id).length;
+  applySections(doc, { groups: [{ group: '1학기 [택6]', blocks: '6' }, { group: '2학기 [택6]', blocks: '6' }],
+    subjects: doc.subject.map((x) => x.id === first.id ? { id: x.id, sections: '7', max: Array(7).fill(Math.ceil(n / 7) + 5).join(', '), splitAt: 5 } : { id: x.id, sections: '2', max: '' }) });
+  const rows = doc.section.filter((x) => x.subject_id === first.id).sort((a, b) => a.index - b.index);
+  const blocksOf = (list) => [...new Set(list.map((x) => x.block))];
+  s.placeBlocks(doc);
+  assert.equal(blocksOf(rows.slice(0, 5)).length, 1);
+  assert.equal(blocksOf(rows.slice(5)).length, 1);
+  assert.notEqual(rows[0].block, rows[5].block);
+  assert.ok(rows.every((x) => !x.pinned)); // 줄을 맞추려고 잠시 고정한 것은 풀어 둔다
+  const to = [1, 2, 3, 4, 5, 6].find((b) => b !== rows[0].block && b !== rows[5].block);
+  assert.equal(s.setBlock(doc, rows[2].id, to), null);
+  assert.deepEqual(rows.slice(0, 5).map((x) => [x.block, x.pinned]), Array(5).fill([to, true]));
+  assert.ok(!rows[5].pinned && rows[5].block !== to);
+  s.placeBlocks(doc); // 손으로 놓은 첫 줄은 그대로, 둘째 줄은 다른 한 타임
+  assert.ok(rows.slice(0, 5).every((x) => x.block === to));
+  assert.equal(blocksOf(rows.slice(5)).length, 1);
+  assert.notEqual(rows[5].block, to);
+});
