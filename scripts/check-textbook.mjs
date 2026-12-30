@@ -109,6 +109,12 @@ try {
   ok(`5: 학생별 수령 확인서 — ${slips.worksheets.length}반, ※ 주문 때 과목과 설명 1명`);
 
   await go(page,'#/work/textbooks/student');
+  const receipt=page.locator('.student-view .book-receipt');
+  await receipt.waitFor();
+  assert.deepEqual(await receipt.locator('th').allTextContents(), ['번호','과목','구분','받음']);
+  assert.equal(await receipt.locator('.book-check').count(),await receipt.locator('tbody tr').count());
+  assert.equal(await receipt.locator('.ordered small').innerText(),'주문 때 과목');
+  assert.equal(await receipt.locator('.book-note').count(),1);
   const pdf=path.join(tmp,'student.pdf');
   await ctx.app.evaluate(({dialog},filePath)=>{dialog.showSaveDialog=async()=>({filePath,canceled:false})},pdf);
   await page.click('#books-print');
@@ -117,6 +123,10 @@ try {
   await page.selectOption('#book-preview select',{index:1});
   await page.screenshot({path:path.join(tmp,'preview.png')});
   assert.ok(await page.locator('#book-preview section').count()>1);
+  const pair=page.locator('#book-preview .book-paper.paired').first();
+  assert.equal(await pair.locator('section').count(),2);
+  assert.equal(await pair.locator('.book-cut').innerText(),'자르는 선');
+  assert.equal(await page.locator('#book-preview .book-note').count(),1);
   await page.evaluate(()=>window.print=()=>document.body.dataset.printed='yes');
   await page.click('#book-preview header button:last-child');
   assert.equal(await page.locator('body').getAttribute('data-printed'),'yes');
@@ -124,7 +134,20 @@ try {
   await page.click('#books-pdf');
   await page.locator('.student-view output',{hasText:'저장했어요'}).waitFor();
   assert.equal(fs.readFileSync(pdf).subarray(0,4).toString(),'%PDF');
-  ok('6: 학생별 PDF 저장');
+  assert.equal(await page.locator('#book-pdf').count(),0);
+  ok('6: 학생별 확인서, 같은 반 두 명씩 인쇄 미리보기, 개인 PDF 저장');
+
+  await page.locator('.student-view aside button').nth(1).click();
+  assert.equal(await receipt.locator('.book-note').count(),0);
+  const all=path.join(tmp,'all-slips.xlsx');
+  await ctx.app.evaluate(({dialog},filePath)=>{dialog.showSaveDialog=async()=>({filePath,canceled:false})},all);
+  await page.click('#books-all');
+  await page.locator('.student-view output',{hasText:'저장했어요'}).waitFor();
+  const allSlips=new Excel.Workbook();
+  await allSlips.xlsx.readFile(all);
+  assert.equal(allSlips.worksheets.length,slips.worksheets.length);
+  assert.equal(allSlips.worksheets[0].getCell('A2').text,'교과서 수령 확인서');
+  ok('7: 학생별 화면에서 전체 확인서 엑셀 저장');
   console.log(`\n교과서 확인 완료. 화면 캡처: ${tmp}`);
 } finally {
   await ctx.app.close();

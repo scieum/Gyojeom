@@ -4,11 +4,21 @@
 #book-preview select{margin-right:auto}
 #book-preview button:last-child{background:#4762e8;color:white;border-radius:7px;padding:6px 20px}
 #book-preview main{overflow:auto;height:calc(100% - 60px)}
-@media print{
- @page textbookSlip{size:A4;margin:0}
- #book-preview{page:textbookSlip}
- body:has(#book-preview),html:has(#book-preview),#book-preview,#book-preview main{display:block!important;position:static!important;overflow:visible!important;height:auto!important;width:100%!important;max-height:none!important;max-width:none!important;margin:0!important;padding:0!important;background:white!important}
- body:has(#book-preview)>:not(#book-preview),#book-preview header,#book-preview::backdrop{display:none!important}
- #book-preview main article{margin:0;break-after:page;print-color-adjust:exact}
- #book-preview main article:last-child{break-after:auto}
+.book-paper { box-sizing:border-box; width:210mm; min-height:296.8mm; padding:56px 0 52px; margin:16px auto; background:white; print-color-adjust:exact; }
+.book-paper.paired { display:grid; grid-template-rows:466px 80px 466px; align-items:start; }
+.book-cut { display:flex; align-items:center; gap:10px; height:80px; width:622px; margin:auto; font-size:11px; color:#adadad; }
+.book-cut::before,.book-cut::after { content:''; flex:1; border-top:1px dashed #ccc; }
+@media screen {
+  #book-pdf { position:fixed; left:-220mm; top:0; pointer-events:none; }
+}
+@media print {
+  @page textbookSlip { size:A4; margin:0 }
+  html:has(.book-paper),body:has(.book-paper),#book-preview,#book-preview main {
+    page:textbookSlip; display:block!important; position:static!important; overflow:visible!important;
+    height:auto!important; width:100%!important; max-height:none!important; max-width:none!important;
+    margin:0!important; padding:0!important; background:white!important;
+  }
+  body:has(#book-preview)>:not(#book-preview),body:has(#book-pdf)>:not(#book-pdf),#book-preview header,#book-preview::backdrop { display:none!important; }
+  .book-paper { margin:0; width:100%; break-after:page; }
+  .book-paper:last-child { break-after:auto; }
 }

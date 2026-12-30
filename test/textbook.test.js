@@ -67,7 +67,8 @@ test('반별 수령 목록 엑셀: 전체 + 반마다 시트, 묶음 머리 칸 
   const slips = await reopen(tb.slipBook(v));
   const s = slips.getWorksheet('2-1');
   assert.equal(s.getCell('A2').value, '교과서 수령 확인서');
-  assert.equal(s.getCell('D2').value, '받을 교과서 3권');
+  assert.equal(s.getCell('D2').text, '받을 교과서 3권');
+  assert.equal(s.getCell('D2').value.richText[1].font.color.argb, 'FF364FC7');
   assert.deepEqual([s.getCell('A4').value, s.getCell('C4').value, s.getCell('D4').value], ['1반 1번', 20101, '학생1']);
   assert.deepEqual([7, 8, 9].map((r) => s.getCell(r, 2).value), ['문학', '물리학', '정치']);
 });

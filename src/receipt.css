@@ -1,15 +1,46 @@
-#book-preview article{width:210mm;min-height:296mm;margin:16px auto;background:white;padding:14mm 16mm;color:#171717;font-size:13px;box-sizing:border-box}
-#book-preview section+section{margin-top:10mm;border-top:1px dashed #bbb;padding-top:9mm;position:relative}
-#book-preview section+section:before{content:'자르는 선';position:absolute;top:-9px;left:46%;background:white;padding:0 12px;font-size:11px;color:#888}
-#book-preview h2{font:bold 22px/36px inherit;font-size:22px;font-weight:bold;margin:3px 0 14px}
-#book-preview strong{float:right;color:#405be0;font-size:15px}
-#book-preview section div{display:grid;grid-template-columns:repeat(3,1fr);background:#f7f8fa;padding:10px 16px;color:#606570;font-size:11px}
-#book-preview span b{display:block;font-size:15px;color:#111}
-#book-preview table{width:100%;margin:10px 0;border-collapse:collapse;text-align:left}
-#book-preview :is(th,td){padding:7px 8px;border-bottom:1px solid #eee}
-#book-preview th{border-bottom:2px solid #333;font-size:12px}
-#book-preview tr{break-inside:avoid}
-#book-preview :is(th,td):is(:first-child,:last-child){width:54px;text-align:center}
-#book-preview .ordered,#book-preview p{background:#fff8e6;color:#884200}
-#book-preview p{padding:10px;border-left:3px solid orange}
-#book-preview footer{text-align:right;margin-top:20px;color:#666}
+/* 교과서 수령 확인서 · 666px 본문, A4 한 장에 두 명 (피그마 476:22054) */
+.book-receipt { width:100%; max-width:666px; margin-inline:auto; color:#141414; font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
+.book-year { color:#707070; font-size:12px; line-height:18px; }
+:is(#app,body) .book-receipt h2 { display:flex; align-items:baseline; justify-content:space-between; margin:2px 0 16px; font-size:22px; line-height:33px; font-weight:700; }
+.book-receipt h2 span { font-size:12px; color:#707070; font-weight:400; line-height:1.5; }
+.book-receipt h2 strong { font-size:18px; color:#364fc7; font-weight:700; }
+.book-info { display:grid; grid-template-columns:repeat(3,1fr); background:#f7f8fa; padding:10px 16px; color:#707070; font-size:11px; }
+.book-info b { display:block; margin-top:2px; font-size:14px; font-weight:600; color:#141414; }
+:is(#app,body) .book-receipt table { width:100%; margin:12px 0 0; table-layout:fixed; border-collapse:collapse; text-align:left; }
+:is(#app,body) .book-receipt :is(th,td) { padding:0 8px; height:39px; text-align:left; vertical-align:middle; border-bottom:1px solid #e6e6e6; font-size:12px; color:#707070; }
+:is(#app,body) .book-receipt th { height:31px; border-bottom:1.5px solid #141414; font-weight:600; color:#505768; }
+:is(#app,body) .book-receipt :is(th,td):first-child { width:7.2%; text-align:center; }
+:is(#app,body) .book-receipt td:nth-child(2) { font-size:13px; color:#141414; }
+.book-receipt th:nth-child(3) { width:19.2%; }
+:is(#app,body) .book-receipt :is(th,td):last-child { width:13.8%; text-align:center; }
+.book-check { display:inline-block; vertical-align:middle; width:14px; height:14px; border:1px solid #adadad; }
+.book-receipt .ordered,.book-note { background:#fff8e6; }
+.book-receipt .ordered small,.book-receipt .ordered em { margin-left:6px; font-size:11px; font-style:normal; color:#8a6d3b; }
+.book-receipt .ordered small { color:#b35c00; font-weight:700; }
+.book-note { position:relative; margin-top:12px; padding:12px 15px; color:#7a4500; font-size:12px; line-height:19px; word-break:keep-all; }
+.book-note::before { content:''; position:absolute; inset:12px auto 12px 0; width:3px; background:#f59f00; }
+.book-note b { display:block; font-size:13px; margin-bottom:3px; }
+.book-receipt footer { display:flex; justify-content:flex-end; gap:28px; margin-top:20px; color:#707070; font-size:12px; }
+.book-receipt footer span { display:flex; align-items:flex-end; gap:8px; }
+.book-receipt footer span::after { content:''; display:block; width:120px; border-bottom:1px solid #141414; }
+.book-receipt footer span:last-child::after { width:140px; }
+.book-receipt :is(tr,footer,.book-note,.book-info) { break-inside:avoid; }
+.book-receipt.compact { --book-row:26px; }
+.book-receipt.dense { --book-row:19px; }
+:is(#book-preview,#book-pdf) .book-receipt.compact h2 { margin-bottom:6px; }
+.book-receipt.compact .book-info { padding-block:4px; }
+:is(#book-preview,#book-pdf) .book-receipt.compact table { margin-top:5px; }
+:is(#book-preview,#book-pdf) .book-receipt.compact th { height:22px; }
+:is(#book-preview,#book-pdf) .book-receipt.compact td { height:var(--book-row); line-height:16px; }
+.book-receipt.compact .book-note { margin-top:6px; padding-block:5px; line-height:16px; }
+.book-receipt.compact footer { margin-top:8px; }
+.book-receipt.dense .book-check { width:12px; height:12px; }
+.book-receipt.dense .book-year { font-size:11px; line-height:15px; }
+:is(#book-preview,#book-pdf) .book-receipt.dense h2 { margin:0 0 3px; font-size:18px; line-height:24px; }
+.book-receipt.dense h2 strong { font-size:16px; }
+.book-receipt.dense .book-info { padding-block:2px; }
+.book-receipt.dense .book-info b { margin-top:0; line-height:18px; }
+.book-receipt.dense .book-note { margin-top:4px; padding:3px 12px; font-size:11px; line-height:15px; }
+.book-receipt.dense .book-note b { margin-bottom:0; font-size:12px; }
+.book-receipt.dense footer { margin-top:5px; }
+.student-view article output { display:block; max-width:666px; margin:16px auto; }
