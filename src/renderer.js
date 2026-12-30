@@ -920,16 +920,17 @@ async function showPlans() {
       const rows = [['시험 배정 미배정', x.students ? '신청 개수 확인 필요' : unassigned == null ? '미검증' : unassigned + '명', unassigned > (r.picks[0].trial?.unassigned ?? 0)],
         ['학생 공강', Number(x.gap.avg.toFixed(1)) + '교시'], ['학년 전체 이동 시간', x.total + '교시'],
         ['체육 동시 수업', x.sport == null ? '자료 없음' : '최대 ' + x.sport + '반'], ['가장 빠듯한 과목', x.tight?.name ?? '자료 없음']];
-      return `<article class="plan-card flex min-w-0 flex-col rounded-xl border p-4 ${top ? 'border-[#4c6ef5] bg-[#f5f8ff]' : 'border-[#e0e0e0]'}">
-        <h2 class="mb-3 flex flex-wrap items-center gap-2"><span class="${top ? 'text-[#4c6ef5]' : ''}">${x.rank}안</span>
+      // 간격 (피그마 610:24382): 카드 안 16px. 카드가 넓으면(안 1개) 비교 값을 칸으로 나란히, 좁으면 이름·값 한 줄씩
+      return `<article class="plan-card @container flex min-w-0 flex-col gap-4 rounded-xl border p-5 ${top ? 'border-[#4c6ef5] bg-[#f5f8ff]' : 'border-[#e0e0e0]'}">
+        <h2 class="flex flex-wrap items-center gap-2"><span class="${top ? 'text-[#4c6ef5]' : ''}">${x.rank}안</span>
           <span class="text-xs font-medium text-[#707070]">${esc(x.kind === 'mobile' && x.method === '통합 이동반' ? '통합 이동반 (2+2)' : x.method)}</span>
           ${top ? '<span class="rounded-full bg-[#4c6ef5]/10 px-2 text-xs font-semibold text-[#4c6ef5]">교점 추천</span>' : ''}</h2>
-        <p class="mb-3 text-xs font-semibold" ${x.method === '통합 이동반' ? 'id="mobile-load"' : ''}>${esc(x.studentLoad ?? '')}</p>
-        <div class="mb-3 flex flex-wrap gap-1">${x.groups[0].blocks.map((b, i) => `<span class="rounded-md bg-[#edf0f5] px-2 py-1 text-xs font-semibold">${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i]} · ${b.width}교시</span>`).join('')}</div>
-        <dl class="space-y-2 border-t border-[#e0e0e0] pt-3">${rows.map(([k, v, warn]) =>
-          `<div class="flex flex-wrap justify-between gap-1"><dt class="text-[#707070]">${k}</dt><dd class="font-semibold ${warn ? 'text-amber-800' : ''}">${esc(v)}</dd></div>`).join('')}</dl>
-        <p class="mt-3 whitespace-pre-line text-xs leading-5 text-[#505050]">${esc(x.reason)}</p>
-        <button class="${btn} mt-auto disabled:opacity-50" data-plan="${x.rank}" ${x.students ? 'disabled' : ''}>${x.students ? '신청 조정 필요' : x.rank + '안 분반에 적용'}</button></article>`;
+        <p class="text-xs font-semibold" ${x.method === '통합 이동반' ? 'id="mobile-load"' : ''}>${esc(x.studentLoad ?? '')}</p>
+        <div class="flex flex-wrap gap-1.5">${x.groups[0].blocks.map((b, i) => `<span class="rounded-md bg-[#edf0f5] px-2.5 py-1 text-xs font-semibold">${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i]} · ${b.width}교시</span>`).join('')}</div>
+        <dl class="grid gap-2 border-t border-[#e0e0e0] pt-4 @min-[640px]:[grid-template-columns:repeat(auto-fit,minmax(120px,1fr))]">${rows.map(([k, v, warn]) =>
+          `<div class="flex flex-wrap justify-between gap-1 @min-[640px]:flex-col @min-[640px]:justify-start @min-[640px]:gap-0.5 @min-[640px]:rounded-lg @min-[640px]:bg-white @min-[640px]:px-3 @min-[640px]:py-2.5"><dt class="text-[#707070] @min-[640px]:text-xs">${k}</dt><dd class="font-semibold @min-[640px]:text-[15px] ${warn ? 'text-amber-800' : ''}">${esc(v)}</dd></div>`).join('')}</dl>
+        <p class="whitespace-pre-line text-[13px] leading-5 text-[#505050]">${esc(x.reason)}</p>
+        <div class="mt-auto"><button class="${btn} disabled:opacity-50" data-plan="${x.rank}" ${x.students ? 'disabled' : ''}>${x.students ? '신청 조정 필요' : x.rank + '안 분반에 적용'}</button></div></article>`;
     };
     const card = (x) => {
       const gap = x.gap.min === x.gap.max ? `${x.gap.min}교시` : `${x.gap.min}~${x.gap.max}교시 · 평균 ${Number(x.gap.avg.toFixed(1))}`;
