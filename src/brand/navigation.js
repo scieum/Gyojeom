@@ -20,6 +20,7 @@ const navIcon = (() => {
     profile: 'M8 14.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13z M10 6.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0 M4.2 12.8a4.3 3.2 0 0 1 7.6 0',
     ai: 'M8 2.5 9.3 6.2 13 7.5 9.3 8.8 8 12.5 6.7 8.8 3 7.5 6.7 6.2Z',
     help: 'M8 14.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13z M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8q-.8.3-.8 1.2v.4 M8 11.4v.2',
+    contact: 'M3.5 3.25h9Q14.25 3.25 14.25 5v6q0 1.75-1.75 1.75h-9Q1.75 12.75 1.75 11V5q0-1.75 1.75-1.75z M2.5 4.5 8 8.5l5.5-4',
   };
   return key => `<svg class="gyo-nav-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`;
 })();

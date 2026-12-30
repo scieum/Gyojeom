@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('gyojeom', {
   openDownloadPage: () => ipcRenderer.invoke('update:download'),
   appVersion: () => ipcRenderer.invoke('app:version'),
   openDetails: () => ipcRenderer.invoke('app:openDetails'),
+  openLink: (name) => ipcRenderer.invoke('app:openLink', name), // 문의 화면: form · unavi · labstock
   ai: (action, ...args) => ipcRenderer.invoke(`ai:${action}`, ...args), // status · set · login · cancel · install · ask · ping · usage · refresh
   curriculumAi: (action, ...args) => ipcRenderer.invoke(`curriculum:ai-${action}`, ...args), // file · prompt · draft · discard · save
   backup: (file, action, index) => ipcRenderer.invoke('work:backup', file, action, index),

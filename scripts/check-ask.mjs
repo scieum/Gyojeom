@@ -10,6 +10,7 @@ page.on('pageerror', e => console.error(e.message));
 const shot = name => page.screenshot({ path: path.join(tmp, name + '.png') });
 console.log(tmp);
 try {
+  await app.evaluate(({ dialog }) => { dialog.showMessageBox = globalThis.__nativeBox; }); // 가짜 질문 창을 빼고 진짜 길로
   // 1) 프로그램 쪽 창: 개발 환경의 [업데이트 확인] 안내가 화면 안 창으로 뜨고 Esc로 닫힌다
   const done = page.evaluate(() => window.gyojeom.checkUpdate().then(() => 'closed'));
   await page.waitForSelector('dialog.ask[open]');

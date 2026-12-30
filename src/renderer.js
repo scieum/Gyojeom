@@ -201,6 +201,7 @@ function renderHomeSide(side, hash) {
     ${it('#/settings/ai', 'side-ai', 'ai', 'AI 연결')}
     ${it('#/settings/profile', 'profile-open', 'profile', '프로필')}
     ${it('#/settings/help', 'side-help', 'help', '도움말')}
+    ${it('#/settings/contact', 'side-contact', 'contact', '문의')}
     <p id="side-note" class="mt-auto px-2 pb-1 text-[12px] text-gray-600">학생 자료는 이 PC에만 있어요</p>`;
   document.getElementById('side-open').addEventListener('click', pickAndOpen);
   ui.sidebar();
@@ -222,7 +223,7 @@ const MENU = [
   { key:'operations',name:'운영 관리',href:'#/work/ops/0' },
   { key: 'export', name: '내보내기', href: '#/work/export' },
 ];
-const MORE = [{ key: 'versions', name: '버전', href: '#/work/versions' }, { key: 'backup', name: '백업', href: '#/work/backup' }, { key: 'ai', name: 'AI 연결', href: '#/settings/ai' }, { key: 'profile', name: '프로필', href: '#/settings/profile' }];
+const MORE = [{ key: 'versions', name: '버전', href: '#/work/versions' }, { key: 'backup', name: '백업', href: '#/work/backup' }, { key: 'ai', name: 'AI 연결', href: '#/settings/ai' }, { key: 'profile', name: '프로필', href: '#/settings/profile' }, { key: 'contact', name: '문의', href: '#/settings/contact' }];
 const SOON = Object.fromEntries([...MENU, ...MORE].filter((m) => m.href && !['#/work/export', '#/work/ops/0', '#/settings/profile'].includes(m.href)).map((m) => [m.href, m.name]));
 const menuOf = (hash) => [...MENU, ...MORE].find((m) => m.href === hash || m.tabs?.some(([h]) => h === hash));
 const flowMenu=MENU.find(m=>m.key==='sections');
@@ -263,7 +264,7 @@ async function renderSide(snapshot) {
   const hash = location.hash || '#/';
   // D2: 처음 화면·새 작업, 작업을 열기 전의 설정 화면은 처음 화면 사이드바
   if (hash === '#/' || hash === '#/work/new' || (!current && hash.startsWith('#/settings/'))) { renderHomeSide(side, hash); return; }
-  if (!current || !(hash.startsWith('#/work/') && hash !== '#/work/new' || hash === '#/work' || hash === '#/settings/profile' || hash === '#/settings/school' || hash === '#/settings/help' || hash.startsWith('#/curriculum') || hash.startsWith('#/timetable') || hash.startsWith('#/promote') || hash.startsWith('#/exam') || hash in SOON)) { side.hidden = true; return; }
+  if (!current || !(hash.startsWith('#/work/') && hash !== '#/work/new' || hash === '#/work' || hash === '#/settings/profile' || hash === '#/settings/school' || hash === '#/settings/help' || hash === '#/settings/contact' || hash.startsWith('#/curriculum') || hash.startsWith('#/timetable') || hash.startsWith('#/promote') || hash.startsWith('#/exam') || hash in SOON)) { side.hidden = true; return; }
   const d = snapshot ?? await window.gyojeom.getWork(current.filePath);
   if ((location.hash || '#/') !== hash) return;
   if (d.error) { side.hidden = true; return; }
@@ -2651,6 +2652,7 @@ function route() {
   }
   else if (h === '#/settings/ai') import('./ai.mjs').then(({ openAi }) => { if (location.hash === h) openAi({ app, esc, btn, btnGhost, workHeader, banner, confirmBox }); });
   else if (h === '#/settings/help') import('./help.mjs').then(({ openHelp }) => { if (location.hash === h) openHelp({ app, esc, btn, btnGhost, workHeader, checkUpdate }); });
+  else if (h === '#/settings/contact') import('./contact.mjs').then(({ openContact }) => { if (location.hash === h) openContact({ app, workHeader }); }); // 문의 (피그마 610:24889)
   else if (h in SOON) showSoon(SOON[h]);
   else showHome();
   pendingStudent = undefined;

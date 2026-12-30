@@ -17,6 +17,7 @@ export async function launch(name, { school = true, classes = [8, 8, 8] } = {}) 
     globalThis.__open = [];
     globalThis.__answers = [];
     globalThis.__asked = [];
+    globalThis.__nativeBox = dialog.showMessageBox; // 화면 안 알림창을 직접 볼 검사(check-ask)가 되돌려 쓴다
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [globalThis.__open.shift()] });
     dialog.showMessageBox = async (win, opts) => {
       globalThis.__asked.push((opts ?? win).message);

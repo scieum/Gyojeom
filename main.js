@@ -1453,6 +1453,13 @@ handle('curriculum:ai-save', async (event, workFile) => {
 handle('ai:install', (event, key) => { const url = ai().installUrl(key); if (url) shell.openExternal(url); });
 handle('app:version', () => app.getVersion());
 // The renderer cannot supply an arbitrary URL or protocol.
+// 문의 화면(src/contact.mjs)의 링크. 화면은 이름만 넘기고 주소는 여기서 정한다
+const LINKS = { form: 'https://docs.google.com/forms/d/e/1FAIpQLScH_TP1eU_88KiOni9Dflwqw4pJFrjmmYsRWKDsQxCA4uhtww/viewform', unavi: 'https://jinhak-gwe.vercel.app/', labstock: 'https://lab-stock-app.vercel.app/' };
+handle('app:openLink', async (event, name) => {
+  if (!Object.hasOwn(LINKS, name)) return { error: '열 수 없는 주소예요.' };
+  await shell.openExternal(LINKS[name]);
+  return { ok: true };
+});
 handle('app:openDetails', async () => {
   await shell.openExternal('https://gyojeom.vercel.app/');
   return { ok: true };
