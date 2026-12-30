@@ -1,5 +1,7 @@
 ﻿// Public releases, newest first. Dates use Korea Standard Time. Keep history available offline.
 export const releases = [
+  { version: '0.7.1', date: '2026-12-30', title: '교과서 수령 확인서와 이동반 편성 개선',
+    detail: '교과서 수령 확인서를 A4 한 장에 두 명씩 인쇄해요. 이동반은 타임마다 고정반 수 이상으로 편성하고, 편성 횟수를 직접 입력해요.' },
   { version: '0.7.0', date: '2026-12-30', title: '이동반 편성과 출력 개선',
     detail: '분반과 배정을 이동반 편성으로 통합했어요. 학기별로 저장하고 자동 편성을 여러 번 실행할 수 있어요. 교과서 수령 확인서 미리보기, 학기별 평균 시수, 세로 좌석 배치와 두 단 출석부도 추가했어요.' },
   { version: '0.6.9', date: '2026-12-30', title: '학기별 분반과 이수학점 관리',
