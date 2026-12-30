@@ -30,7 +30,7 @@
 .ex-day .ex-seg { margin-left:2px; }
 .ex-date { position:relative; display:flex; align-items:center; width:168px; height:32px; padding:0 12px; border-radius:8px; background:#f0f0f0; cursor:pointer; }
 #app .ex-date input { position:absolute; inset:0; opacity:0; width:100%; cursor:pointer; }
-#ex-new-day { border:0; background:#f0f0f0; height:28px; }
+#ex-new-day, #ex-new-time { border:0; background:#f0f0f0; height:28px; }
 #app .ex-time input { width:80px; }
 .ex-time > .ex-gray { margin:0; }
 #annual { min-width:0; }

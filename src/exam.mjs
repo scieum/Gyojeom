@@ -31,7 +31,15 @@ const toward=w=>w+(tail(w)&&tail(w)!==8?'으로':'로');
 const joinNames=list=>list.length<2?list.join(''):list.slice(0,-2).map(n=>n+', ').join('')+josa(list.at(-2),['과','와'])+' '+list.at(-1);
 const short=d=>{const [,m,dd]=d.split('-');return `${+m}/${+dd} (${wd(d)})`;};
 // 교시 시간을 아직 안 넣었으면 시안처럼 9시부터 50분 시험 · 30분 쉼
-const timeOf=(times,p)=>times?.[p-1]??[clock(540+(p-1)*80),clock(590+(p-1)*80)];
+const MAX_PERIODS=12;
+const timeOf=(times,p)=>times?.[p-1]??[clock(540+(p-1)*80),clock(Math.min(1439,590+(p-1)*80))];
+// 마지막 시험이 늦게 끝나면 쉬는 시간을 먼저 줄이고 자정 전까지만 잡는다.
+function nextTime(times){
+  const end=minutes(times.at(-1)[1]);
+  if(end>=1439)return null;
+  const start=Math.max(end,Math.min(end+30,1439-50));
+  return [clock(start),clock(Math.min(start+50,1439))];
+}
 
 function initPlanner({data,$,esc,button,readRooms,addDate,refresh,dayList,times,separate}){
   const {subjects,students}=data;
@@ -273,13 +281,19 @@ export function renderExam(data,opts) {
   for(const e of entries) if(e.date) dayMap.set(e.date,Math.max(dayMap.get(e.date)??3,e.period));
   const dayList=[...dayMap].sort(([a],[b])=>a.localeCompare(b)).map(([date,periods])=>({date,periods}));
   const times=data.times;
-  const periodCount=Math.max(3,...dayList.map(d=>d.periods));
+  const periodCount=Math.max(3,times?.length??0,...dayList.map(d=>d.periods));
+  const removable=periodCount>3&&!entries.some(e=>e.period>=periodCount);
   // 한 시간에 가장 많이 보는 학생
   const bySlot=new Map();
   for(const e of entries){const c=subjects.find(x=>x.key===e.key);if(!c)continue;const k=e.date+'/'+e.period;if(!bySlot.has(k))bySlot.set(k,new Set());c.members.forEach(s=>bySlot.get(k).add(s.id));}
   const peak=Math.max(0,...[...bySlot.values()].map(s=>s.size));
   const exams=[[1,1],[1,2],[2,1],[2,2]];
   const seg=(attrs,items)=>`<div class="ex-seg">${items.map(([label,attr,on])=>`<button type="button" ${attr} aria-pressed="${on}">${label}</button>`).join('')}</div>`;
+  function dayPeriods(d,i,used){
+    if(periodCount<=4 && d.periods>=2)return seg('',[2,3,4].map(n=>[n,`data-day-periods="${i}" data-n="${n}" ${n<used?'disabled':''}`,n===d.periods]));
+    const options=Array.from({length:periodCount},(_,j)=>j+1).map(n=>`<option ${n<used?'disabled':''} ${n===d.periods?'selected':''}>${n}</option>`);
+    return `<select aria-label="${i+1}일차 교시 수" data-day-count="${i}">${options.join('')}</select>`;
+  }
   const header={
     period:['',button('ex-next','다음: 고사실',true)],
     rooms:[`자리 ${seats[0]}석`,(rooms.length?button('ex-room-list-edit','목록 편집'):'')+button('ex-room-add','+ 고사실 더하기')+button('ex-next','다음: 시험 시간표',true)],
@@ -302,17 +316,22 @@ export function renderExam(data,opts) {
     <div data-tab="period" class="ex-form">
       <div class="ex-line"><div><h2>시험</h2><p>${year}학년도</p></div><div>${seg('',exams.map(([t,r])=>[`${t}학기 ${r}회고사`,`data-term="${t}" data-round="${r}"`,t===term&&r===round]))}</div></div>
       <div class="ex-line"><div><h2>보는 학생</h2></div><div><p><b>${grade}학년 ${students.length}명</b> <span class="ex-gray">수강신청 결과로 학생마다 볼 과목을 알아요</span></p>
-        <details id="ex-roster" ${!subjects.length||subjects.some(c=>c.missing.length)?'open':''}><summary>${term}학기 시험 과목 ${subjects.length}개${subjects.some(c=>c.missing.length)?' · 배정 확인 필요':''}</summary>
+        <details id="ex-roster"><summary>${term}학기 시험 과목 ${subjects.length}개${subjects.some(c=>c.missing.length)?' · 배정 확인 필요':''}</summary>
         ${subjects.some(c=>c.unspecified)?'<p>학기 미지정 과목은 두 학기에 표시됩니다. 이번 학기에 시험을 보는 과목만 시간표에 넣으세요.</p>':''}
         ${roster}${subjects.some(c=>c.missing.length)?'<a href="#/work/assign">학생 배정 확인하기</a>':''}</details></div></div>
       <div class="ex-line"><div><h2>시험 날짜</h2><p>날마다 교시 수를 정해요</p></div><div id="ex-days">
         ${dayList.map((d,i)=>{const used=Math.max(0,...entries.filter(e=>e.date===d.date).map(e=>e.period));return `<div class="ex-day"><b>${i+1}일차</b>
           <label class="ex-date"><span>${dotted(d.date)}</span><input type="date" data-day-date="${i}" value="${d.date}" aria-label="${i+1}일차 날짜"></label><span class="ex-gray">교시</span>
-          ${seg('',[2,3,4].map(n=>[n,`data-day-periods="${i}" data-n="${n}" ${n<used?'disabled':''}`,n===d.periods]))}
+          ${dayPeriods(d,i,used)}
           ${used?'':`<button type="button" class="ex-x" data-day-remove="${i}" aria-label="${i+1}일차 빼기">×</button>`}</div>`;}).join('')}
         ${button('ex-new-day','+ 날짜 더하기')}</div></div>
       <div class="ex-line"><div><h2>교시 시간</h2><p>모든 날에 같게 써요</p></div><div id="ex-times">
-        ${Array.from({length:periodCount},(_,i)=>{const [a,b]=timeOf(times,i+1);return `<div class="ex-time"><b>${i+1}교시</b><input data-time="${i}" value="${a}" aria-label="${i+1}교시 시작" pattern="[0-2][0-9]:[0-5][0-9]" required><span class="ex-gray">–</span><input data-time="${i}" value="${b}" aria-label="${i+1}교시 끝" pattern="[0-2][0-9]:[0-5][0-9]" required><span class="ex-gray">${minutes(b)-minutes(a)}분</span></div>`;}).join('')}</div></div>
+        ${Array.from({length:periodCount},(_,i)=>{
+          const [a,b]=timeOf(times,i+1);
+          const remove=removable&&i===periodCount-1?`<button type="button" class="ex-x" id="ex-remove-time" aria-label="${periodCount}교시 삭제">×</button>`:'';
+          return `<div class="ex-time"><b>${i+1}교시</b><input data-time="${i}" value="${a}" aria-label="${i+1}교시 시작" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" required><span class="ex-gray">–</span><input data-time="${i}" value="${b}" aria-label="${i+1}교시 끝" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" required><span class="ex-gray">${minutes(b)-minutes(a)}분</span>${remove}</div>`;
+        }).join('')}
+        ${periodCount<MAX_PERIODS?button('ex-new-time','+ 교시 추가'):'<span class="ex-gray">최대 12교시까지 추가할 수 있어요.</span>'}</div></div>
       <div class="ex-line"><div><h2>감독</h2><p>1년 동안 같게 써요</p></div><div><fieldset id="annual"></fieldset></div></div>
     </div>
     <div data-tab="rooms" class="ex-roomtab">
@@ -396,12 +415,37 @@ export function renderExam(data,opts) {
     if(!inputs.every(el=>el.reportValidity()))return null;
     return Array.from({length:inputs.length/2},(_,i)=>[inputs[2*i].value,inputs[2*i+1].value]);
   };
-  const saveDays=list=>{const t=readTimes();if(t)run('days',{days:list,times:t});};
+  const saveDays=async(list,count=periodCount)=>{
+    const t=readTimes();
+    if(!t)return;
+    if(count>t.length){
+      const next=nextTime(t);
+      if(!next){
+        $('task-error').textContent='교시를 추가하려면 마지막 교시가 23:59보다 일찍 끝나도록 조정해 주세요.';
+        $('task-error').scrollIntoView({block:'nearest'});
+        return;
+      }
+      t.push(next);
+    }
+    return run('days',{days:list,times:t.slice(0,count)});
+  };
+  // 마지막 교시까지 운영하는 날만 늘리고 단축일은 그대로 둔다.
+  on('ex-new-time',async()=>{
+    const days=dayList.map(d=>d.periods===periodCount?{...d,periods:periodCount+1}:d);
+    if(await saveDays(days,periodCount+1)){
+      const start=$('ex-times')?.querySelector(`[data-time="${periodCount}"]`);
+      start?.focus();
+      start?.select();
+    }
+  });
+  on('ex-remove-time',()=>saveDays(dayList.map(d=>({...d,periods:Math.min(d.periods,periodCount-1)})),periodCount-1));
   for(const el of app.querySelectorAll('[data-day-date]')){
     el.onclick=()=>el.showPicker?.();
     el.onchange=()=>{if(el.value)saveDays(dayList.map((d,i)=>i===+el.dataset.dayDate?{...d,date:el.value}:d));};
   }
-  for(const el of app.querySelectorAll('[data-day-periods]'))el.onclick=()=>saveDays(dayList.map((d,i)=>i===+el.dataset.dayPeriods?{...d,periods:+el.dataset.n}:d));
+  const changePeriods=(index,n)=>saveDays(dayList.map((d,i)=>i===index?{...d,periods:n}:d),Math.max(periodCount,n));
+  for(const el of app.querySelectorAll('[data-day-periods]'))el.onclick=()=>changePeriods(+el.dataset.dayPeriods,+el.dataset.n);
+  for(const el of app.querySelectorAll('[data-day-count]'))el.onchange=()=>changePeriods(+el.dataset.dayCount,+el.value);
   for(const el of app.querySelectorAll('[data-day-remove]'))el.onclick=()=>saveDays(dayList.filter((_,i)=>i!==+el.dataset.dayRemove));
   $('ex-new-day').onclick=()=>{
     // 마지막 날 다음 평일 (없으면 오늘)
@@ -409,7 +453,7 @@ export function renderExam(data,opts) {
     const d=last?new Date(last+'T00:00:00'):new Date();
     if(last)do d.setDate(d.getDate()+1);while([0,6].includes(d.getDay()));
     const date=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-    saveDays([...dayList,{date,periods:3}]);
+    saveDays([...dayList,{date,periods:periodCount}]);
   };
   for(const el of $('ex-times').querySelectorAll('input'))el.onchange=()=>saveDays(dayList);
   for(const el of app.querySelectorAll('[data-room-filter]'))el.onclick=()=>{
@@ -452,7 +496,7 @@ export function renderExam(data,opts) {
     row.innerHTML='<input type="date" aria-label="시험일"><select aria-label="교시"></select><select aria-label="시험 과목"></select><button type="button">삭제</button>';
     const [date,period,course,remove]=row.children;
     date.value=entry.date??'';
-    for(let i=1;i<=12;i++) period.add(new Option(i+'교시',i));
+    for(let i=1;i<=MAX_PERIODS;i++) period.add(new Option(i+'교시',i));
     period.value=entry.period??1;
     if(entry.key&&!subjects.some(c=>c.key===entry.key)) course.add(new Option('다시 확인 · '+entry.key,entry.key));
     for(const c of subjects) course.add(new Option(c.key+' · '+c.members.length+'명',c.key));
