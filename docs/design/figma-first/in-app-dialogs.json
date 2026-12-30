@@ -1,0 +1,14 @@
+{
+  "url": "https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/?node-id=604-24279",
+  "before": {
+    "src/ask.js": null,
+    "src/index.html": "8d574097941dfefa9aad8cded1b328153de31bab",
+    "src/grid.html": "4570fbfc2bcea49460cf3f518b3f3524ae78939a",
+    "src/home-delete.css": "5a4c2dbe4d8c1651f99e6697be5672665c9c2a9c",
+    "src/exam.mjs": "fd29922cb80ddbe5c5828b2273ca822d08f12160",
+    "src/joint-template.mjs": "f4bb541a4bb64ba255df8d3cd612072e7cb8ece1",
+    "src/promotion-compare.mjs": "678cf8d16d9be28bea968a24297672fdb5947e56",
+    "src/timetable.mjs": "a2ef5d7557d21ee59dcea673bb77f6f2516dacb4",
+    "src/transfer.js": "22bc663ed3502d3c86f79ffbe42122a321475f83"
+  }
+}

@@ -98,4 +98,6 @@ contextBridge.exposeInMainWorld('gyojeom', {
   moveStudent: (filePath, no, subjectId, sectionId) => ipcRenderer.invoke('assign:move', filePath, no, subjectId, sectionId),
   assignManual: (...args) => ipcRenderer.invoke('assign:manual', ...args),
   later: (action, ...args) => ipcRenderer.invoke(`later:${action}`, ...args), // '나중' 기능: assign-view · move-many · balance · summary · show-file
+  onAsk: (cb) => ipcRenderer.on('ask:show', (_e, id, opts) => cb(id, opts)), // 프로그램이 띄우라는 알림창 (lib/ask-box.js)
+  answerAsk: (id, response) => ipcRenderer.send('ask:answer', id, response),
 });

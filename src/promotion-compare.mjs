@@ -124,9 +124,9 @@ export function renderComparison(root,data,esc,accept,cancel) {
   get('search').oninput=e=>{query=e.target.value.trim();drawBoard()};
   get('duplicates').onchange=e=>{onlyNames=e.target.checked;drawBoard()};
   get('undo').onclick=()=>{if(option.edits.length){option.edits.pop();option.history.pop();selected='';pending=null;draw()}};
-  get('back').onclick=()=>{if(!options.some(p=>p.edits.length)||confirm('비교 중에 조정한 내용을 버릴까요?'))cancel()};
+  get('back').onclick=async()=>{if(!options.some(p=>p.edits.length)||await confirmAsk('비교 중에 조정한 내용을 버릴까요?',{yes:'버리기',warning:true}))cancel()};
   get('apply').onclick=async()=>{
-    if(!confirm(rankName(option)+'을 반별 결과에 적용할까요? 다른 안의 조정 내용은 저장되지 않아요. 진급자료 반영은 별도입니다.'))return;
+    if(!await confirmAsk(rankName(option)+'을 반별 결과에 적용할까요?',{detail:'다른 안의 조정 내용은 저장되지 않아요.\n진급자료 반영은 따로 해요.',yes:'적용하기'}))return;
     const apply=get('apply');apply.disabled=true;
     try{await accept({rank:option.rank,token:data.token,edits:option.edits})}finally{apply.disabled=false}
   };

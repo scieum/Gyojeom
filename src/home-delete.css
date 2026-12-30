@@ -13,3 +13,7 @@
 .home-trash footer { display: flex; justify-content: end; gap: 8px; margin-top: 24px; }
 .home-trash button { min-width: 64px; height: 36px; padding: 0 16px; border-radius: 8px; font-size: 13px; font-weight: 600; background: #f3f3f3; }
 .home-trash .trash-confirm { background: #c92a2a; color: white; }
+/* 교점 알림창 (src/ask.js, 피그마 604:24279): 같은 카드에 파란 단추와 줄바꿈 */
+.ask h2 { overflow-wrap: anywhere; }
+.ask p { white-space: pre-line; overflow-wrap: anywhere; }
+.ask .ask-primary { background: #4c6ef5; color: white; }

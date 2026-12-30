@@ -1,4 +1,6 @@
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog: nativeDialog, shell } = require('electron');
+// 알림·확인 창은 교점 화면 안에 띄운다 (피그마 604:24279). 파일 고르기 창은 Windows 그대로
+const dialog = require('./lib/ask-box').wrap(nativeDialog, ipcMain);
 const fs = require('node:fs');
 const path = require('node:path');
 const w = require('./lib/work');

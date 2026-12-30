@@ -110,12 +110,12 @@
         input=inputs();
         if(input.password!==q('[name=repeat]').value)throw Error('비밀번호가 서로 다릅니다.');
         if(input.password.trim().length<10)throw Error('비밀번호를 10자 이상 입력하세요.');
-        if(input.kind==='share'&&Object.values(input.fields).some(Boolean)&&!confirm('학생 개인정보가 포함됩니다. 권한이 있는 선생님에게만 전달하시겠습니까?'))return;
+        if(input.kind==='share'&&Object.values(input.fields).some(Boolean)&&!await confirmAsk('권한이 있는 선생님에게만 전달할까요?',{detail:'학생 개인정보가 포함돼요.',yes:'전달하기'}))return;
       }
       if(action==='open')input={password:q('[name=secret]').value,id:selectedId};
       if(action==='restore'){
         input.school=!!q('[name=school]')?.checked;
-        if(input.school&&!confirm('현재 학교 설정을 백업의 설정으로 교체할까요?'))return;
+        if(input.school&&!await confirmAsk('현재 학교 설정을 백업의 설정으로 바꿀까요?',{yes:'바꾸기',warning:true}))return;
       }
       const result=await api(action,input);
       if(result.error)throw Error(result.error);

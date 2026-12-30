@@ -590,7 +590,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
         const opt=current.options.find(x=>x.day===day&&x.period===period);
         if(!opt){clear();return}
         const desc=opt.swap.length?opt.swap.join(', ')+' 수업과 맞바꿀까요?':'빈칸으로 옮길까요?';
-        if(!confirm(current.name+' '+current.len+'교시분을 '+DAYS[day]+'요일 '+(period+1)+'교시부터 '+desc))return;
+        if(!await confirmAsk(current.name+' '+current.len+'교시분을 '+DAYS[day]+'요일 '+(period+1)+'교시부터 '+desc,{yes:'옮기기'}))return;
         const args=current.args;
         clear();
         if(await call('move',{...args,to:{day,period}}))draw();
@@ -715,7 +715,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
     $('tt-compare')?.addEventListener('click',()=>comparePlans(null));
     $('tt-partial')?.addEventListener('click',()=>comparePlans(hash==='#/timetable/teacher'?{kind:'teacher',id:state.who}:{kind:'class',id:state.cls}));
     $('tt-unlock-all')?.addEventListener('click',async()=>{
-      if(confirm('이 학기의 모든 수업 잠금을 해제할까요?')&&await call('unlockAll',{at:v.result?.at}))draw();
+      if(await confirmAsk('이 학기의 모든 수업 잠금을 해제할까요?',{yes:'잠금 해제'})&&await call('unlockAll',{at:v.result?.at}))draw();
     });
     if($('tt-hint'))bindMoves();
     // 지키지 못한 곳 표
@@ -783,9 +783,9 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
       saveTeacher(id, (t) => ({ ...t, [kind]: [...(t[kind] ?? []).filter((x) => x.day !== slot.day || x.period !== slot.period), slot] }));
     });
     all('[data-unslot]', (n) => saveTeacher(id, (t) => ({ ...t, [n.dataset.unslot]: t[n.dataset.unslot].filter((_, i) => i !== Number(n.dataset.i)) })));
-    $('tt-remove')?.addEventListener('click', () => {
+    $('tt-remove')?.addEventListener('click', async () => {
       const t = teacher(id);
-      if (!confirm(`${t.name} 교사를 지울까요? 맡은 분반과 담임 자리도 비워져요.`)) return;
+      if (!await confirmAsk(`${t.name} 교사를 지울까요?`, { detail: '맡은 분반과 담임 자리도 비워져요.', yes: '지우기', warning: true })) return;
       const tk = Object.fromEntries(Object.entries(takes()).map(([k, m]) => [k, Object.fromEntries(Object.entries(m).filter(([x]) => x !== id))]));
       state.teacher = null;
       save({ teachers: v.data.teachers.filter((x) => x.id !== id), takes: tk });

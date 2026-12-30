@@ -551,7 +551,7 @@ export function renderExam(data,opts) {
       dis('allocate',true);
     }
     leave=roomDirty?()=>run('rooms',{term,rooms:readRooms()}):!dirty?null:
-      conflict?()=>confirm('겹치는 시험이 있어 시간표를 저장할 수 없어요. 고친 것을 버리고 옮길까요?'):()=>run('schedule',{entries:dates,separate});
+      conflict?()=>confirmAsk('고친 시험 시간표를 버리고 옮길까요?',{detail:'겹치는 시험이 있어 시간표를 저장할 수 없어요.',yes:'버리고 옮기기',warning:true}):()=>run('schedule',{entries:dates,separate});
     $('task-error').textContent=[...warnings,conflict&&tab!=='schedule'?'겹치는 과목을 다른 교시로 옮겨 주세요.':roomDirty?'실 목록을 저장해야 시간표를 고칠 수 있어요.':dirty&&tab!=='schedule'?'학기나 실을 바꾸려면 일정을 먼저 저장하세요.':''].filter(Boolean).join(' ');
   }
   const draw=initPlanner({data,$,esc,button,readRooms,addDate,refresh,dayList,times,separate});
@@ -584,7 +584,7 @@ export function renderExam(data,opts) {
     if(!slots.length||changed(dates)){if(!await run('allocate',{entries:dates,separate}))return;}
     location.hash='#/exam/assign';
   };
-  if($('ex-redo'))$('ex-redo').onclick=()=>{if(confirm('손으로 옮긴 자리가 처음 나눈 대로 돌아가요. 다시 나눌까요?'))run('allocate',entries);};
+  if($('ex-redo'))$('ex-redo').onclick=async()=>{if(await confirmAsk('고사실을 다시 나눌까요?',{detail:'손으로 옮긴 자리가 처음 나눈 대로 돌아가요.',yes:'다시 나누기',warning:true}))run('allocate',entries);};
   refresh();
   const staffContext={esc,$,on,button,table,run,printPages,action};
   if(!slots.length){setupStaff(data,staffContext);return;}

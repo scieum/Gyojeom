@@ -84,6 +84,7 @@
     "check:school-info": "npm run css && node scripts/check-school-info.mjs",
     "check:design": "node scripts/check-design.mjs",
     "check:match": "npm run css && node scripts/check-match.mjs",
+    "check:ask": "npm run css && node scripts/check-ask.mjs",
     "check:ai": "npm run css && node scripts/check-ai.mjs",
     "check:textbook": "npm run css && node scripts/check-textbook.mjs"
   },
