@@ -342,7 +342,8 @@ export async function renderPromote(data, ctx) {
     const chips = (key) => rooms().map((n) => { const on = !rules.limits[key]?.length || rules.limits[key].includes(n); return `<button type="button" class="pm-chip ${on ? 'on' : ''}" data-key="${esc(key)}" data-n="${n}" aria-pressed="${on}">${n}</button>`; }).join('');
     const male = list.filter((s) => s.gender === '남').length, female = list.filter((s) => s.gender === '여').length;
     const limited = () => Object.keys(rules.limits).filter((k) => k !== '남' && k !== '여');
-    const modeSelect = (id) => `<select aria-label="${id === 'sportMode' ? '운동부' : '쌍둥이'} 배정 방법" id="${id}">${[['info', '명단만'], ['apart', '분리 필수'], ['same', '같은 반 희망']].map(([v, l]) => `<option value="${v}" ${rules[id] === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    // 기본은 분리 (예전 기본값 info=명단만도 분리로 읽는다, 피그마 499:22466)
+    const modeSelect = (id) => { const on = !rules[id] || rules[id] === 'info' ? 'apart' : rules[id]; return `<select aria-label="${id === 'sportMode' ? '운동부' : '쌍둥이'} 배정 방법" id="${id}">${[['apart', id === 'sportMode' ? '분리 · 많으면 고르게' : '분리 필수'], ['same', '같은 반 희망'], ['list', '명단만']].map(([v, l]) => `<option value="${v}" ${on === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`; };
     const section = (title, sub, body) => `<section class="pm-rule"><div><h2>${title}</h2><p>${sub}</p></div><div>${body}</div></section>`;
     const read = () => ({ ...rules, sportMode: $('sportMode').value, twinMode: $('twinMode').value,
       ...Object.fromEntries(fields.map(([k]) => [k, $(k).value.split('\n').filter((l) => l.trim()).map((l) => l.trim().split(/[,\s]+/))])) });
@@ -365,6 +366,7 @@ export async function renderPromote(data, ctx) {
         + section('학생 쌍과 명단', '분리 필요·운동부·쌍둥이·같은 반 희망', `<div class="pm-row"><button type="button" id="rule-template" class="pm-soft">양식 내려받기</button><button type="button" id="rule-import" class="pm-soft">엑셀 올리기</button><span class="pm-hint">한 파일로 네 칸을 한 번에 채워요</span></div>
           <p id="rule-status" role="status" class="pm-hint"></p><div class="pm-fields">${fields.map(([key, label, modeId]) => `<div><div class="pm-row"><label for="${key}"><b>${label}</b></label>${modeId ? modeSelect(modeId) : ''}</div>
           <textarea rows="3" id="${key}" placeholder="${key === 'sports' ? '20101' : '20101 20102'}" title="${key === 'sports' ? '한 줄에 한 명' : '한 줄에 두 학번'}">${esc((rules[key] || []).map((p) => p.join(' ')).join('\n'))}</textarea></div>`).join('')}</div>
+          <p class="pm-hint" id="rule-apart-note">자동 배정은 이름이 같은 학생(동명이인·이름 같음)도 다른 반으로 나눠요. 운동부가 반 수보다 많으면 반마다 고르게 나눠요.</p>
           ${data.preferred && placed ? `<p class="pm-hint">같은 반 희망 ${data.preferred - data.unmet.length}/${data.preferred}쌍 반영</p>${data.unmet.length ? `<details><summary>미반영 명단</summary>${data.unmet.map((pair) => pair.map((no) => esc(no + ' ' + (people.get(no)?.name ?? ''))).join(' · ')).join('<br>')}</details>` : ''}` : ''}`);
     }
     page('', button('assign', '자동 배정', true), `${data.warning ? `<p class="pm-banner bad">${esc(data.warning)}</p>` : ''}<div id="pm-rules" class="pm-rules"></div>`);
@@ -610,7 +612,7 @@ export async function renderPromote(data, ctx) {
     const blocked = {};
     for (const r of classes) if (r !== plan[chosen.no] && !opts.some((o) => o.r === r)) {
       const key = [chosen.gender, ...chosen.choices].find((k) => limits[k]?.length && !limits[k].includes(r));
-      const why = chosen.pinned ? '반이 고정돼' : key ? `${key === '남' || key === '여' ? key + '학생' : nameOf(key)} 반이 아니라` : '분리 필요 학생이나 같은 이름 때문에';
+      const why = chosen.pinned ? '반이 고정돼' : key ? `${key === '남' || key === '여' ? key + '학생' : nameOf(key)} 반이 아니라` : '분리 필요·운동부·같은 이름 때문에';
       (blocked[why] ??= []).push(r);
     }
     const identity=data.numbers?.find(r=>r.prev_no===chosen.no);

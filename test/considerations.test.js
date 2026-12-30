@@ -37,7 +37,12 @@ test('같은 반 희망을 반영하고 분리 필수와 학급 인원을 유지
   assert.notEqual(state.plan['10101'],state.plan['10103']);
   assert.deepEqual(result.summary.rooms.map(r=>r.total),[2,2]);
   assert.throws(()=>c.expand({...rules,twins:rules.pairs,twinMode:'same'},list),/겹쳐/);
-  assert.equal(c.expand({sports:list.slice(0,3).map(s=>[s.no]),sportMode:'apart'},list).hard.length,3);
+  // 운동부 분리는 쌍이 아니라 '반마다 고르게' 묶음 하나, 기본값(없음·예전 info)도 분리, 명단만은 list (사용자 2026-12-30)
+  const sports=list.slice(0,3).map(s=>[s.no]);
+  for(const sportMode of ['apart','info',undefined])assert.deepEqual(c.expand({sports,sportMode},list),{hard:[],soft:[],groups:[sports.flat()]});
+  assert.deepEqual(c.expand({sports,sportMode:'list'},list).groups,[]);
+  assert.equal(c.expand({twins:[[list[0].no,list[1].no]]},list).hard.length,1);
+  assert.equal(c.expand({twins:[[list[0].no,list[1].no]],twinMode:'list'},list).hard.length,0);
 });
 test('성별 가능 반 조건 때문에 못 모은 학생은 미반영으로 표시',()=>{
   const students=doc.student.map((s,i)=>({...s,gender:i%2?'여':'남'}));

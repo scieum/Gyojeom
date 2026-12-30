@@ -43,6 +43,12 @@ try{
   await page.click('#pm-sep');
   await page.evaluate(()=>{location.hash='#/promote/rules';}); // 진급반 조건 탭
   await page.waitForSelector('#pm-rules');
+  // 운동부·쌍둥이 기본은 분리, 이름 같음도 나눈다는 안내 (피그마 499:22466)
+  assert.equal(await page.inputValue('#sportMode'),'apart');
+  assert.equal(await page.inputValue('#twinMode'),'apart');
+  assert.match(await page.innerText('#rule-apart-note'),/이름이 같은 학생/);
+  await page.locator('#rule-apart-note').scrollIntoViewIfNeeded();
+  await page.screenshot({path:path.join(tmp,'rules.png')});
   await page.click('#assign');
   await page.waitForSelector('#pc-cards button');
   await page.screenshot({path:path.join(tmp,'desktop.png')});
@@ -88,6 +94,11 @@ try{
   await page.click('[data-no="20104"]');
   await page.selectOption('#pc-move',{label:'4반으로 이동'});
   await page.click('#pc-confirm');
+  // 남은 박민지·김민지(같은 반 희망 쌍)는 이름 같음이 필수라 한 명을 옮겨야 적용할 수 있다 (사용자 2026-12-30)
+  assert.ok(await page.isDisabled('#pc-apply'));
+  await page.click('[data-no="20103"]');
+  await page.selectOption('#pc-move',{index:1});
+  await page.click('#pc-confirm');
   assert.deepEqual(work.readDoc(file).promotion.plan,plan);
   await page.evaluate(()=>{window.confirm=()=>true});
   await page.click('#pc-apply');
@@ -96,6 +107,7 @@ try{
   assert.equal(saved['20101'],2);
   assert.equal(saved['20201'],1);
   assert.equal(saved['20104'],4);
+  assert.notEqual(saved['20103'],saved['20102']);
   await page.click('[data-more]'); // 반 카드의 '+N명'을 펼쳐 모두 보기
   await page.click('.pm-st[data-no="20104"]');
   await page.check('[data-pin="20104"]');

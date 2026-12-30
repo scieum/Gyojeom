@@ -100,7 +100,11 @@ test('등급 범위 경계와 성적 누락, 이름 중복, 기존 희망을 각
  assert.ok(!eligible());
  rename(e,'권가은');
  data.soft.push([d.no,g.no]);
+ // a는 한 반에 민지 셋(이름 같음 필수 위반)이라 희망 쌍보다 먼저 옮길 수 있다 (사용자 2026-12-30)
+ assert.ok(eligible());
+ const spread=a.spread;a.spread=[];
  assert.ok(!eligible());
+ a.spread=spread;
  data.soft.pop();
  assert.ok(eligible());
 });
@@ -128,5 +132,22 @@ test('자동 배정은 같은 반 이름 중복(동명이인·이름 같음)을 
    const s=board.summary(data,p.plan);
    assert.equal(s.missing.length+s.violations,0,p.rank);
    assert.deepEqual(s.matches,[],p.rank);
+ }
+});
+test('운동부가 반 수보다 많으면 반마다 고르게, 이름 같음은 반드시 다른 반, 쌍둥이는 기본 분리',()=>{
+ const given=['서준','하준','도윤','시우','지호','예준','유준','건우','현우','민재','준서','은우'];
+ const names=Array.from({length:60},(_,i)=>i<4?['김','박','이','최'][i]+'민지':'김이박최정강조윤장임'[i%10]+given[i%12]+(i>=12?'호수진영'[Math.floor(i/12)%4]:''));
+ const student=names.map((name,i)=>({name,student_no:String(20101+i),gender:i%2?'남':'여'}));
+ const doc={work:{grade:3},student,subject:[],enrollment:[]};
+ const sports=student.slice(10,20).map(s=>[s.student_no]); // 10명 · 4반 → 한 반에 3명까지
+ const rules={count:4,limits:{},pairs:[],sports,twins:[['20121','20122']]};
+ const data=promotion(doc,{students:student.map((s,i)=>({no:s.student_no,name:s.name,grade:1+(i*7)%9/2,marks:[]}))},{rules},'compare',{rules});
+ for(const p of data.plans){
+   const s=board.summary(data,p.plan);
+   assert.equal(s.missing.length+s.violations,0,p.rank);
+   const perRoom=data.classes.map(n=>sports.filter(([no])=>p.plan[no]===n).length);
+   assert.ok(Math.max(...perRoom)<=3&&Math.min(...perRoom)>=2,p.rank+' '+perRoom);
+   assert.equal(new Set(['20101','20102','20103','20104'].map(no=>p.plan[no])).size,4,p.rank+' 민지 넷은 네 반에');
+   assert.notEqual(p.plan['20121'],p.plan['20122'],p.rank+' 쌍둥이');
  }
 });

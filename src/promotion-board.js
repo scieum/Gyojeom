@@ -9,8 +9,9 @@
     if(a.name===b.name)return '동명이인';
     return a.given && a.given===b.given && a.name.slice(0,-a.given.length)!==b.name.slice(0,-b.given.length)?'이름 같음':'';
   }
+  // 가능 반 · 분리 필요(쌍둥이 포함) · 반마다 고르게(운동부, 이름이 같은 학생: 한 반에 cap명까지)
   function valid(s,n,plan) {
-    return s.allowed.includes(n)&&!s.separate.some(no=>plan[no]===n);
+    return s.allowed.includes(n)&&!s.separate.some(no=>plan[no]===n)&&(s.spread??[]).every(g=>g.others.filter(no=>plan[no]===n).length<g.cap);
   }
   const thresholds=[0.1,0.2,0.3,0.5];
   const defaultThreshold=0.3;
@@ -34,8 +35,9 @@
       if(next[s.no]===room&&names(a,s))return null;
       if(b&&next[s.no]===next[b.no]&&names(b,s))return null;
     }
-    // 이미 반영한 희망 쌍은 다른 쌍으로 대체하지 않는다.
-    if(data.soft.some(([x,y])=>plan[x]&&plan[x]===plan[y]&&next[x]!==next[y]))return null;
+    // 이미 반영한 희망 쌍은 다른 쌍으로 대체하지 않는다. 단 필수 조건 위반(분리·이름 같음 등)을 푸는 이동은 희망보다 먼저다.
+    const fixing=!valid(a,plan[a.no],plan)||(b&&!valid(b,plan[b.no],plan));
+    if(!fixing&&data.soft.some(([x,y])=>plan[x]&&plan[x]===plan[y]&&next[x]!==next[y]))return null;
     return next;
   }
   function summary(data,plan) {
