@@ -423,3 +423,13 @@ test('교사 부담 감독은 같은 학년도 다른 학년 작업의 유효한
   b.student.pop();
   assert.deepEqual(staff(a,[b]).flatMap(e=>e.rows).map(r=>r.teacher),['t1']); // 명단이 바뀐 학년은 다시 배정 전까지 빼고 센다
 });
+test('진급번호를 붙일 수 없으면 이유마다 학생 수와 예시를 알려 준다',()=>{
+  const {blockers}=require('../lib/promotion');
+  const ok={no:'20101',name:'가',room:1,problem:''};
+  assert.deepEqual(blockers({work:{grade:3}},[ok],''),[]);
+  const list=[ok,{no:'30102',name:'나',room:2,problem:''},{no:'2-1-3',name:'다',room:1,problem:''},{no:'20104',name:'라',room:null,problem:'미배정'},{no:'20105',name:'마',room:1,problem:'조건 위반',only:'이름 불일치'}];
+  const r=blockers({work:{grade:3}},list,'');
+  assert.deepEqual(r.map(x=>[x.label,x.count]),[['반을 정하지 않은 학생',1],['배정 조건에 맞지 않는 학생',1],['성적과 수강신청의 이름이 다른 학생',1],['구학번이 4~5자리 숫자가 아닌 학생',1],['구학번 학년이 2학년이 아닌 학생',1]]);
+  assert.deepEqual(r.at(-1).names,['나 30102']);
+  assert.match(blockers({work:{grade:3}},list,'분리 필요 학번을 확인해 주세요.')[0].label,/분리 필요/);
+});

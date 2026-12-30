@@ -293,7 +293,7 @@ export function renderExam(data,opts) {
   const exams=[[1,1],[1,2],[2,1],[2,2]];
   const seg=(attrs,items)=>`<div class="ex-seg">${items.map(([label,attr,on])=>`<button type="button" ${attr} aria-pressed="${on}">${label}</button>`).join('')}</div>`;
   function dayPeriods(d,i,used){
-    if(periodCount<=4 && d.periods>=2)return seg('',[2,3,4].map(n=>[n,`data-day-periods="${i}" data-n="${n}" ${n<used?'disabled':''}`,n===d.periods]));
+    if(periodCount<=6)return seg('',[1,2,3,4,5,6].map(n=>[n,`data-day-periods="${i}" data-n="${n}" ${n<used?'disabled':''}`,n===d.periods]));
     const options=Array.from({length:periodCount},(_,j)=>j+1).map(n=>`<option ${n<used?'disabled':''} ${n===d.periods?'selected':''}>${n}</option>`);
     return `<select aria-label="${i+1}일차 교시 수" data-day-count="${i}">${options.join('')}</select>`;
   }

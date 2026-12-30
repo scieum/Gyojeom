@@ -384,7 +384,6 @@ document.addEventListener('click', (e) => { // 작업 고르기 목록 밖을 �
 // D1 제목 줄: 화면 제목 + 화면 안 탭 + 상태 글(예: 미배정 3명) + 오른쪽 주요 버튼 (피그마 2차 시안)
 function workHeader(sub, { data, status = '', action = '', tabs: showTabs = true } = {}) {
   const menu=menuOf(location.hash), moving=["sections","assign"].includes(menu?.key);
-  const shortcuts={students:[[2,'학생 조회'],[3,'수강 변경'],[4,'학적 변동']],sections:[[6,'폐강·증설']],timetable:[[7,'교사 부담']]}[menu?.key]??[];
   if(moving)sub=menu.name;
   let tabs = showTabs && menuOf(location.hash)?.tabs;
   if(tabs&&semesterTabs.some(([url])=>url===location.hash))tabs=semesterTabs;
@@ -396,8 +395,7 @@ function workHeader(sub, { data, status = '', action = '', tabs: showTabs = true
       `<a href="${h}" class="rounded-md px-3 py-1 ${h === location.hash ? 'bg-white font-semibold' : 'text-[#707070]'}">${n}</a>`).join('')}</div>` : ''}
     ${moving?sectionHeadline(data):""}
     ${status ? `<span id="title-status" class="font-semibold">${status}</span>` : ''}
-    ${action ? `<div class="ml-auto flex items-center gap-2">${action}</div>` : ''}</div>
-    ${shortcuts.length?`<nav class="op-shortcuts" aria-label="관련 업무">${shortcuts.map(([i,t])=>`<a href="#/work/ops/${i}">${t}</a>`).join('')}</nav>`:''}`;
+    ${action ? `<div class="ml-auto flex items-center gap-2">${action}</div>` : ''}</div>`;
 }
 
 // S15 시간 묶음별·과목별 인원표 — 상태: 시간 묶음 배치 전 / 예상 인원(배정 전) / 실제 인원(배정 뒤)

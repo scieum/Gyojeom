@@ -210,6 +210,7 @@ try {
   await page.waitForSelector('.ex-date:has-text("2027. 10. 1.")');
   await page.click('#ex-new-day');
   await page.waitForSelector('.ex-date:has-text("2027. 10. 4. (월)")');
+  assert.deepEqual(await page.locator('[data-day-periods="1"]').evaluateAll(b=>b.map(x=>x.dataset.n).join('')),'123456'); // 날마다 1~6교시 (피그마 574:23123)
   await page.click('[data-day-periods="1"][data-n="2"]');
   await page.waitForSelector('[data-day-periods="1"][data-n="2"][aria-pressed=true]');
   await page.click('#ex-new-time');

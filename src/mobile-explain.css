@@ -1,4 +1,4 @@
-#mobile-preview{max-width:940px;margin:20px auto;padding:18px;border:1px solid #dedfe4;border-radius:12px}
+#mobile-preview{margin:20px 0;padding:18px;border:1px solid #dedfe4;border-radius:12px}
 #mobile-preview table{table-layout:fixed}
 #mobile-preview :is(td,th){padding:10px 12px;vertical-align:middle}
 #mobile-preview th:first-child{width:17%}

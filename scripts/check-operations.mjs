@@ -83,7 +83,8 @@ try{
   assert.equal(fs.readFileSync(pdf).subarray(0,4).toString(),'%PDF');
   await tab(7);await page.selectOption('#op-term','2');
   await page.fill('#op-공강','5');await tab(0);await tab(7);assert.equal(await page.inputValue('#op-공강'),'5');
-  await go(page,'#/work/upload/enroll');await page.click('a[href="#/work/ops/3"]');await page.waitForSelector('#op-try');
+  await go(page,'#/work/upload/enroll');assert.equal(await page.locator('a[href^="#/work/ops/"]:not(#nav-operations)').count(),0); // 학생 자료 위 바로가기 띠는 없앴다 (피그마 377:20140)
+  await go(page,'#/work/ops/3');await page.waitForSelector('#op-try');
   await tab(8);const report=path.join(tmp,'handoff.xlsx');
   await app.evaluate(({dialog},filePath)=>{dialog.showSaveDialog=async()=>({filePath,canceled:false})},report);
   await page.fill('#op-memo','다음 학기 확인');await page.click('#op-handoff');

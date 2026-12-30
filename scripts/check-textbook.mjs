@@ -109,7 +109,7 @@ try {
   ok(`5: 학생별 수령 확인서 — ${slips.worksheets.length}반, ※ 주문 때 과목과 설명 1명`);
 
   await go(page,'#/work/textbooks/student');
-  const receipt=page.locator('.student-view .book-receipt');
+  const receipt=page.locator('.student-view .book-receipt').first(); // 확인서는 학생 순서대로 이어 붙는다
   await receipt.waitFor();
   assert.deepEqual(await receipt.locator('th').allTextContents(), ['번호','과목','구분','받음']);
   assert.equal(await receipt.locator('.book-check').count(),await receipt.locator('tbody tr').count());
@@ -145,9 +145,19 @@ try {
   assert.equal(fs.readFileSync(pdf).subarray(0,4).toString(),'%PDF');
   assert.equal(await page.locator('#book-pdf').count(),0);
   ok('6: 학생별 확인서, 반별 전체·모든 학생(학년 고르기) 인쇄 미리보기, 개인 PDF 저장');
+  // 휠로 내리면 다음 학생 확인서와 왼쪽 선택이 함께 바뀌고, 반 전체 인쇄는 반 범위로 바로 열린다 (피그마 577:23528)
+  assert.equal(await page.locator('.student-view .book-stack').count(),await page.locator('.student-view aside button').count());
+  const second=await page.locator('.student-view .book-stack').nth(1).getAttribute('data-index');
+  await page.locator('.student-view article').evaluate((a)=>{const p=a.querySelectorAll('.book-stack')[1];a.scrollTop=p.offsetTop-a.offsetTop+2;a.dispatchEvent(new Event('scroll'))});
+  await page.locator(`.student-view aside button[data-index="${second}"][aria-pressed="true"]`).waitFor();
+  await page.click('#books-class');
+  await page.locator('#book-preview .book-scope button[aria-pressed="true"]',{hasText:'반별 전체'}).waitFor();
+  assert.ok(await page.locator('#book-preview section').count()>1);
+  await page.keyboard.press('Escape');
+  ok('6-1: 확인서 이어 보기(휠로 다음 학생 선택), 반 전체 인쇄');
 
   await page.locator('.student-view aside button').nth(1).click();
-  assert.equal(await receipt.locator('.book-note').count(),0);
+  assert.equal(await page.locator(`.student-view .book-stack[data-index="${second}"] .book-note`).count(),0);
   const all=path.join(tmp,'all-slips.xlsx');
   await ctx.app.evaluate(({dialog},filePath)=>{dialog.showSaveDialog=async()=>({filePath,canceled:false})},all);
   await page.click('#books-all');

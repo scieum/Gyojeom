@@ -441,7 +441,10 @@ export async function renderPromote(data, ctx) {
     const grade = data.grade;
     const groups = classes.map((n) => [n, (rows ?? []).filter((r) => r.new_class === n)]).filter(([, g]) => g.length);
     const shown = groups.filter(([n]) => !ui.room || n === ui.room);
-    const body = !rows
+    const reasons = placed ? data.blocked ?? [] : [];
+    // 진급번호를 붙일 수 없는 이유와 고치러 가는 곳 (피그마 576:26177)
+    const blockedBox = `<div class="pm-blocked"><h2>아직 진급번호를 붙일 수 없어요</h2><p>아래 이유를 해결하면 반마다 이름순으로 진급번호를 붙여요.</p><ul>${reasons.map((r) => `<li class="${r.level ?? ''}"><b>${esc(r.label)}${r.count ? ' ' + r.count + '명' : ''}</b>${r.names.length ? `<span>예: ${r.names.map(esc).join(' · ')}</span>` : ''}${r.note ? `<span>${esc(r.note)}</span>` : ''}${r.go ? `<a href="${r.go}">${r.go === '#/promote' ? '반 배정 보기' : r.go === '#/promote/rules' ? '조건 보기' : '성적 보기'}</a>` : ''}</li>`).join('')}</ul></div>`;
+    const body = !rows && reasons.length ? blockedBox : !rows
       ? `<div class="pm-empty">${appearance.art('inspect', 96)}<h2>아직 진급번호를 붙일 수 없어요</h2><p>${placed ? '반 배정에서 미배정·조건 위반 학생을 먼저 해결해 주세요' : '반 배정을 마치면 반마다 이름순으로 진급번호가 붙어요'}</p>${link('#/promote', '반 배정 보기')}</div>`
       : `<div class="pm-tools"><div class="pm-rooms"><button type="button" data-room="0" aria-pressed="${!ui.room}">전체 <span>${rows.length}</span></button>${groups.map(([n, g]) => `<button type="button" data-room="${n}" aria-pressed="${ui.room === n}">${n}반 <span>${g.length}</span></button>`).join('')}</div>
         <span class="pm-hint">${data.applied ? '학생 자료에 넘겼어요 · ' : ''}진급번호는 반마다 이름순으로 매겨요</span></div>
@@ -586,10 +589,15 @@ export async function renderPromote(data, ctx) {
   const allSep = []; // 분리 필요 학생 전체 쌍. 같은 반 쌍(sepPairs)은 따로 센다 (피그마 496:22466)
   for (const s of list) for (const o of s.separate ?? []) if (s.no < o && people.has(o)) { allSep.push([s.no, o]); if (plan[s.no] && plan[s.no] === plan[o]) sepPairs.push([s.no, o]); }
   const clash = new Set(sepPairs.flat());
+  // 운동부·같은 반 희망 점검 (피그마 576:26177): 운동부는 나누기 조건 위반, 같은 반 희망은 다른 반이 된 쌍을 센다
+  const sports = [...new Set((data.rules?.sports ?? []).flat())].filter((x) => people.has(x));
+  const sportBad = sports.filter((x) => list.find((s) => s.no === x)?.problem === '조건 위반');
+  const wish = (data.soft ?? []).filter(([x, y]) => people.has(x) && people.has(y));
+  const wishMiss = wish.filter(([x, y]) => !plan[x] || plan[x] !== plan[y]);
   const limits = data.rules?.limits ?? {};
   const panel = ui.panel;
   const chosen = panel?.kind === 'student' ? people.get(panel.no) : null;
-  const marked = new Set((panel?.kind === 'sep' ? allSep : panel?.kind === 'same' ? sum.matches : []).flat().filter((x) => people.has(x)));
+  const marked = new Set((panel?.kind === 'sep' ? allSep : panel?.kind === 'same' ? sum.matches : panel?.kind === 'wish' ? wish : panel?.kind === 'sport' ? sports.map((x) => [x]) : []).flat().filter((x) => people.has(x)));
   const options = (s) => (s.pinned ? [] : classes.filter((r) => r !== plan[s.no]).map((r) => ({ r, next: board.change(view, plan, { no: s.no, room: r }) })).filter((o) => o.next)
     .map((o) => ({ ...o, from: sum.rooms[o.r - 1], to: board.summary(view, o.next).rooms[o.r - 1] })));
   const row = (s) => `<button type="button" class="pm-st ${chosen?.no === s.no ? 'chosen' : ''} ${ui.subject && s.choices.includes(ui.subject) ? 'pick' : ''} ${marked.has(s.no) ? panel.kind : ''}${marked.has(s.no) && panel.kind === 'sep' && clash.has(s.no) ? ' clash' : ''}" data-no="${esc(s.no)}" draggable="${!s.pinned && !!s.room}">
@@ -639,6 +647,14 @@ export async function renderPromote(data, ctx) {
     side = `<aside class="pm-side"><h2>분리 필요 학생 ${allSep.length}쌍</h2><p class="pm-sub">${sepPairs.length ? `${sepPairs.length}쌍이 같은 반이에요. 한 명을 다른 반으로 옮겨 주세요` : allSep.length ? '모두 다른 반이에요' : '분리 필요 학생이 없어요'}</p>
       ${ordered.map((p) => `<div class="pm-people${clash.has(p[0]) && plan[p[0]] === plan[p[1]] ? ' clash' : ''}">${p.map(person).join('')}</div>`).join('')}${a ? `<h3>${esc(people.get(a).name)}을 옮길 수 있는 반</h3>${moveList(people.get(a))}` : ''}
       <div class="pm-side-foot">${a ? `<button type="button" class="${btn}" data-go="${esc(a)}">옮기러 가기</button>` : `<button type="button" class="${btnGhost}" data-close>닫기</button>`}</div></aside>`;
+  } else if (panel?.kind === 'sport') {
+    side = `<aside class="pm-side"><h2>운동부 ${sports.length}명</h2><p class="pm-sub">${sportBad.length ? `${sportBad.length}명이 운동부 나누기 조건에 맞지 않아요` : sports.length ? '운동부 조건에 맞게 나눴어요' : '조건에서 운동부를 넣으면 반마다 나눠요'}</p>
+      ${sports.map((x) => `<div class="pm-people${sportBad.includes(x) ? ' clash' : ''}">${person(x)}</div>`).join('')}
+      <div class="pm-side-foot">${sportBad[0] ? `<button type="button" class="${btn}" data-go="${esc(sportBad[0])}">옮기러 가기</button>` : `<button type="button" class="${btnGhost}" data-close>닫기</button>`}</div></aside>`;
+  } else if (panel?.kind === 'wish') {
+    side = `<aside class="pm-side"><h2>같은 반 희망 ${wish.length}쌍</h2><p class="pm-sub">${wishMiss.length ? `${wishMiss.length}쌍이 다른 반이에요. 꼭 지킬 조건은 아니에요` : wish.length ? '모두 같은 반이에요' : '조건에서 같은 반 희망을 넣을 수 있어요'}</p>
+      ${[...wishMiss, ...wish.filter((p) => !wishMiss.includes(p))].map((p) => `<div class="pm-people">${p.map(person).join('')}</div>`).join('')}
+      <div class="pm-side-foot">${wishMiss[0] ? `<button type="button" class="${btn}" data-go="${esc(wishMiss[0][1])}">옮기러 가기</button>` : `<button type="button" class="${btnGhost}" data-close>닫기</button>`}</div></aside>`;
   } else if (panel?.kind === 'same') {
     const m = sum.matches[0];
     side = `<aside class="pm-side"><h2>같은 이름 ${sum.matches.length}쌍</h2><p class="pm-sub">${m ? '이름이 같은 학생이 한 반에 있어요' : '한 반에 이름이 같은 학생이 없어요'}</p>
@@ -648,7 +664,7 @@ export async function renderPromote(data, ctx) {
   const gap = Math.max(0, ...sum.rooms.map((r) => Math.abs(r.male - r.female)));
   const swapped = ui.undo ? list.filter((s) => ui.undo[s.no] !== plan[s.no]).length : 0;
   const banner = ui.undo && action === 'balance' ? `<div class="pm-done"><p class="pm-banner ok">남녀를 반마다 ${gap}명 차이 안으로 나눴어요${swapped ? ` · 성적이 비슷한 학생 ${Math.ceil(swapped / 2)}쌍을 바꿨어요` : ''}</p><button type="button" id="undo-balance" class="pm-soft">되돌리기</button></div>` : '';
-  page(`<button type="button" id="pm-sep" class="pm-flag ${sepPairs.length ? 'bad' : 'ok'}" aria-pressed="${panel?.kind === 'sep'}" title="${sepPairs.length ? `${sepPairs.length}쌍이 같은 반이에요` : '모두 다른 반이에요'}">분리 필요 학생 ${allSep.length}쌍</button><button type="button" id="pm-same" class="pm-flag ${sum.matches.length ? 'warn' : 'ok'}" aria-pressed="${panel?.kind === 'same'}">같은 이름 ${sum.matches.length}쌍</button>`,
+  page(`<button type="button" id="pm-sep" class="pm-flag ${sepPairs.length ? 'bad' : 'ok'}" aria-pressed="${panel?.kind === 'sep'}" title="${sepPairs.length ? `${sepPairs.length}쌍이 같은 반이에요` : '모두 다른 반이에요'}">분리 필요 학생 ${allSep.length}쌍</button><button type="button" id="pm-same" class="pm-flag ${sum.matches.length ? 'warn' : 'ok'}" aria-pressed="${panel?.kind === 'same'}">같은 이름 ${sum.matches.length}쌍</button><button type="button" id="pm-sport" class="pm-flag ${sportBad.length ? 'bad' : 'ok'}" aria-pressed="${panel?.kind === 'sport'}">운동부 ${sports.length}명</button><button type="button" id="pm-wish" class="pm-flag ${wishMiss.length ? 'warn' : 'ok'}" aria-pressed="${panel?.kind === 'wish'}">같은 반 희망 ${wish.length - wishMiss.length}/${wish.length}쌍</button>`,
     button('balance', '남녀 고르게 나누기') + button('assign', '자동 배정', !panel),
     `${cond(data.rules, classes.length, `<button type="button" id="pm-expand" class="pm-chev ${ui.expanded ? 'up' : ''}" aria-label="과목별 학생 보기" aria-expanded="${ui.expanded}"></button>`,
       `<input id="pm-find" type="search" class="pm-find" placeholder="학생 찾기" aria-label="학생 이름 또는 학번 찾기" value="${esc(ui.find)}"><span id="pm-find-hint" class="pm-find-hint" aria-live="polite"></span>`)}
@@ -659,6 +675,8 @@ export async function renderPromote(data, ctx) {
   if (marked.size) app.querySelector(`.pm-st.${panel.kind}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   $('pm-sep').addEventListener('click', () => open(panel?.kind === 'sep' ? null : { kind: 'sep' }));
   $('pm-same').addEventListener('click', () => open(panel?.kind === 'same' ? null : { kind: 'same' }));
+  $('pm-sport').addEventListener('click', () => open(panel?.kind === 'sport' ? null : { kind: 'sport' }));
+  $('pm-wish').addEventListener('click', () => open(panel?.kind === 'wish' ? null : { kind: 'wish' }));
   $('pm-expand').addEventListener('click', () => { ui.expanded = !ui.expanded; if (!ui.expanded) ui.subject = ''; open(panel); });
   // 학생 찾기: 다시 그리지 않고 칸만 표시해 입력 중 글자가 끊기지 않게 한다 (피그마 528:22653)
   const find = () => {

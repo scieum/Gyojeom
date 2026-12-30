@@ -53,7 +53,7 @@ export async function saveReceipt(title,item){
 }
 
 // 인쇄 범위: 선택 학생 · 반별 전체(반 고르기) · 모든 학생(학년 고르기) (피그마 483:22397, 483:22432)
-export function preview(v,student,esc,tb){
+export function preview(v,student,esc,tb,scope0=0){
   const box=document.createElement('dialog');
   box.id='book-preview';
   box.innerHTML='<header>인쇄 미리보기 · A4<span class="book-scope" role="group" aria-label="인쇄 범위"><button aria-pressed="true">선택 학생</button><button aria-pressed="false">반별 전체</button><button aria-pressed="false">모든 학생</button></span><select hidden></select><output></output><button>닫기</button><button>인쇄</button></header><main></main>';
@@ -110,5 +110,5 @@ export function preview(v,student,esc,tb){
   box.querySelector('header>button:last-child').onclick=()=>window.print();
   box.onclose=()=>box.remove();
   box.showModal();
-  draw();
+  if(scope0)tabs[scope0].click();else draw();
 }

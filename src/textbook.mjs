@@ -8,7 +8,7 @@ export async function openTextbook(ctx, hash) {
   if (location.hash !== hash) return;
   const seg = (items, on, attr) => `<span class="inline-flex gap-0.5 rounded-lg bg-[#f3f3f3] p-[3px]">${items.map(([value, label]) =>
     `<button type="button" ${attr}="${esc(value)}" aria-pressed="${value === on}" class="h-6 rounded-md px-2.5 text-[12px] ${value === on ? 'bg-white font-semibold' : 'text-[#707070]'}">${label}</button>`).join('')}</span>`;
-  const empty = (title, sub, link) => `<div class="gyo-empty">${appearance.art('inspect', 120)}<h2>${title}</h2><p>${sub}</p>${link ? `<div class="gyo-empty-act"><a href="${link[0]}" class="${btn}">${link[1]}</a></div>` : ''}</div>`;
+  const empty = (title, sub, link) => `<div class="gyo-empty">${appearance.art('inspect', 120)}<h2>${title}</h2><p>${sub}</p>${link ? `<div class="gyo-empty-act">${Array.isArray(link) ? `<a href="${link[0]}" class="${btn}">${link[1]}</a>` : link}</div>` : ''}</div>`;
   const page = (body, action = '', full = false) => { app.innerHTML = `<section class="${full ? 'gyo-full' : ''}">${workHeader('교과서', { action })}${body}</section>`; };
   const msg = (text) => ui.saved(text); // 오른쪽 아래 알림 (interaction.js)
 
@@ -119,8 +119,8 @@ export async function openTextbook(ctx, hash) {
   };
   const when = (at) => { const d = new Date(at); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
   if (!v.base) {
-    page(`<div class="gyo-panel">${empty('아직 교과서 주문 기준을 정하지 않았어요', '교과서를 주문한 때의 수강신청을 기준으로 정해 두면, 그 뒤 선택을 바꾼 학생도 주문 때 과목으로 받게 할 수 있어요.')}</div>`,
-      `<button type="button" id="textbook-base" class="${btn}">주문 기준 정하기</button>`);
+    // 단추는 안내 바로 아래, 긴 설명은 두 줄 (피그마 577:23394)
+    page(`<div class="gyo-panel">${empty('아직 교과서 주문 기준을 정하지 않았어요', '교과서를 주문한 때의 수강신청을 기준으로 정해 두면,<br>그 뒤 선택을 바꾼 학생도 주문 때 과목으로 받게 할 수 있어요.', `<button type="button" id="textbook-base" class="${btn}">주문 기준 정하기</button>`)}</div>`);
   } else {
     page(`<div class="gyo-panel">
       <div id="textbook-base-note" class="mb-4 flex items-center gap-2 rounded-lg bg-[#edf2ff] px-4 py-2.5"><span class="h-2 w-2 shrink-0 rounded-full bg-[#4c6ef5]" aria-hidden="true"></span>
