@@ -1,7 +1,7 @@
 const columns=[
   ['업무','현재 상태','바로가기'],['대상','변경 내용','후속 업무'],['구분','내용','상세'],
   ['희망 분반','변경 영향','적용'],['구분','처리 내용','후속 업무'],['대상','대조 결과','확인 사항'],
-  [],['항목','현재 상태','바로가기'],['항목','내용','확인 사항']
+  [],['항목','현재 상태','바로가기'],['항목','내용','확인 사항'],['교실','근거','필요 수']
 ];
 const groups={
   1:[['changed','save']],2:[['search','student']],3:[['search','student'],['options','try'],['undo']],
@@ -12,10 +12,10 @@ const names={changed:'마지막 저장 이후',search:'학생 찾기',student:'�
 export function arrange(host,tab,el){
   const fields=el('tools').querySelector('.tools');
   if(!fields)return;
-  const action=({2:'pdf',5:'result',7:'report',8:'handoff'})[tab];
+  const action=({2:'pdf',5:'result',7:'report',8:'handoff',9:'desks'})[tab];
   if(action&&el(action)){
     const node=el(action);
-    node.textContent=({2:'PDF 저장',5:'결과 엑셀 저장',7:'PDF 저장',8:'엑셀 저장'})[tab];
+    node.textContent=({2:'PDF 저장',5:'결과 엑셀 저장',7:'PDF 저장',8:'엑셀 저장',9:'엑셀 저장'})[tab];
     el('export').replaceWith(node);
   }
   const lines=[];

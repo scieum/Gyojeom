@@ -1,7 +1,7 @@
 import {arrange,tableHTML} from './operations-layout.mjs';
 import {topbar,comparison} from './operations-comparison.mjs';
 import {studentCells} from './timetable-extra.mjs';
-const tabs=['종합 점검','변경 자료','학생 조회','수강 변경','학적 변동','나이스 대조','폐강·증설','교사 부담','인수인계'];
+const tabs=['종합 점검','변경 자료','학생 조회','수강 변경','학적 변동','나이스 대조','폐강·증설','교사 부담','인수인계','책걸상'];
 const types=['전입','전출','학급 변경','복학','위탁교육'];
 const sum=list=>list.reduce((a,b)=>a+b,0);
 export function workload(v,staff){
@@ -51,7 +51,7 @@ export async function mount(host,d,escape,refresh,confirmBox,initial={}){
   const tools=(html,hint='')=>{el('tools').innerHTML=(html?'<div class="tools">'+html+'</div>':'')+(hint?'<p>'+esc(hint)+'</p>':'');arrange(host,tab,el)};
   const output=async(title,format='pdf',extra=[])=>{
     const data=rows.map(row=>row.map(c=>c?.title??c));
-    const res=await api.studentOutput({title,format,rows:tab===7&&data[0]?.length>3?data:[['항목','내용','확인 사항'],...data,...extra]});
+    const res=await api.studentOutput({title,format,rows:tab===7&&data[0]?.length>3?data:[tab===9?['교실','근거','필요 수']:['항목','내용','확인 사항'],...data,...extra]});
     if(!res.canceled)message(res.error||'저장했어요.');
   };
   const checks=()=>{
@@ -266,6 +266,15 @@ export async function mount(host,d,escape,refresh,confirmBox,initial={}){
         ...[1,2].flatMap(t=>workload(times[t],[]).map(r=>[t+'학기 교사',r.name,r.hours+'시수']))]);
       on('changes',()=>go(1));on('records',()=>go(4));
       on('handoff',()=>output(d.title+' 인수인계','xlsx',[['전달 사항',val('memo'),'']]));
+    }
+    if(tab===9){
+      // 책걸상 필요 수 (피그마 578:23691, lib/desks.js)
+      const k=x.desks;
+      tools(button('desks','엑셀 저장'),'일반 교실은 반 인원과 그 학년 이동반 분반 중 큰 수, 특별실은 그 실을 쓰는 분반 중 가장 큰 수예요.');
+      const list=[...k.classes.map(c=>[c.name,'반 '+c.students+'명'+(c.mobile?' · 이동반 최대 '+c.mobile+'명':''),c.need+'개']),
+        ...k.rooms.map(r=>[r.name+(r.count>1?' ('+r.count+'실)':''),r.uses.join(' · ')||'쓰는 과목 없음 · 시간표 조건에서 과목별 특별실을 정해요',r.need?r.need+'개'+(r.count>1?' × '+r.count+'실':''):'–'])];
+      paint(list.length?[...list,['합계','일반 교실 '+k.classes.length+'실 · 특별실 '+k.rooms.reduce((a,r)=>a+r.count,0)+'실',k.total+'개']]:[['책걸상','학생 자료와 학급 수를 먼저 확인하세요','']]);
+      on('desks',()=>output(d.title+' 책걸상 필요 수','xlsx'));
     }
   }
   host.textContent='운영 자료를 확인하고 있어요.';

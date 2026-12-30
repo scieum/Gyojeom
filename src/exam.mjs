@@ -46,7 +46,7 @@ function initPlanner({data,$,esc,button,readRooms,addDate,refresh,dayList,times,
   let selected=null;
   let clashAt=null,fix=0; // 누른 겹침 칸('날짜/교시')과 고른 고치는 방법 (피그마 164:12210)
   const byKey=new Map(subjects.map(c=>[c.key,c]));
-  const {grade,classes,specialRooms={}}=data;
+  const {grade,classes,specialRooms={},desks={}}=data; // desks: 고사실 이름별 책걸상 수 (lib/desks.js, 피그마 578:23491)
   const names=Array.from({length:classes||0},(_,i)=>`${grade}-${i+1}`);
   const special=Object.entries(specialRooms).flatMap(([name,n])=>Array.from({length:n},(_,i)=>n===1?name:name+' '+(i+1)));
   $('ex-source').innerHTML=[names,special].map((list,i)=>`<option value="${i}" ${list.length?'':'disabled'}>${i?'시간표 특별실':grade+'학년 교실'} · ${list.length}실</option>`).join('');
@@ -78,36 +78,42 @@ function initPlanner({data,$,esc,button,readRooms,addDate,refresh,dayList,times,
     counts();
   };
   function bulk(importing){
-    const grid=$('ex-use-grid').checked;
-    const inputs=grid?[$('ex-width'),$('ex-height')]:[$('ex-cap')];
+    const byDesk=$('ex-use-desks')?.checked;
+    const grid=!byDesk&&$('ex-use-grid').checked;
+    const inputs=byDesk?[]:grid?[$('ex-width'),$('ex-height')]:[$('ex-cap')];
     if(!inputs.every(el=>el.reportValidity()))return;
-    const size=inputs.map(el=>el.value).join(' × ');
+    const fixed=inputs.map(el=>el.value).join(' × ');
+    const sizeOf=name=>byDesk?desks[name.trim()]:fixed; // 책걸상 수를 모르는 실은 비운다
     const area=$('room'+document.querySelector('input[name="ex-kind"]:checked').value);
     const list=$('ex-source').value==='0'?names:special;
     const existing=new Set(readRooms().map(r=>r.name));
     if(importing){
-      const chosen=list.filter((name,i)=>$('ex-pick').children[i].firstChild.checked&&!existing.has(name));
-      if(!chosen.length){$('ex-feedback').textContent='새로 더할 실을 선택하세요. 이미 등록한 실은 제외합니다.';return;}
-      area.value=[area.value.trim(),...chosen.map(n=>n+', '+size)].filter(Boolean).join('\n');
-      $('ex-feedback').textContent=chosen.length+'실을 더했어요. 실 목록을 저장하세요.';
+      const picked=list.filter((name,i)=>$('ex-pick').children[i].firstChild.checked&&!existing.has(name));
+      const chosen=picked.filter(n=>sizeOf(n)),unknown=picked.filter(n=>!sizeOf(n));
+      if(!chosen.length){$('ex-feedback').textContent=unknown.length?'고른 실의 책걸상 수를 몰라요. 운영 관리 › 책걸상을 확인하세요.':'새로 더할 실을 선택하세요. 이미 등록한 실은 제외합니다.';return;}
+      area.value=[area.value.trim(),...chosen.map(n=>n+', '+sizeOf(n))].filter(Boolean).join('\n');
+      $('ex-feedback').textContent=chosen.length+'실을 더했어요.'+(unknown.length?' 책걸상 수를 모르는 '+unknown.join(', ')+'은 뺐어요.':'')+' 실 목록을 저장하세요.';
       $('ex-room-lists').open=true; // 더한 실을 바로 보게
     }else{
       // 이름과 위치는 두고 크기만 바꾼다
-      area.value=area.value.split('\n').filter(l=>l.trim()).map(l=>{const [n,,...rest]=l.split(',');return [n.trim(),size,...rest.map(x=>x.trim())].join(', ');}).join('\n');
+      area.value=area.value.split('\n').filter(l=>l.trim()).map(l=>{const [n,old,...rest]=l.split(',');return [n.trim(),sizeOf(n)||old.trim(),...rest.map(x=>x.trim())].join(', ');}).join('\n');
       $('ex-feedback').textContent=area.value?'정원을 변경했어요. 실 목록을 저장하세요.':'변경할 실이 없어요.';
     }
     refresh();
     counts();
   }
   function updateSize(){
-    const grid=$('ex-use-grid').checked;
-    $('ex-cap-label').hidden=grid;
+    const byDesk=$('ex-use-desks')?.checked,grid=!byDesk&&$('ex-use-grid').checked;
+    const list=$('ex-source').value==='0'?names:special;
+    $('ex-cap-label').hidden=grid||byDesk;
     $('ex-grid-in').hidden=!grid;
-    $('ex-cap').disabled=grid;
+    $('ex-cap').disabled=grid||byDesk;
     $('ex-width').disabled=$('ex-height').disabled=!grid;
-    $('ex-size').textContent=grid?(+$('ex-width').value * +$('ex-height').value)+'석':'';
+    $('ex-size').classList.toggle('ex-gray',!!byDesk);
+    $('ex-size').textContent=byDesk?'교실마다 책걸상 수로 채워요 · '+list.slice(0,3).map(n=>n+' '+(desks[n]?desks[n]+'석':'모름')).join(' · ')+(list.length>3?' · …':''):grid?(+$('ex-width').value * +$('ex-height').value)+'석':'';
   }
-  for(const id of ['ex-use-grid','ex-use-cap','ex-width','ex-height'])$(id).addEventListener('input',updateSize);
+  for(const id of ['ex-use-grid','ex-use-cap','ex-use-desks','ex-width','ex-height'])$(id).addEventListener('input',updateSize);
+  $('ex-source').addEventListener('change',updateSize);
   updateSize();
   $('ex-import').onclick=()=>bulk(true);
   $('ex-bulk').onclick=()=>bulk(false);
@@ -355,7 +361,7 @@ export function renderExam(data,opts) {
           <div class="ex-field"><span>교실</span><select id="ex-source" aria-label="불러올 교실"></select><button type="button" id="ex-toggle" class="ex-link">전체 해제</button></div>
           <div class="ex-field"><span></span><div id="ex-pick" role="group" aria-label="불러올 교실 고르기"></div></div>
           <div class="ex-field"><span>용도</span><div class="ex-seg" role="radiogroup" aria-label="용도">${kinds.slice(0,2).map((k,i)=>`<label><input type="radio" name="ex-kind" id="ex-kind-${i}" value="${i}" ${i?'':'checked'}>${k}</label>`).join('')}</div></div>
-          <div class="ex-field"><span>자리</span><div class="ex-seg" role="radiogroup" aria-label="자리 세는 법"><label><input type="radio" name="ex-grid" id="ex-use-grid" checked>책상 배치</label><label><input type="radio" name="ex-grid" id="ex-use-cap">정원만</label></div>
+          <div class="ex-field"><span>자리</span><div class="ex-seg" role="radiogroup" aria-label="자리 세는 법"><label><input type="radio" name="ex-grid" id="ex-use-grid" checked>책상 배치</label><label><input type="radio" name="ex-grid" id="ex-use-cap">정원만</label><label${Object.keys(data.desks??{}).length?'':' title="운영 관리 › 책걸상에서 셀 학생·분반 자료가 없어요"'}><input type="radio" name="ex-grid" id="ex-use-desks" ${Object.keys(data.desks??{}).length?'':'disabled'}>책걸상 수</label></div>
             <span id="ex-grid-in" class="ex-gray"><input type="number" id="ex-width" value="4" min="1" max="12" required aria-label="가로 열 수" title="가로 열 수">×<input type="number" id="ex-height" value="7" min="1" max="99" required aria-label="세로 행 수" title="세로 행 수"></span>
             <label id="ex-cap-label" class="ex-gray">정원 <input type="number" id="ex-cap" value="25" min="1" max="999" required> 명</label><strong id="ex-size"></strong></div>
           <div class="ex-act"><button type="button" id="ex-bulk" class="ex-link" title="고른 용도 목록에 있는 실의 자리를 모두 이 값으로 바꿔요">자리 일괄 바꾸기</button>${button('ex-import','고른 실 더하기',true).replace('<button','<button title="이미 넣은 실은 빼고 더해요"')}</div>

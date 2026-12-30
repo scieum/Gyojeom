@@ -56,11 +56,15 @@ handle('work:operations',async(event,file,op={})=>{
       exams.push({term,round,stale:result.stale,schedules:result.schedules,staff:result.stale?[]:p.staff?.rows??[]});
     }
     const tf=require('./lib/timetable-file'),others=[1,2,3].filter(g=>g!==doc.work.grade).map(g=>{try{return tf.readGrade(path.dirname(file),doc.work.school_year,g)}catch{return null}});
+    // 책걸상: 같은 학년도 모든 학년 작업과 시간표 특별실로 센다 (lib/desks.js)
+    const docs={[doc.work.grade]:doc};[1,2,3].filter(g=>g!==doc.work.grade).forEach((g,i)=>{if(others[i])docs[g]=others[i]});
+    let yearData=null;try{yearData=tf.openYear(path.dirname(file),doc.work.school_year)}catch{}
+    const deskInfo=require('./lib/desks').desks({docs,year:yearData,classCounts:schoolInfo.readSchool(schoolPath())?.classes??[]});
     const jointSet=joint.jointKeys(doc),names=new Map(d.subject.map(s=>[s.id,s.name]));
     const revision=operations.revision(doc);
     return {revision,last:doc.courseChange&&{...doc.courseChange,undo:doc.courseChange.after===revision},subjects:d.subject.map(s=>({...s,required:!doc.subject.some(z=>z.id===s.id),credit:subjects.find(x=>x.name===s.name)?.credit??s.credit})),
       sections:d.section,assign:d.assignment,enrollment:d.enrollment.map(e=>({...e,joint:jointSet.has(joint.keyOf(e.student_no,names.get(e.subject_id)))})),changes:operations.changes(doc),
-      records:doc.operations??[],staff:operations.staff(doc,others),log:doc.move_log??[],books:require('./lib/textbook').textbookView(doc,cur),exams};
+      records:doc.operations??[],staff:operations.staff(doc,others),desks:deskInfo,log:doc.move_log??[],books:require('./lib/textbook').textbookView(doc,cur),exams};
   }catch(e){return {error:e.message}}
 });
 

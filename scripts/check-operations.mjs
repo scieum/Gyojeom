@@ -91,6 +91,8 @@ try{
   await page.getByText('저장했어요.',{exact:true}).first().waitFor();
   const wb=new excel.Workbook();await wb.xlsx.readFile(report);
   assert.equal(wb.worksheets[0].lastRow.getCell(2).value,'다음 학기 확인');
+  await tab(9);assert.match(await page.innerText('#op-list'),/3-1\s+반 \d+명[\s\S]*합계/); // 책걸상 (피그마 578:23691)
+  await panel.screenshot({path:path.join(tmp,'desks.png')});
   await go(page,'#/work/confirm');await page.click('#confirm-run');await page.waitForSelector('#confirm-done');
   await go(page,'#/work/export');await page.click('#x-neis');await queue([tmp]);await page.click('#neis-save');
   await page.waitForSelector('#neis-checklist');
@@ -108,6 +110,6 @@ try{
   assert.notEqual(changed.folder,old.folder);
   assert.equal(fs.readdirSync(changed.folder).length,3);
   assert.equal(changed.done.length,old.files.length-2);
-  assert.deepEqual(errors,[]);console.log('운영 관리 9개 탭과 변경분 저장 확인');
+  assert.deepEqual(errors,[]);console.log('운영 관리 10개 업무와 변경분 저장 확인');
 }catch(e){console.error(errors,(await page.locator('#operations').innerText({timeout:1000}).catch(()=>'' )).slice(-420));throw e}
 finally{await app.close()}

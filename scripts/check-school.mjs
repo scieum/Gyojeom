@@ -187,6 +187,14 @@ try {
   await page.fill('#ex-cap','28');
   await page.click('#ex-bulk');
   assert.match(await page.inputValue('#room0'),/2-8, 28/);
+  // 책걸상 수로: 교실마다 그 반 책걸상 수(lib/desks.js)로 바꾼다 (피그마 578:23491)
+  await page.check('#ex-use-desks');
+  const firstDesk=(await page.innerText('#ex-size')).match(/2-1 (\d+)석/);
+  assert.ok(firstDesk,'책걸상 수 안내');
+  await page.click('#ex-bulk');
+  assert.match(await page.inputValue('#room0'),new RegExp('^2-1, '+firstDesk[1]+'$','m'));
+  assert.ok((await page.inputValue('#room0')).split('\n').every(l=>/^2-\d, [1-9]\d*$/.test(l)));
+  await page.check('#ex-use-cap');
   await page.selectOption('#ex-source','1');
   await page.check('#ex-kind-1');
   await page.click('#ex-import');
