@@ -168,7 +168,9 @@
 .pm-st small { grid-column: 1 / -1; color: #adadad; font-size: 12px; }
 .pm-st:hover { background: #f7f7f7; }
 .pm-st.chosen, .pm-st.pick { background: #edf2ff; }
-.pm-st.sep { background: #ffeaea; }
+.pm-st.sep { background: #fff0f0; }
+.pm-st.sep.clash { background: #ffd8d8; box-shadow: inset 0 0 0 1px #e03131; }
+.pm-people.clash .pm-person { border-color: #e03131; background: #fff0f0; }
 .pm-st.same { background: #fff6e0; }
 .pm-more { padding: 6px 8px 2px; color: #707070; font-size: 12px; }
 .pm-board.dragging .pm-room.off { opacity: .4; }

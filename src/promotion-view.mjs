@@ -581,14 +581,16 @@ export async function renderPromote(data, ctx) {
   const view = { classes, soft: data.soft ?? [], list: list.map((s) => ({ ...s, given: board.given(s.name) })) };
   const sum = board.summary(view, plan);
   const sepPairs = [];
-  for (const s of list) for (const o of s.separate ?? []) if (s.no < o && plan[s.no] && plan[s.no] === plan[o]) sepPairs.push([s.no, o]);
+  const allSep = []; // 분리 필요 학생 전체 쌍. 같은 반 쌍(sepPairs)은 따로 센다 (피그마 496:22466)
+  for (const s of list) for (const o of s.separate ?? []) if (s.no < o && people.has(o)) { allSep.push([s.no, o]); if (plan[s.no] && plan[s.no] === plan[o]) sepPairs.push([s.no, o]); }
+  const clash = new Set(sepPairs.flat());
   const limits = data.rules?.limits ?? {};
   const panel = ui.panel;
   const chosen = panel?.kind === 'student' ? people.get(panel.no) : null;
-  const marked = new Set((panel?.kind === 'sep' ? sepPairs : panel?.kind === 'same' ? sum.matches : []).flat().filter((x) => people.has(x)));
+  const marked = new Set((panel?.kind === 'sep' ? allSep : panel?.kind === 'same' ? sum.matches : []).flat().filter((x) => people.has(x)));
   const options = (s) => (s.pinned ? [] : classes.filter((r) => r !== plan[s.no]).map((r) => ({ r, next: board.change(view, plan, { no: s.no, room: r }) })).filter((o) => o.next)
     .map((o) => ({ ...o, from: sum.rooms[o.r - 1], to: board.summary(view, o.next).rooms[o.r - 1] })));
-  const row = (s) => `<button type="button" class="pm-st ${chosen?.no === s.no ? 'chosen' : ''} ${ui.subject && s.choices.includes(ui.subject) ? 'pick' : ''} ${marked.has(s.no) ? panel.kind : ''}" data-no="${esc(s.no)}" draggable="${!s.pinned && !!s.room}">
+  const row = (s) => `<button type="button" class="pm-st ${chosen?.no === s.no ? 'chosen' : ''} ${ui.subject && s.choices.includes(ui.subject) ? 'pick' : ''} ${marked.has(s.no) ? panel.kind : ''}${marked.has(s.no) && panel.kind === 'sep' && clash.has(s.no) ? ' clash' : ''}" data-no="${esc(s.no)}" draggable="${!s.pinned && !!s.room}">
     <span>${dot(s.gender)}${esc(s.name)}</span><span class="g">${f1(s.grade)}</span><small>${esc(s.no)}</small></button>`;
   const card = (n) => {
     const members = list.filter((s) => (plan[s.no] ?? 0) === n).sort((a, b) => (a.grade ?? 10) - (b.grade ?? 10) || a.name.localeCompare(b.name, 'ko'));
@@ -625,8 +627,9 @@ export async function renderPromote(data, ctx) {
       <div class="pm-side-foot"><button type="button" id="pm-detail" class="${btnGhost}">성적 자세히 보기</button>${target ? `<button type="button" id="move-go" class="${btn}" data-room="${target.r}">${target.r}반으로 옮기기</button>` : ''}</div></aside>`;
   } else if (panel?.kind === 'sep') {
     const [a] = sepPairs[0] ?? [];
-    side = `<aside class="pm-side"><h2>분리 필요 학생 ${sepPairs.length}쌍</h2><p class="pm-sub">${sepPairs.length ? '같은 반이 되면 안 되는 두 학생이 같은 반이에요' : '분리 필요 학생이 모두 다른 반이에요'}</p>
-      ${sepPairs.map((p) => `<div class="pm-people">${p.map(person).join('')}</div>`).join('')}${a ? `<h3>${esc(people.get(a).name)}을 옮길 수 있는 반</h3>${moveList(people.get(a))}` : ''}
+    const ordered = [...sepPairs, ...allSep.filter((p) => !sepPairs.some((q) => q[0] === p[0] && q[1] === p[1]))];
+    side = `<aside class="pm-side"><h2>분리 필요 학생 ${allSep.length}쌍</h2><p class="pm-sub">${sepPairs.length ? `${sepPairs.length}쌍이 같은 반이에요. 한 명을 다른 반으로 옮겨 주세요` : allSep.length ? '모두 다른 반이에요' : '분리 필요 학생이 없어요'}</p>
+      ${ordered.map((p) => `<div class="pm-people${clash.has(p[0]) && plan[p[0]] === plan[p[1]] ? ' clash' : ''}">${p.map(person).join('')}</div>`).join('')}${a ? `<h3>${esc(people.get(a).name)}을 옮길 수 있는 반</h3>${moveList(people.get(a))}` : ''}
       <div class="pm-side-foot">${a ? `<button type="button" class="${btn}" data-go="${esc(a)}">옮기러 가기</button>` : `<button type="button" class="${btnGhost}" data-close>닫기</button>`}</div></aside>`;
   } else if (panel?.kind === 'same') {
     const m = sum.matches[0];
@@ -637,7 +640,7 @@ export async function renderPromote(data, ctx) {
   const gap = Math.max(0, ...sum.rooms.map((r) => Math.abs(r.male - r.female)));
   const swapped = ui.undo ? list.filter((s) => ui.undo[s.no] !== plan[s.no]).length : 0;
   const banner = ui.undo && action === 'balance' ? `<div class="pm-done"><p class="pm-banner ok">남녀를 반마다 ${gap}명 차이 안으로 나눴어요${swapped ? ` · 성적이 비슷한 학생 ${Math.ceil(swapped / 2)}쌍을 바꿨어요` : ''}</p><button type="button" id="undo-balance" class="pm-soft">되돌리기</button></div>` : '';
-  page(`<button type="button" id="pm-sep" class="pm-flag ${sepPairs.length ? 'bad' : 'ok'}" aria-pressed="${panel?.kind === 'sep'}">분리 필요 학생 ${sepPairs.length}쌍</button><button type="button" id="pm-same" class="pm-flag ${sum.matches.length ? 'warn' : 'ok'}" aria-pressed="${panel?.kind === 'same'}">같은 이름 ${sum.matches.length}쌍</button>`,
+  page(`<button type="button" id="pm-sep" class="pm-flag ${sepPairs.length ? 'bad' : 'ok'}" aria-pressed="${panel?.kind === 'sep'}" title="${sepPairs.length ? `${sepPairs.length}쌍이 같은 반이에요` : '모두 다른 반이에요'}">분리 필요 학생 ${allSep.length}쌍</button><button type="button" id="pm-same" class="pm-flag ${sum.matches.length ? 'warn' : 'ok'}" aria-pressed="${panel?.kind === 'same'}">같은 이름 ${sum.matches.length}쌍</button>`,
     button('balance', '남녀 고르게 나누기') + button('assign', '자동 배정', !panel),
     `${cond(data.rules, classes.length, `<button type="button" id="pm-expand" class="pm-chev ${ui.expanded ? 'up' : ''}" aria-label="과목별 학생 보기" aria-expanded="${ui.expanded}"></button>`)}
     ${ui.expanded ? `<div class="pm-pills"><span>과목을 누르면 고른 학생이 보여요</span>${data.subjects.map((c) => `<button type="button" data-subject="${esc(c.key)}" aria-pressed="${ui.subject === c.key}">${esc(c.name)} <span>${c.count}</span></button>`).join('')}</div>` : ''}

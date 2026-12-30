@@ -31,6 +31,16 @@ try{
   await page.click('#pm-same');
   await page.waitForSelector('#pm-same[aria-pressed="false"]');
   assert.equal(await page.locator('.pm-st.same').count(),0);
+  // 분리 필요 단추: 같은 반이 아니어도 분리 필요 학생을 모두 음영으로 표시하고 오른쪽에 쌍을 모두 보여 준다 (피그마 496:22466)
+  await page.click('#pm-sep');
+  await page.waitForSelector('#pm-sep[aria-pressed="true"]');
+  for(const no of ['20101','20201'])assert.ok(await page.locator(`.pm-st.sep[data-no="${no}"]`).isVisible(),no);
+  const sepPairs=await page.locator('.pm-side .pm-people').count();
+  assert.ok(sepPairs>=1);
+  assert.match(await page.innerText('.pm-side h2'),new RegExp('분리 필요 학생 '+sepPairs+'쌍'));
+  assert.equal(await page.locator('.pm-st.sep').count(),new Set(await page.locator('.pm-side .pm-person span').allTextContents()).size);
+  await page.screenshot({path:path.join(tmp,'separate.png')});
+  await page.click('#pm-sep');
   await page.evaluate(()=>{location.hash='#/promote/rules';}); // 진급반 조건 탭
   await page.waitForSelector('#pm-rules');
   await page.click('#assign');
