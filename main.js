@@ -246,6 +246,15 @@ handle('flow:run',async (event,file,term,op)=>{
   try{return await flowStore.execute(event.sender,file,term,op,min,cur)}
   catch(e){if(e.code||e instanceof TypeError)throw e;return {error:e.message}}
 });
+// S85 학생별 과목 타임표: 작업표가 보여 주는 편성(모의안이 있으면 모의안)을 학생과목선택내역 모양으로 저장
+handle('flow:sheet',async (event,file,term)=>{
+  const doc=flowStore.current(file,term);
+  const pick=await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender),{title:'학생별 과목 타임표 저장',
+    defaultPath:path.join(path.dirname(file),`${doc.work.school_year}학년도 ${doc.work.grade}학년 학생별 과목 타임표${term==='all'?'':' '+term+'학기'}.xlsx`),filters:[{name:'엑셀',extensions:['xlsx']}]});
+  if(pick.canceled||!pick.filePath)return {canceled:true};
+  try{await require('./lib/time-sheet').workbook(doc).xlsx.writeFile(pick.filePath);return {ok:true,path:pick.filePath}}
+  catch(e){return {error:e.code?fileMessage(e):e.message}}
+});
 handle('blocks:status',(e,stop)=>jobs.status(e.sender,stop));
 handle('blocks:extra',(_,file,group,n)=>{
  const doc=w.readDoc(file);w.assertEditable(doc);
@@ -911,6 +920,8 @@ function semesterPlans(doc, workFile, sem, weekly, enforceBase, annual=false, ed
     const first = shared.update && mobile.view.partner(doc, shared.update.mobile);
     // 다른 학기 음악·미술도 학생별(2+2)이어야 반드시 바꿔 들을 수 있다
     const other = sem ^ 1, cross = (k) => s.school.filter((x) => x.sems[k] > 0 && x.note.includes('교차')).map((x) => mobile.norm(x.name)).sort().join();
+    // 화면의 '음악·미술 두 학기 반드시 바꿔 듣기' 칸: 두 학기 모두 교차 예술이 있을 때만, 과목명이 같으면 잠금
+    shared.arts = { shown: !!cross(other) && !!cross(sem), locked: cross(other) === cross(sem) };
     if (shared.update && cross(other) && !doc.block_group.some((g) => g.mobile?.sem === other) && (cross(other) === cross(sem) || extra.swap !== false))
       shared.notes.push((other % 2 + 1) + '학기 음악·미술도 통합 이동반(2+2)으로 적용해야 학생마다 반드시 바꿔 들어요.');
     if (first && mobile.view.pairing(first, shared.update.mobile).guessed) shared.notes.push('두 학기 음악·미술 과목을 이름으로 짝지을 수 없어 과목 순서대로 바꿔 듣게 했어요. 과목명에 음악·미술을 넣으면 정확히 맞춰요.');

@@ -65,6 +65,7 @@
     "check:s54": "npm run css && node scripts/check-s54.mjs",
     "check:s55": "npm run css && node scripts/check-s55.mjs",
     "check:s56": "npm run css && node scripts/check-s56.mjs",
+    "check:s85": "npm run css && node scripts/check-s85.mjs",
     "check:ai-read": "npm run css && node scripts/check-ai-read.mjs",
     "check:annual": "node scripts/check-annual.mjs",
     "check:mixed": "node scripts/check-mixed.mjs",

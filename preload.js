@@ -84,6 +84,7 @@ contextBridge.exposeInMainWorld('gyojeom', {
   saveSections: (filePath, input) => ipcRenderer.invoke('sections:save', filePath, input),
   blockStatus: stop=>ipcRenderer.invoke('blocks:status',stop),
   flow: (file,term,op)=>ipcRenderer.invoke('flow:run',file,term,op),
+  flowSheet: (file,term)=>ipcRenderer.invoke('flow:sheet',file,term),
   setExtra: (...args)=>ipcRenderer.invoke('blocks:extra',...args),
   placeBlocks: (...args) => ipcRenderer.invoke('blocks:place', ...args),
   saveGroups: (filePath, input) => ipcRenderer.invoke('groups:save', filePath, input),

@@ -875,7 +875,9 @@ async function showPlans() {
       <label>학기 <select id="plan-sem">${SEM_NAMES.map((n, i) => `<option value="${i}">${n[0]}학년 ${n[2]}학기</option>`).join('')}</select></label>
       <label>주당 수업 <select id="plan-week">${[32, 33, 34, 35].map((n) => `<option value="${n}" ${n === 34 ? 'selected' : ''}>${n}교시</option>`).join('')}<option value="other">직접 입력</option></select></label>
       <label id="plan-custom-label" hidden><input aria-label="주당 교시 직접 입력" type="number" min="1" step="1" id="plan-custom" class="w-20"> 교시</label>
+      <label id="plan-together-label" hidden>체육 동시 수업 <input aria-label="체육 동시 수업 반 수" type="number" min="1" step="1" id="plan-together" class="w-14"> 반 <span class="text-xs text-[#707070]">시설 한계 · 비우면 교사 수만 봐요</span></label>
       <label class="flex items-center gap-2"><input type="checkbox" id="plan-base">타임마다 이동반 수를 기준반 수 이상으로 편성</label>
+      <label id="plan-swap-label" class="flex items-center gap-2" hidden><input type="checkbox" id="plan-swap" checked>음악·미술 두 학기 반드시 바꿔 듣기 <span id="plan-swap-hint" class="text-xs text-[#707070]"></span></label>
       <button type="button" class="${btnGhost}" id="plan-annual">1·2학기 통합 계산</button>
       <a class="ml-auto text-[#4c6ef5] hover:underline" href="#/curriculum/groups">선택 그룹 수정</a>
     </div><div id="plan-result" class="mt-4" aria-live="polite"></div></section>`));
@@ -885,6 +887,10 @@ async function showPlans() {
   const week = document.getElementById('plan-week');
   const custom = document.getElementById('plan-custom');
   const base = document.getElementById('plan-base');
+  // S57 2+2 학교: 체육 동시 수업 반 수(시설)와 음악·미술 바꿔 듣기를 보내 여러 안을 받는다 (피그마 583:23628)
+  const together = document.getElementById('plan-together');
+  const swap = document.getElementById('plan-swap');
+  const extra = () => ({ options: true, together: Number(together.value) || undefined, swap: swap.checked });
   let request = 0;
   async function render(first = false) {
     const id = ++request;
@@ -895,7 +901,7 @@ async function showPlans() {
       return;
     }
     result.textContent = '타임 구성을 비교하고 있어요.';
-    const r = await window.gyojeom.getPlans(file, first ? null : Number(sem.value), weekly, base.checked);
+    const r = await window.gyojeom.getPlans(file, first ? null : Number(sem.value), weekly, base.checked, extra());
     if (!result.isConnected || id !== request || readFailed(r)) return;
     if (r.empty) {
       controls.hidden = true;
@@ -903,6 +909,28 @@ async function showPlans() {
       return;
     }
     sem.value = String(r.sem);
+    together.parentElement.hidden = !r.mobile;
+    swap.parentElement.hidden = !r.arts?.shown;
+    if (r.arts?.locked) swap.checked = true;
+    swap.disabled = !!r.arts?.locked;
+    document.getElementById('plan-swap-hint').textContent = r.arts?.locked ? '두 학기 과목명이 같아 항상 바꿔 들어요' : '';
+    // 여러 안 카드: 시험 배정 미배정·공강·학년 전체 이동 시간·체육 동시 수업과 교점 순위 이유
+    const option = (x) => {
+      const top = x.rank === 'A', unassigned = x.trial?.unassigned;
+      const rows = [['시험 배정 미배정', x.students ? '신청 개수 확인 필요' : unassigned == null ? '미검증' : unassigned + '명', unassigned > (r.picks[0].trial?.unassigned ?? 0)],
+        ['학생 공강', Number(x.gap.avg.toFixed(1)) + '교시'], ['학년 전체 이동 시간', x.total + '교시'],
+        ['체육 동시 수업', x.sport == null ? '자료 없음' : '최대 ' + x.sport + '반'], ['가장 빠듯한 과목', x.tight?.name ?? '자료 없음']];
+      return `<article class="plan-card flex min-w-0 flex-col rounded-xl border p-4 ${top ? 'border-[#4c6ef5] bg-[#f5f8ff]' : 'border-[#e0e0e0]'}">
+        <h2 class="mb-3 flex flex-wrap items-center gap-2"><span class="${top ? 'text-[#4c6ef5]' : ''}">${x.rank}안</span>
+          <span class="text-xs font-medium text-[#707070]">${esc(x.kind === 'mobile' && x.method === '통합 이동반' ? '통합 이동반 (2+2)' : x.method)}</span>
+          ${top ? '<span class="rounded-full bg-[#4c6ef5]/10 px-2 text-xs font-semibold text-[#4c6ef5]">교점 추천</span>' : ''}</h2>
+        <p class="mb-3 text-xs font-semibold" ${x.method === '통합 이동반' ? 'id="mobile-load"' : ''}>${esc(x.studentLoad ?? '')}</p>
+        <div class="mb-3 flex flex-wrap gap-1">${x.groups[0].blocks.map((b, i) => `<span class="rounded-md bg-[#edf0f5] px-2 py-1 text-xs font-semibold">${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i]} · ${b.width}교시</span>`).join('')}</div>
+        <dl class="space-y-2 border-t border-[#e0e0e0] pt-3">${rows.map(([k, v, warn]) =>
+          `<div class="flex flex-wrap justify-between gap-1"><dt class="text-[#707070]">${k}</dt><dd class="font-semibold ${warn ? 'text-amber-800' : ''}">${esc(v)}</dd></div>`).join('')}</dl>
+        <p class="mt-3 whitespace-pre-line text-xs leading-5 text-[#505050]">${esc(x.reason)}</p>
+        <button class="${btn} mt-auto disabled:opacity-50" data-plan="${x.rank}" ${x.students ? 'disabled' : ''}>${x.students ? '신청 조정 필요' : x.rank + '안 분반에 적용'}</button></article>`;
+    };
     const card = (x) => {
       const gap = x.gap.min === x.gap.max ? `${x.gap.min}교시` : `${x.gap.min}~${x.gap.max}교시 · 평균 ${Number(x.gap.avg.toFixed(1))}`;
       let index = 0;
@@ -928,10 +956,10 @@ async function showPlans() {
       <strong>${r.budget < 0 ? Math.abs(r.budget) + '교시 부족' : (r.mobile ? '통합 이동반에 ' : '선택 수업에 ') + r.budget + '교시 사용 가능'}</strong><span>주 ${weekly}교시 − 창체 ${r.cca} − ${r.mobile ? '그 밖의 학교 지정' : '학교 지정'} ${r.required}</span>
       <span class="ml-auto">기준반 ${r.classes ? r.classes + '개' : '미입력'}</span></div>
       ${r.message ? `<p role="status">${esc(r.message)}</p>` : `
-        <h2 class="mb-1">${r.picks.length ? (r.mobile ? '통합 이동반 배치' : '타임 구성 비교') : '조건에 맞는 구성이 없어요'}</h2>
-        <p class="mb-3 text-[#707070]">${r.students ? `수강신청 ${r.students}명 기준 · 미배정 학생이 적은 안부터 보여요. 공강은 배치 가능한 학생 기준이며 실제 분반과 정원에 따라 달라질 수 있어요.` : '편제표 기준 · 타임 옆 숫자는 주당 교시 수예요. 조합 제한이 적은 안부터 공강, 구성의 단순함, 교사 여유 순으로 비교했어요.'}</p>
+        <h2 class="mb-1">${!r.picks.length ? '조건에 맞는 구성이 없어요' : r.options ? '타임 구성 비교 · ' + r.picks.length + '개 안' : r.mobile ? '통합 이동반 배치' : '타임 구성 비교'}</h2>
+        <p class="mb-3 text-[#707070]">${r.options ? `수강신청 ${r.students}명으로 안마다 분반을 시험 배정했어요.<br>미배정이 적은 안부터, 같으면 학생 공강·학년 전체 이동 시간이 적은 순으로 순위를 매겼어요.` : r.students ? `수강신청 ${r.students}명 기준 · 미배정 학생이 적은 안부터 보여요. 공강은 배치 가능한 학생 기준이며 실제 분반과 정원에 따라 달라질 수 있어요.` : '편제표 기준 · 타임 옆 숫자는 주당 교시 수예요. 조합 제한이 적은 안부터 공강, 구성의 단순함, 교사 여유 순으로 비교했어요.'}</p>
         <p role="alert" class="text-red-700" id="plan-error"></p>
-        <div class="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(230px,1fr))]">${r.picks.map(card).join('')}</div>
+        <div class="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(230px,1fr))]">${r.picks.map(r.options ? option : card).join('')}</div>
         <div id="plan-weekly" class="gyo-panel mt-5"></div>
         ${r.picks.length ? r.missing.map((m) => `<p class="mt-3 text-[#707070]">${esc(m)}</p>`).join('') : ''}
         ${r.preview ? `<div class="mt-4 flex flex-wrap gap-3">${r.staff.map((s) => `<div class="flex-1 rounded-lg bg-[#f5f5f5] px-4 py-3"><strong>${esc(s.name)} · ${s.classes}분반</strong><p class="mt-1">${s.teachers == null ? '교사 수 미입력' : '교사 ' + s.teachers + '명'} · 주 총 ${s.hours}교시</p></div>`).join('')}</div>
@@ -978,13 +1006,14 @@ async function showPlans() {
     for (const button of result.querySelectorAll('[data-plan]')) button.onclick = async () => {
       const plan = r.picks.find((x) => x.rank === button.dataset.plan);
       button.disabled = true;
-      const res = await window.gyojeom.applyPlan(file, r.sem, weekly, base.checked, plan.rank, plan.groups.map((g) => g.label));
+      const res = await window.gyojeom.applyPlan(file, r.sem, weekly, base.checked, plan.rank, plan.groups.map((g) => g.label), extra());
       if (!button.isConnected) return;
       button.disabled = false;
       if (res.error) result.querySelector('#plan-error').textContent = res.error;
       if (res.ok) location.hash = '#/work/sections';
     };
     const details = result.querySelector('#plan-rejected');
+    if (details && r.options && r.rejected.length) details.open = true;
     if (details) details.ontoggle = () => {
       const rows = details.querySelector('#plan-rows');
       if (!details.open || rows.childElementCount) return;

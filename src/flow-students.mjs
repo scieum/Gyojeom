@@ -14,5 +14,6 @@ export function students(d,ui,esc){
       return '<td>'+(a?'<button data-row="'+i+'" class="'+(!sec?'flow-bad':ui.no===s.no&&ui.subject===x.id?'flow-full':'')+'">'+(a.locked?'고정 ':'')+esc(sec?sec.block+' '+sec.index+'반':'미배정')+'</button>':'—')+'</td>';
     }).join('')+'</tr>';
   }).join('');
-  return '<table><thead><tr><th>학생</th>'+subjects.map(x=>'<th>'+esc(x.name)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>';
+  return '<table><thead><tr><th>학생</th>'+subjects.map(x=>'<th>'+esc(x.name)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>'+
+    '<p class="flow-hint">엑셀로 저장하면 학반·번호·성명과 과목 칸에 타임(A, B …)을 적은 학생과목선택내역 모양이에요.<br>다시 올릴 수도 있어요.</p>';
 }

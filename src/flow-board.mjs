@@ -66,13 +66,20 @@ export async function openBoard({app,file,term,esc,btn,workHeader,renderSide,con
     if(review){root.innerHTML=reviewBody(d,esc);return}
     if(pending&&!edit){root.innerHTML=compare(d,pending.plans,esc);return}
     const slot=ui.group+'-'+ui.view;
+    // S86 올린 학생과목선택내역에 타임 글자가 있으면 그대로 가져오기 (피그마 594:24168·594:24231)
+    const groupName=d.group[ui.group]?.group,imp=d.imports?.find(x=>x.group===groupName);
+    const band=imp?.done&&ui.imported?.group===groupName?'<div class="flow-import done"><div><strong>다른 프로그램 편성을 가져왔어요 · 분반 '+ui.imported.sections+'개, 학생 '+ui.imported.students+'명 모두 고정</strong><p>'+
+      (ui.imported.split.length?esc(ui.imported.split.join(', '))+'은 한 타임에 학생이 몰려 지금 분반 수대로 학번순으로 나눴어요.<br>':'')+'자동 편성은 고정한 자리를 바꾸지 않아요.</p></div></div>':
+      imp&&!imp.done&&!d.sealed&&!d.confirmed?'<div class="flow-import"><div><strong>올린 학생과목선택내역에 타임('+imp.from+'~'+imp.to+')이 들어 있어요</strong><p>다른 프로그램에서 편성을 마쳤다면 그 타임대로 가져와<br>시간표·고사·나이스 자료를 이어서 할 수 있어요.</p></div>'+
+      '<button class="primary" data-import="'+esc(imp.group)+'">그 타임대로 가져오기</button></div>':'';
     root.innerHTML='<div class="flow-tools">'+['시간 배치','학생별 배정','과목별 인원'].map((v,i)=>'<button data-view="'+i+'" aria-pressed="'+(ui.view===i)+'">'+v+'</button>').join('')+
       '<select aria-label="선택 묶음" id="flow-group">'+d.group.map((g,i)=>'<option value="'+i+'" '+(ui.group===i?'selected':'')+'>'+esc(g.group)+'</option>').join('')+'</select>'+
       (ui.view===1?'<input type="search" placeholder="이름 또는 학번" aria-label="학생 찾기" value="'+esc(ui.query)+'">':'')+
       '<select class="push" id="flow-mode" aria-label="편성 방식">'+Object.entries({fast:'빠른 편성',normal:'추천 편성',deep:'정밀 편성',custom:'횟수 지정'}).map(([v,t])=>'<option value="'+v+'" '+(ui.mode===v?'selected':'')+'>'+t+'</option>').join('')+'</select>'+
       (ui.mode==='custom'?'<input id="flow-count" type="number" aria-label="편성 횟수" min="1" max="10000" value="'+ui.count+'">':'')+
-      '<label><input type="checkbox" id="flow-only" '+(ui.only?'checked':'')+'> 문제만 보기</label></div>'+
-      '<div class="flow-panes"><div class="flow-grid flow-scroll" tabindex="0" data-slot="'+slot+'">'+
+      '<label><input type="checkbox" id="flow-only" '+(ui.only?'checked':'')+'> 문제만 보기</label>'+
+      (ui.view===1&&d.rows.length?'<button data-sheet class="flow-sheet">엑셀로 저장</button>':'')+'</div>'+
+      '<div class="flow-panes">'+band+'<div class="flow-grid flow-scroll" tabindex="0" data-slot="'+slot+'">'+
       (!d.rows.length?'<p>자동 편성을 누르면 시간 배치와 학생 배정을 함께 계산해요.</p>':ui.view===1?students(d,ui,esc):loads(d,ui,esc))+
       '</div><aside>'+(pending?preview(d,edit,pending.plans[0],esc):sidebar(d,ui,esc))+'</aside></div>';
     filter();$('.flow-grid').scrollTo(...(ui.scroll[slot]||[0,0]));
@@ -110,6 +117,16 @@ export async function openBoard({app,file,term,esc,btn,workHeader,renderSide,con
       }
       renderSide();return;
     }else if('back' in a){pending=null;edit=null}
+    else if('import' in a){
+      const r=await call('import',{group:a.import});
+      if(r.error){notice=r.error;draw();return}
+      ui.imported={group:a.import,...r};pending=null;edit=null;
+      await read();if(!shell.isConnected)return;
+      renderSide();return;
+    }else if('sheet' in a){
+      const r=await api.flowSheet(file,term);
+      notice=r.error||(r.ok?'학생별 과목 타임표를 저장했어요 · '+r.path:'');
+    }
     else if(pending)return;
     else if('view' in a)ui.view=Number(a.view);
     else if('missing' in a){

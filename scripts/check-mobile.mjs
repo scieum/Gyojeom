@@ -40,6 +40,19 @@ try {
   await page.locator('#mobile-preview').waitFor();
   assert.equal(await page.locator('#mobile-preview tbody tr').count(), 8);
   assert.match(await page.innerText('#mobile-load'), /4학점 선택 6타임 \+ \(2\+2\) 1타임 = 주 28교시/);
+  // S57 (피그마 583:23628): 2+2 학교는 여러 안을 시험 배정해 순위·이유를 붙이고, 체육 동시 수업 반 수를 받는다
+  assert.match(await page.innerText('#plan-result h2'), /타임 구성 비교 · \d개 안/);
+  assert.ok(await page.locator('#plan-together-label').isVisible());
+  assert.equal(await page.locator('.plan-card').first().getByText('교점 추천').count(), 1);
+  assert.match(await page.locator('.plan-card').first().innerText(), /시험 배정 미배정[\s\S]*학년 전체 이동 시간[\s\S]*체육 동시 수업\s*최대 1반/);
+  assert.ok(await page.locator('#plan-rejected[open] tbody tr').count() > 0, '제외한 구성과 이유를 펼쳐 보여 준다');
+  await page.screenshot({ path: path.join(tmp, 'options.png') });
+  await page.fill('#plan-together', '1');
+  await page.locator('#plan-together').dispatchEvent('change');
+  await page.locator('#plan-result h2', { hasText: '타임 구성 비교' }).waitFor();
+  await page.fill('#plan-together', '');
+  await page.locator('#plan-together').dispatchEvent('change');
+  await page.locator('#mobile-preview').waitFor();
   for (const name of ['음악', '미술']) assert.equal(await page.locator('#mobile-preview tbody tr', { hasText: name }).count(), 4);
   await ctx.app.evaluate(({ipcMain})=>{
     for(const k of ['usage','ask','refresh'])ipcMain.removeHandler('ai:'+k);
