@@ -14,17 +14,8 @@ function updateSectionTotal(){
  }
  label.textContent='총 '+total+'분반';
 }
-document.addEventListener('click',async e=>{
- if(e.target.id!=='moving-grid')return;
- const file=current.filePath,term=movingTerm();
- const d=await window.gyojeom.getWork(file,term);
- if(d.error||!d.sections.groups.length||!e.target.isConnected)return;
- const {openGrid}=await import('./assignment-grid.mjs');
- openGrid(app,d,esc,(_,move)=>{
-  if(move){pendingStudent=move;location.hash='#/work/assign'}
-  else if(location.hash!=='#/work/sections')route();
- },edit=>{
-  if(location.hash==='#/work/sections')document.getElementById('group-open')?.click();
-  else {openGroupEditor=edit;location.hash='#/work/sections'}
- });
+// 이동반 작업표는 따로 뜨는 새 창으로 연다 (피그마 514:22653). 창에서 한 일은 renderer.js의 onGridEvent가 받는다
+document.addEventListener('click',e=>{
+ if(e.target.id!=='moving-grid'||!current)return;
+ window.gyojeom.openGridWindow(current.filePath,movingTerm());
 });

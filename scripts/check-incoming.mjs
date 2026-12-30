@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import Excel from 'exceljs';
+import {launch,prepare,go} from './check-helpers.mjs';
+import fixtures from './fixtures.js';
+import curriculum from '../lib/curriculum.js';
+const ctx=await launch('incoming',{classes:[8,8,3]});
+const {page,tmp}=ctx;
+const errors=[];
+page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
+page.setDefaultTimeout(8000);
+const shot=name=>page.screenshot({path:path.join(tmp,name+'.png')});
+console.log(tmp);
+try{
+  const enrollFile=path.join(tmp,'enroll.xlsx');
+  await fixtures.makeEnrollXlsx(enrollFile);
+  const file=await prepare(ctx,'enroll',{enrollFile});
+  const read=()=>JSON.parse(fs.readFileSync(file,'utf8'));
+  const cur=curriculum.emptyCurriculum(2025);
+  cur.groups=fixtures.GROUPS.map((g,i)=>({name:g.label,sem:4+i,min:6,max:6,credits:18}));
+  cur.subjects=fixtures.GROUPS.flatMap((g,i)=>g.subjects.map((name,j)=>({
+    id:i*12+j+1,name,group:g.label,area:'선택',category:'사회',type:'일반선택',credit:3,classes:2,note:'',sems:[0,0,0,0,0,0]
+  })));
+  cur.subjects.push({id:99,name:'공통영어1',area:'학교지정',category:'영어',type:'공통과목',credit:4,classes:3,note:'',sems:[4,0,0,0,0,0]});
+  curriculum.writeCurriculum(curriculum.curriculumPath(file,read().work),cur);
+  assert.equal(await page.locator('.gyo-title a[href="#/work/upload/promote"]').count(),0);
+  await page.click('.gyo-title a[href="#/work/incoming"]');
+  await page.fill('[data-field=school]','예시고등학교');
+  await page.click('[data-do=paste]');
+  await page.fill('#inc-paste textarea','1\t1\t국어\t공통국어1\t4\t인정');
+  await page.click('[data-do=append]');
+  await page.waitForSelector('[data-key=subject]');
+  await shot('form');
+  await page.click('[data-do=save]');
+  await page.waitForSelector('.inc-summary');
+  assert.match(await page.innerText('.inc article'),/공통영어1 · 4학점/);
+  assert.equal(read().incoming[0].rows[0].credit,4);
+  await shot('review');
+  const out=path.join(tmp,'review.xlsx');
+  await ctx.app.evaluate(({dialog},filePath)=>{dialog.showSaveDialog=async()=>({filePath,canceled:false})},out);
+  await page.click('[data-do=export]');
+  await page.getByText('엑셀 파일을 저장했습니다.').waitFor();
+  const wb=new Excel.Workbook();await wb.xlsx.readFile(out);assert.equal(wb.worksheets.length,4);
+  await page.click('.gyo-title a[href="#/work/credits"]');
+  await page.locator('.credit-limit').first().click();
+  const popup=page.locator('.credit-dialog');
+  await popup.waitFor();
+  assert.match(await popup.innerText(),/77학점 여유/);
+  assert.equal(await popup.locator('.cd-grid').count(),0);
+  await shot('limit');
+  await popup.locator('footer button').click();
+  for(const [joint,expected] of [[2,'1학점 초과'],[4,'상한 도달']]){
+    await page.evaluate(async joint=>{
+      const {showLimit}=await import('./credit-dialog.mjs');
+      showLimit({active:true,entryYear:2025,subjectBase:174,kmeMax:81},{student_no:'20101',name:'학생 01',kme:83,limit:81+joint/2,joint,jointKme:2,total:174+joint,unknown:[],before:{kme:81,limit:81,total:174}},String);
+    },joint);
+    assert.ok((await popup.innerText()).includes(expected));
+    await shot('limit'+joint);
+    if(joint===2)await page.keyboard.press('Escape');else await popup.locator('header button').click();
+    await popup.waitFor({state:'detached'});
+  }
+  await page.click('.credit-row button:text("전입생 관리")');
+  await page.waitForSelector('.inc-summary');
+  await page.click('[data-do=edit]');
+  const template=path.join(tmp,'template.xlsx');
+  await ctx.app.evaluate(({dialog},filePath)=>{dialog.showSaveDialog=async()=>({filePath,canceled:false})},template);
+  await page.click('[data-do=template]');
+  await page.getByText('엑셀 파일을 저장했습니다.').waitFor();
+  const input=new Excel.Workbook();await input.xlsx.readFile(template);
+  input.worksheets[0].addRow([1,1,'영어','영어 기초',4,'인정','공통영어1']);
+  await input.xlsx.writeFile(template);
+  await ctx.queue([template]);
+  await page.click('[data-do=import]');
+  await page.waitForSelector('#inc-rows tr:nth-child(2)');
+  await page.click('[data-do=save]');
+  await page.waitForSelector('.inc-summary');
+  assert.doesNotMatch(await page.innerText('.inc article'),/공통영어1 · 4학점/);
+  await page.click('.inc summary');
+  await page.locator('[data-control]').first().selectOption({label:'이수 확인'});
+  await page.click('[data-do=save]');
+  await page.waitForSelector('[data-do=export]');
+  assert.equal(read().incoming[0].done.length,1);
+  await page.click('[data-do=edit]');
+  await page.click('[data-do=remove]');
+  await page.click('#confirm-ok');
+  await page.waitForSelector('#inc-rows tr td[colspan]');
+  assert.equal(read().incoming.length,0);
+  await go(page,'#/work/upload/promote');
+  await page.waitForSelector('#promote-pick');
+  assert.deepEqual(errors,[]);
+  console.log('PASS incoming');
+}catch(e){console.log((await page.locator('#app').innerText()).slice(0,650));throw e}
+finally{await ctx.app.close()}

@@ -4,7 +4,7 @@ const board = window.promotionBoard;
 // 진행 소식(school:progress)은 한 화면만 듣는다. 새로 그리면 앞의 것은 끊는다
 let unlisten = () => {};
 const listen = (fn) => { unlisten(); unlisten = fn ? window.gyojeom.onSchoolProgress(fn) : () => {}; };
-const ui = { pending: null, paper: { rank: true, radar: true, line: true, table: true, avg: false, land: false }, one: true, sort: 'gradeRank', query: '', subject: '', open: '', expanded: false, all: false, room: 0, panel: null, student: null, undo: null, compare: null, adding: '' };
+const ui = { pending: null, paper: { rank: true, radar: true, line: true, table: true, avg: false, land: false }, one: true, sort: 'gradeRank', query: '', subject: '', open: '', expanded: false, find: '', room: 0, panel: null, student: null, undo: null, compare: null, adding: '' };
 const TABS = { '#/promote/scores': 'scores', '#/promote/subjects': 'subjects', '#/promote/rank': 'rank', '#/promote/rules': 'rules', '#/promote': 'board', '#/promote/export': 'export', '#/promote/student': 'student', '#/promote/paper': 'paper', '#/promote/print': 'print' };
 const f1 = (n) => (n == null ? '—' : n.toFixed(1));
 const f2 = (n) => (n == null ? '—' : n.toFixed(2));
@@ -285,11 +285,11 @@ export async function renderPromote(data, ctx) {
   }
 
   // 배정 조건 띠: 반 배정 화면과 자동 배정 중 화면이 같이 쓴다
-  const cond = (rules, n, tail) => {
+  const cond = (rules, n, tail, lead = '') => {
     const limits = rules?.limits ?? {};
     const gender = Math.max(...['남', '여'].map((k) => (limits[k]?.length ? limits[k].length : n)));
     const subjects = Object.keys(limits).filter((k) => k !== '남' && k !== '여').length;
-    return `<div class="pm-cond"><b>배정 조건</b><span>과목별 가능 반 ${subjects} · ${rules?.school === '남' || rules?.school === '여' ? rules.school + '고' : '성별 가능 반 ' + gender} · 분리 필요 학생 ${(rules?.pairs ?? []).length}쌍</span><span class="pm-legend">${dot('남')}남 ${dot('여')}여</span>${tail}</div>`;
+    return `<div class="pm-cond"><b>배정 조건</b><span>과목별 가능 반 ${subjects} · ${rules?.school === '남' || rules?.school === '여' ? rules.school + '고' : '성별 가능 반 ' + gender} · 분리 필요 학생 ${(rules?.pairs ?? []).length}쌍</span>${lead}<span class="pm-legend">${dot('남')}남 ${dot('여')}여</span>${tail}</div>`;
   };
   // 자동 배정 중 (161:9593): 프로그램 안쪽이 단계와 반별 인원을 보낸다. [멈추기]를 누르면 결과를 버린다
   function assigning(rules) {
@@ -593,15 +593,21 @@ export async function renderPromote(data, ctx) {
   const options = (s) => (s.pinned ? [] : classes.filter((r) => r !== plan[s.no]).map((r) => ({ r, next: board.change(view, plan, { no: s.no, room: r }) })).filter((o) => o.next)
     .map((o) => ({ ...o, from: sum.rooms[o.r - 1], to: board.summary(view, o.next).rooms[o.r - 1] })));
   const row = (s) => `<button type="button" class="pm-st ${chosen?.no === s.no ? 'chosen' : ''} ${ui.subject && s.choices.includes(ui.subject) ? 'pick' : ''} ${marked.has(s.no) ? panel.kind : ''}${marked.has(s.no) && panel.kind === 'sep' && clash.has(s.no) ? ' clash' : ''}" data-no="${esc(s.no)}" draggable="${!s.pinned && !!s.room}">
-    <span>${dot(s.gender)}${esc(s.name)}</span><span class="g">${f1(s.grade)}</span><small>${esc(s.no)}</small></button>`;
+    <span>${dot(s.gender)}${esc(s.name)}</span><span class="g">${f2(s.grade)}</span><small>${esc(s.no)}</small></button>`;
+  // 반 카드 아래: 이 반 학생이 고른 과목을 많은 순으로 (피그마 508:23341)
+  const subjectCounts = (members) => {
+    const count = new Map();
+    for (const s of members) for (const id of s.choices) count.set(id, (count.get(id) ?? 0) + 1);
+    const rows = [...count].sort((a, b) => b[1] - a[1] || nameOf(a[0]).localeCompare(nameOf(b[0]), 'ko'));
+    return rows.length ? `<div class="pm-subj"><h4>선택 과목</h4>${rows.map(([id, n]) => `<p><span>${esc(nameOf(id))}</span><span>${n}명</span></p>`).join('')}</div>` : '';
+  };
   const card = (n) => {
     const members = list.filter((s) => (plan[s.no] ?? 0) === n).sort((a, b) => (a.grade ?? 10) - (b.grade ?? 10) || a.name.localeCompare(b.name, 'ko'));
     const r = sum.rooms[n - 1];
-    // 확인 단추로 표시한 학생은 '+N명' 안에 숨기지 않는다 (피그마 484:22368)
-    const shown = ui.all ? members : members.filter((s, i) => i < 9 || marked.has(s.no) || chosen?.no === s.no);
+    // 반 학생을 접지 않고 모두 보인다 (피그마 528:22653)
     return `<section class="pm-room" data-room="${n}"><header><b>${n ? n + '반' : '미배정'}</b><span>${members.length}명</span>
       ${r ? `<div>${dot('남')}${r.male} ${dot('여')}${r.female}<span>${f2(r.average)}</span></div>` : ''}${ui.subject ? `<p>${esc(nameOf(ui.subject))} ${members.filter((s) => s.choices.includes(ui.subject)).length}명</p>` : ''}</header>
-      ${shown.map(row).join('')}${members.length > shown.length ? `<button type="button" class="pm-more" data-more>+${members.length - shown.length}명</button>` : ''}</section>`;
+      ${members.map(row).join('')}${subjectCounts(members)}</section>`;
   };
   const person = (no) => { const s = people.get(no); return `<div class="pm-person">${dot(s.gender)}<b>${esc(s.name)}</b><span>${esc(no)}</span><em>${plan[no] ? plan[no] + '반' : '미배정'}</em></div>`; };
   const moveList = (s) => options(s).map((o) => `<div class="pm-opt"><b>${o.r}반</b><span>${o.from.total} → ${o.to.total}명</span></div>`).join('') || '<p class="pm-hint">조건에 맞는 반이 없어요.</p>';
@@ -620,7 +626,7 @@ export async function renderPromote(data, ctx) {
       <p class="pm-sub" id="pm-student-ids">구학번 ${esc(chosen.no)} · 신학번 ${identity?esc(identity.new_student_no)+(data.applied?'':' (예정)'):'미부여'} ${dot(chosen.gender)} ${esc(chosen.gender??'')}</p>
       <p class="pm-sub">${identity?(data.applied?'학생 자료 반영 완료':'현재 배정안 기준')+' · '+data.grade+'학년 '+identity.new_class+'반 '+identity.new_number+'번':plan[chosen.no]?plan[chosen.no]+'반':'미배정'}</p>
       <dl class="pm-facts"><div><dt>평균 등급</dt><dd>${f2(chosen.grade)}</dd></div><div><dt>등급 석차</dt><dd>${chosen.gradeRank ?? '—'} / ${data.students.length}</dd></div><div><dt>z점수 평균</dt><dd>${f2(chosen.z)}</dd></div>
-      <div><dt>${data.grade}학년 선택</dt><dd>${esc(chosen.choices.map(nameOf).join(' · ') || '—')}</dd></div></dl>
+      <div class="pm-wide"><dt>${data.grade}학년 선택</dt><dd>${esc(chosen.choices.map(nameOf).join(' · ') || '—')}</dd></div></dl>
       <h3>옮길 수 있는 반</h3>${opts.map((o) => `<button type="button" class="pm-opt ${o === target ? 'on' : ''}" data-target="${o.r}"><b>${o.r}반</b><span>${o.from.total} → ${o.to.total}명</span>
         <small>반 평균 ${f2(o.from.average)} → ${f2(o.to.average)} · 남 ${o.to.male} 여 ${o.to.female}</small></button>`).join('')}
       ${Object.entries(blocked).map(([why, rs]) => `<p class="pm-hint">${rs.join('·')}반은 ${why} 옮길 수 없어요</p>`).join('')}
@@ -644,7 +650,8 @@ export async function renderPromote(data, ctx) {
   const banner = ui.undo && action === 'balance' ? `<div class="pm-done"><p class="pm-banner ok">남녀를 반마다 ${gap}명 차이 안으로 나눴어요${swapped ? ` · 성적이 비슷한 학생 ${Math.ceil(swapped / 2)}쌍을 바꿨어요` : ''}</p><button type="button" id="undo-balance" class="pm-soft">되돌리기</button></div>` : '';
   page(`<button type="button" id="pm-sep" class="pm-flag ${sepPairs.length ? 'bad' : 'ok'}" aria-pressed="${panel?.kind === 'sep'}" title="${sepPairs.length ? `${sepPairs.length}쌍이 같은 반이에요` : '모두 다른 반이에요'}">분리 필요 학생 ${allSep.length}쌍</button><button type="button" id="pm-same" class="pm-flag ${sum.matches.length ? 'warn' : 'ok'}" aria-pressed="${panel?.kind === 'same'}">같은 이름 ${sum.matches.length}쌍</button>`,
     button('balance', '남녀 고르게 나누기') + button('assign', '자동 배정', !panel),
-    `${cond(data.rules, classes.length, `<button type="button" id="pm-expand" class="pm-chev ${ui.expanded ? 'up' : ''}" aria-label="과목별 학생 보기" aria-expanded="${ui.expanded}"></button>`)}
+    `${cond(data.rules, classes.length, `<button type="button" id="pm-expand" class="pm-chev ${ui.expanded ? 'up' : ''}" aria-label="과목별 학생 보기" aria-expanded="${ui.expanded}"></button>`,
+      `<input id="pm-find" type="search" class="pm-find" placeholder="학생 찾기" aria-label="학생 이름 또는 학번 찾기" value="${esc(ui.find)}"><span id="pm-find-hint" class="pm-find-hint" aria-live="polite"></span>`)}
     ${ui.expanded ? `<div class="pm-pills"><span>과목을 누르면 고른 학생이 보여요</span>${data.subjects.map((c) => `<button type="button" data-subject="${esc(c.key)}" aria-pressed="${ui.subject === c.key}">${esc(c.name)} <span>${c.count}</span></button>`).join('')}</div>` : ''}
     ${banner}${data.warning ? `<p class="pm-banner bad">${esc(data.warning)}</p>` : ''}<div class="pm-board" id="pm-board">${[...classes, ...(sum.missing.length ? [0] : [])].map(card).join('')}</div>`,
     '', side);
@@ -653,6 +660,21 @@ export async function renderPromote(data, ctx) {
   $('pm-sep').addEventListener('click', () => open(panel?.kind === 'sep' ? null : { kind: 'sep' }));
   $('pm-same').addEventListener('click', () => open(panel?.kind === 'same' ? null : { kind: 'same' }));
   $('pm-expand').addEventListener('click', () => { ui.expanded = !ui.expanded; if (!ui.expanded) ui.subject = ''; open(panel); });
+  // 학생 찾기: 다시 그리지 않고 칸만 표시해 입력 중 글자가 끊기지 않게 한다 (피그마 528:22653)
+  const find = () => {
+    const q = (ui.find = $('pm-find').value.trim());
+    const hits = [...app.querySelectorAll('.pm-st')].filter((el) => {
+      const on = !!q && (people.get(el.dataset.no)?.name.includes(q) || el.dataset.no.includes(q));
+      el.classList.toggle('found', on);
+      return on;
+    });
+    const rooms = [...new Set(hits.map((el) => +el.closest('.pm-room').dataset.room))].map((r) => (r ? r + '반' : '미배정'));
+    $('pm-find-hint').textContent = !q ? '' : hits.length ? `${hits.length}명 · ${rooms.join(', ')}` : '없어요';
+    return hits;
+  };
+  $('pm-find').addEventListener('input', () => find()[0]?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+  $('pm-find').addEventListener('keydown', (e) => { const hit = e.key === 'Enter' && find()[0]; if (hit) open({ kind: 'student', no: hit.dataset.no }); });
+  if (ui.find) find();
   $('assign').addEventListener('click', () => compare(data.rules ?? { count: classes.length, limits: {}, pairs: [] }));
   $('balance').addEventListener('click', () => { ui.undo = { ...plan }; run('balance'); });
   $('undo-balance')?.addEventListener('click', () => { const before = ui.undo; ui.undo = null; run('restore', { plan: before }); });
@@ -662,7 +684,6 @@ export async function renderPromote(data, ctx) {
     if (!t) return;
     const d = t.dataset;
     if (d.subject) { ui.subject = ui.subject === d.subject ? '' : d.subject; open(panel); }
-    else if ('more' in d) { ui.all = !ui.all; open(panel); }
     else if (d.no && !t.matches('[data-pick]')) open(chosen?.no === d.no ? null : { kind: 'student', no: d.no });
     else if (d.target) open({ ...panel, target: +d.target });
     else if (d.go) open({ kind: 'student', no: d.go });

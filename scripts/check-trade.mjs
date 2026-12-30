@@ -108,7 +108,18 @@ try{
   assert.equal(saved['20201'],1);
   assert.equal(saved['20104'],4);
   assert.notEqual(saved['20103'],saved['20102']);
-  await page.click('[data-more]'); // 반 카드의 '+N명'을 펼쳐 모두 보기
+  assert.equal(await page.locator('#pm-board .pm-st').count(),208); // 반 학생을 접지 않고 모두 보인다
+  await page.fill('#pm-find','김민지'); // 학생 찾기: 찾은 학생 표시와 반 안내
+  assert.equal(await page.locator('.pm-st.found').count(),2);
+  const rooms=[...new Set(['20101','20103'].map(no=>saved[no]))].sort().map(r=>r+'반').join(', ');
+  assert.equal(await page.textContent('#pm-find-hint'),`2명 · ${rooms}`);
+  await page.screenshot({path:path.join(tmp,'find.png')});
+  await page.press('#pm-find','Enter'); // Enter는 첫 학생 상세를 연다
+  await page.waitForSelector('.pm-side h2:has-text("김민지")');
+  assert.equal(await page.locator('.pm-st.found').count(),2); // 다시 그려도 찾기는 남는다
+  await page.fill('#pm-find','없는학생');
+  assert.equal(await page.textContent('#pm-find-hint'),'없어요');
+  await page.fill('#pm-find','');
   await page.click('.pm-st[data-no="20104"]');
   await page.check('[data-pin="20104"]');
   await page.waitForSelector('.pm-st[data-no="20104"][draggable="false"]'); // 고정하면 끌어 옮길 수 없고

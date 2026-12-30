@@ -3,6 +3,9 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 // 화면이 쓸 수 있는 기능은 이것뿐이다. 화면은 파일에 직접 손대지 못한다.
 contextBridge.exposeInMainWorld('gyojeom', {
   setCharacterColor: (color) => ipcRenderer.send('character:color', color),
+  openGridWindow: (file, term) => ipcRenderer.invoke('grid:open', file, term), // 이동반 작업표 새 창
+  gridEvent: (message) => ipcRenderer.send('grid:event', message), // 작업표 창 → 교점 창
+  onGridEvent: (cb) => ipcRenderer.on('grid:event', (_e, message) => cb(message)),
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   updateState: () => ipcRenderer.invoke('update:state'), // 위쪽 [업데이트] 알약: 지금 상태
   onUpdateState: (cb) => ipcRenderer.on('update:state', (_e, state) => cb(state)),
@@ -54,6 +57,7 @@ contextBridge.exposeInMainWorld('gyojeom', {
   enrollTemplate: () => ipcRenderer.invoke('enroll:template'),
   priorEnroll: (file, grade, remove, term) => ipcRenderer.invoke('credits:prior', file, grade, remove, term),
   saveClasses: (file,value,before)=>ipcRenderer.invoke('curriculum:classes',file,value,before),
+  incoming: (file,action,input)=>ipcRenderer.invoke('credits:incoming',file,action,input),
   transferCredits: (file,no,rows)=>ipcRenderer.invoke('credits:manual',file,no,rows),
   jointTemplate: ()=>ipcRenderer.invoke('joint:template'),
   textbook: (file, action, arg) => ipcRenderer.invoke('textbook', file, action, arg),
@@ -78,6 +82,7 @@ contextBridge.exposeInMainWorld('gyojeom', {
   setJointReceived: (filePath, id, on) => ipcRenderer.invoke('joint:received', filePath, id, on),
   saveSections: (filePath, input) => ipcRenderer.invoke('sections:save', filePath, input),
   blockStatus: stop=>ipcRenderer.invoke('blocks:status',stop),
+  flow: (file,term,op)=>ipcRenderer.invoke('flow:run',file,term,op),
   setExtra: (...args)=>ipcRenderer.invoke('blocks:extra',...args),
   placeBlocks: (...args) => ipcRenderer.invoke('blocks:place', ...args),
   saveGroups: (filePath, input) => ipcRenderer.invoke('groups:save', filePath, input),

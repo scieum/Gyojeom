@@ -30,6 +30,13 @@ const { fileMessage } = require('./lib/feedback');
 function handle(channel, action) {
   ipcMain.handle(channel, async (...args) => {
     try {
+      if(['sections:save','groups:save','blocks:place','blocks:set','blocks:extra','assign:run','assign:manual','assign:move','curriculum:release-plan','curriculum:apply-plan'].includes(channel)){
+        const current=w.readDoc(args[1]);
+        if(current.flowDraft?.sealedAt&&current.flowDraft.sig===flowStore.signature(current)){
+          const error='이동반 편성의 확정 탭에서 먼저 확정을 풀어 주세요.';
+          return channel.endsWith(':save')?{errors:[error]}:{error};
+        }
+      }
       return await action(...args);
     } catch (error) {
       const message = fileMessage(error, channel);
@@ -179,6 +186,14 @@ function readCurriculumSafe(filePath, doc) {
 
 const moving=require('./lib/moving-term');
 const jobs=require('./lib/block-jobs');
+const flowStore=require('./lib/flow-store');
+handle('flow:run',async (event,file,term,op)=>{
+  const grade=Number(w.readDoc(file).work.grade);
+  const min=Number(schoolInfo.readSchool(schoolPath())?.classes?.[grade-1])||0;
+  const cur=op.kind==='semesters'?readCurriculumSafe(file,w.readDoc(file)):null;
+  try{return await flowStore.execute(event.sender,file,term,op,min,cur)}
+  catch(e){if(e.code||e instanceof TypeError)throw e;return {error:e.message}}
+});
 handle('blocks:status',(e,stop)=>jobs.status(e.sender,stop));
 handle('blocks:extra',(_,file,group,n)=>{
  const doc=w.readDoc(file);w.assertEditable(doc);
@@ -191,12 +206,14 @@ function workSummary(filePath,term) {
   const school = schoolInfo.readSchool(schoolPath());
   return {
     movingTerm:term, filePath, title: w.workTitle(doc.work), work: doc.work, students: doc.student,
+    hasDraft:!!doc.flowDraft && doc.flowDraft.sig===flowStore.signature(doc),
+    draftSealed:!!doc.flowDraft?.sealedAt,
     enroll: enroll.enrollSummary(doc), promote: promote.promoteSummary(doc), sections: sections.sectionsSummary(part),
     blocks: schedule.blocksSummary(part),
     assign: schedule.assignSummary(part),
     unassigned: schedule.unassignedDetails(part),
     headcount: schedule.headcountTable(part),
-    blockers: moving.missing(doc)?["아직 학생 배정을 마치지 않은 학기가 있어요."]:w.confirmBlockers({ assign: schedule.assignSummary(part), promote: promote.promoteSummary(doc) }),
+    blockers: moving.missing(doc)?["아직 학생 배정을 마치지 않은 학기가 있어요."]:flowStore.inspect(part),
     curriculumMatch: cur && doc.subject.length ? curriculum.matchEnrollment(cur, doc.subject, Number(doc.work.grade)) : null,
     joint: joint.jointSummary(doc, cur, schoolInfo.regionName(school)),
     school,
@@ -223,7 +240,7 @@ handle('work:confirm', async (event, filePath, on) => {
     if (doc.work.confirmed_at) return { ok: true };
     if(moving.missing(doc))return {error:"모든 학기의 학생 배정을 마쳐 주세요."};
     const a = schedule.assignSummary(doc);
-    const blockers = w.confirmBlockers({ assign: a, promote: promote.promoteSummary(doc) });
+    const blockers = flowStore.inspect(doc);
     if (blockers.length) return { error: `확정할 수 없어요: ${blockers.join(', ')}` };
     // 피그마 '확정 확인': 묻고 나서 확정하고, 확정한 순간의 편성을 버전으로 남긴다
     const answer = await dialog.showMessageBox(win, { type: 'question', buttons: ['확정하기', '취소'], defaultId: 0, cancelId: 1, message: '편성안을 확정할까요?',
@@ -284,6 +301,12 @@ handle('curriculum:classes',(_,file,value,before)=>{
   cur.classes=value;
   curriculum.writeCurriculum(target,cur);
   return {ok:true};
+});
+handle('credits:incoming',async(event,file,action,input={})=>{
+  try {
+    return await require('./lib/incoming').task({file,action,input,cur:readCurriculumSafe(file,w.readDoc(file)),
+      win:BrowserWindow.fromWebContents(event.sender),dialog,pickExcel});
+  } catch(e){if(e.code||e instanceof TypeError)throw e;return {error:e.message}}
 });
 handle('credits:manual',(_,file,no,rows)=>{
   const doc=w.readDoc(file);
@@ -1241,6 +1264,30 @@ function createWindow() {
 
 app.whenReady().then(createWindow);
 app.on('window-all-closed', () => app.quit());
+
+// 이동반 작업표 새 창 (피그마 514:22653). 하나만 띄우고, 다시 누르면 그 창을 지금 학기 자료로 다시 연다.
+// 교점 창의 자식 창이라 교점 창 뒤로 숨지 않고, 다른 모니터로 옮길 수 있다
+let gridWin;
+handle('grid:open', (event, file, term) => {
+  const owner = BrowserWindow.fromWebContents(event.sender);
+  if (!owner) return { error: '교점 창을 찾지 못했어요.' };
+  if (!gridWin || gridWin.isDestroyed()) {
+    gridWin = new BrowserWindow({
+      width: 1400, height: 860, minWidth: 900, minHeight: 560, parent: owner, title: '이동반 작업표',
+      icon: path.join(__dirname, 'src', 'brand', 'favicon.ico'),
+      webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+    });
+  }
+  gridWin.loadFile(path.join(__dirname, 'src', 'grid.html'), { query: { file: String(file), term: String(term) } });
+  gridWin.show();
+  gridWin.focus();
+  return { ok: true };
+});
+// 작업표 창에서 한 일(학생 옮김 · 미배정 해결 · 그룹 설정)을 교점 창에 알린다
+ipcMain.on('grid:event', (event, message) => {
+  const owner = BrowserWindow.fromWebContents(event.sender)?.getParentWindow();
+  if (owner && !owner.isDestroyed()) owner.webContents.send('grid:event', message);
+});
 
 // 진급반과 고사 자료는 작업 파일에서만 처리한다.
 handle('school:task', (event, ...args) =>

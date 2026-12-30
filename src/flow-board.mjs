@@ -1,0 +1,165 @@
+import {loads} from './flow-loads.mjs';
+import {students} from './flow-students.mjs';
+import {sidebar,preview} from './flow-preview.mjs';
+import {progress} from './flow-progress.mjs';
+import {compare} from './flow-compare.mjs';
+import {reviewBody} from './flow-review.mjs';
+
+const states=new Map();
+export async function openBoard({app,file,term,esc,btn,workHeader,renderSide,confirmBox,review}){
+  const api=window.gyojeom,key=JSON.stringify([file,term]);
+  const ui=states.get(key)||{view:0,group:0,mode:'normal',only:false,query:'',count:100,scroll:{}};
+  states.set(key,ui);
+  const shell=document.createElement('section');
+  shell.className='gyo-full';
+  app.replaceChildren(shell);
+  let d,pending,edit,busy=false,notice='';
+  const call=(kind,extra={})=>api.flow(file,term,{kind,revision:d?.revision,...extra});
+  const $=s=>shell.querySelector(s);
+  function select(row){
+    ui.no=row?.student_no;ui.subject=row?.subject_id;ui.section=null;
+  }
+  const problems=()=>d.problems.filter(p=>p.group===d.group[ui.group]?.group);
+  function next(){
+    const list=problems();
+    select(list[(list.findIndex(x=>x.student_no===ui.no&&x.subject_id===ui.subject)+1)%list.length]);
+  }
+  async function read(){
+    d=await call('read');
+    if(!shell.isConnected)return;
+    if(d.error){shell.textContent=d.error;return}
+    ui.group=Math.min(ui.group,Math.max(0,d.group.length-1));
+    if(!ui.no&&!ui.section)select(problems()[0]);
+    draw();
+  }
+  function filter(){
+    for(const tr of shell.querySelectorAll('[data-search]'))tr.hidden=!tr.dataset.search.includes(ui.query.trim());
+  }
+  function remember(){
+    const scroll=$('.flow-grid');
+    if(scroll)ui.scroll[scroll.dataset.slot]=[scroll.scrollLeft,scroll.scrollTop];
+  }
+  function draw(){
+    if(!shell.isConnected)return;
+    const hadFocus=shell.contains(document.activeElement);
+    remember();
+    const disabled=d.confirmed||!!pending||(!review&&d.sealed);
+    const action=review?'<button id="flow-apply" class="'+btn+'" '+(!d.sealed||d.blockers.length||disabled?'disabled':'')+'>최종 반영</button>':
+      '<button class="'+btn+'" id="flow-run" '+(disabled||!d.sections.length?'disabled':'')+'>자동 편성</button>';
+    shell.innerHTML=workHeader('이동반 편성',{data:{assign:{sections:d.sections}},action})+
+      '<div class="flow"><div class="flow-tools"><strong>'+ (review?'전체 학기':term==='all'?'전체 학기':term+'학기')+' · 학생 '+d.students.length+'명</strong>'+
+      '<button data-missing class="'+(d.score.missing?'flow-bad':'')+'">'+(d.score.missing==null?'배정 전':'미배정 '+d.score.missing+'명')+'</button>'+
+      '<span>정원 초과 '+d.score.over+'개</span>'+
+      (review?'':'<button class="push" data-history="undo" '+(!d.undo||disabled?'disabled':'')+'>실행 취소</button><button data-history="redo" '+(!d.redo||disabled?'disabled':'')+'>다시 실행</button><a href="#/work/blocks">고급 설정</a>')+
+      '</div><output role="status"></output><div class="flow-content"></div><footer>'+
+      (review?'진급반과 학생 짝을 확인한 뒤 현재 배정을 모의안으로 교체합니다. 반영 후 확정할 수 있어요.':d.sealed?'확정된 편성안입니다. <a href="#/work/semester-confirm">확정 풀기</a>':'모의 편성 중 · <a href="#/work/semester-confirm">두 학기 편성안 확인</a>')+'</footer></div>';
+    if(review)$('#moving-term')?.remove();
+    $('output').textContent=notice||(d.stale?'조건이 바뀌어 이전 모의안을 사용할 수 없어요. 다시 편성해 주세요.':d.confirmed?'확정된 작업입니다.':d.issues.join(' · '));
+    const root=$('.flow-content');
+    if(review){root.innerHTML=reviewBody(d,esc);return}
+    if(pending&&!edit){root.innerHTML=compare(d,pending.plans,esc);return}
+    if(!d.sections.length||!d.group.length){root.innerHTML='<h2>먼저 분반 수를 저장해 주세요.</h2><a href="#/work/sections">편성 조건으로 이동</a>';return}
+    const slot=ui.group+'-'+ui.view;
+    root.innerHTML='<div class="flow-tools">'+['시간 배치','학생별 배정','과목별 인원'].map((v,i)=>'<button data-view="'+i+'" aria-pressed="'+(ui.view===i)+'">'+v+'</button>').join('')+
+      '<select aria-label="선택 묶음" id="flow-group">'+d.group.map((g,i)=>'<option value="'+i+'" '+(ui.group===i?'selected':'')+'>'+esc(g.group)+'</option>').join('')+'</select>'+
+      (ui.view===1?'<input type="search" placeholder="이름 또는 학번" aria-label="학생 찾기" value="'+esc(ui.query)+'">':'')+
+      '<select class="push" id="flow-mode" aria-label="편성 방식">'+Object.entries({fast:'빠른 편성',normal:'추천 편성',deep:'정밀 편성',custom:'횟수 지정'}).map(([v,t])=>'<option value="'+v+'" '+(ui.mode===v?'selected':'')+'>'+t+'</option>').join('')+'</select>'+
+      (ui.mode==='custom'?'<input id="flow-count" type="number" aria-label="편성 횟수" min="1" max="10000" value="'+ui.count+'">':'')+
+      '<label><input type="checkbox" id="flow-only" '+(ui.only?'checked':'')+'> 문제만 보기</label></div>'+
+      '<div class="flow-panes"><div class="flow-grid flow-scroll" tabindex="0" data-slot="'+slot+'">'+
+      (!d.rows.length?'<p>자동 편성을 누르면 시간 배치와 학생 배정을 함께 계산해요.</p>':ui.view===1?students(d,ui,esc):loads(d,ui,esc))+
+      '</div><aside>'+(pending?preview(d,edit,pending.plans[0],esc):sidebar(d,ui,esc))+'</aside></div>';
+    filter();$('.flow-grid').scrollTo(...(ui.scroll[slot]||[0,0]));
+    if(d.sealed||d.confirmed)for(const b of shell.querySelectorAll('[data-pin],[data-lock],[data-move],[data-extra],[data-suggest]'))b.disabled=true;
+    if(hadFocus)$('.flow-grid').focus({preventScroll:true});
+  }
+  async function propose(e){
+    const r=await call('preview',{edit:e});
+    if(r.error){notice=r.error;return false}
+    notice='';pending=r;edit=e;return true;
+  }
+  async function action(b){
+    const a=b.dataset;
+    notice='';
+    if(b.id==='flow-run'){
+      b.disabled=true;
+      const r=await progress($('.flow-content'),()=>call('search',{mode:ui.mode,count:ui.count}),api);
+      if(r.error||r.canceled)notice=r.error||'계산을 중단했어요.';
+      else {pending=r;edit=null}
+    }else if(b.id==='flow-apply'){
+      if(!await confirmBox({id:'flow-final',title:'모의안을 실제 배정에 반영할까요?',lines:['전체 학기의 시간 배치와 학생 배정을 교체합니다.','반영 뒤 확정 화면에서 결과를 확인하세요.'],ok:'최종 반영'}))return;
+      if(!shell.isConnected)return;
+      const r=await call('apply');
+      if(r.ok){location.hash='#/work/confirm';return}
+      notice=r.error;
+    }else if('save' in a||a.history){
+      const r=await call(a.history||'save',{token:pending?.token,index:Number(a.save)});
+      if(r.error){notice=r.error;draw();return}
+      const advance=edit&&['move','extra'].includes(edit.kind);
+      pending=null;edit=null;notice=a.history?'모의안 변경을 반영했어요.':'모의안을 저장했어요. 실제 학생 배정은 그대로예요.';
+      await read();if(!shell.isConnected)return;
+      if(advance){
+        if(!problems().length&&d.problems.length)ui.group=d.group.findIndex(g=>g.group===d.problems[0].group);
+        select(problems()[0]);ui.query='';if(!d.problems.length)ui.only=false;draw();
+      }
+      renderSide();return;
+    }else if('back' in a){pending=null;edit=null}
+    else if(pending)return;
+    else if('view' in a)ui.view=Number(a.view);
+    else if('missing' in a){
+      if(review){location.hash='#/work/flow';return}
+      ui.view=1;ui.only=true;ui.query='';
+      const index=d.group.findIndex(g=>g.group===d.problems[0]?.group);
+      if(index>=0)ui.group=index;
+      select(problems()[0]);
+    }else if('section' in a){ui.section=Number(a.section);ui.subject=d.sections.find(x=>x.id===ui.section)?.subject_id}
+    else if('subject' in a){
+      ui.view=1;ui.query='';select(problems().find(p=>p.subject_id===Number(a.subject))||d.rows.find(x=>x.subject_id===Number(a.subject)));
+    }else if('row' in a){select(d.rows[Number(a.row)]);if(b.closest('aside')){ui.view=1;ui.query=''}}
+    else if('next' in a)next();
+    else if('pin' in a)await propose({kind:'pin',id:ui.section,block:Number(a.pin)||null,title:a.pin?'시간 변경 및 고정 · '+d.group[ui.group].blocks[Number(a.pin)-1].name:'시간 고정 상태 변경'});
+    else if('lock' in a)await propose({kind:'lock',no:ui.no,subject:ui.subject,title:'학생 배정 고정 상태 변경'});
+    else if('move' in a||'extra' in a||'suggest' in a){
+      const ids='suggest' in a?[...shell.querySelectorAll('[data-move]')].map(x=>Number(x.dataset.move)):[Number(a.move||a.extra)];
+      for(const id of ids)if(await propose({kind:a.extra?'extra':'move',id,no:ui.no,subject:ui.subject,title:a.extra?'정원 추가 후 배정':'학생 이동 및 연쇄 교환'}))break;
+    }else return;
+    draw();
+    if('next' in a||'row' in a||'subject' in a||'missing' in a)
+      $('.flow-selected .flow-full,.flow-selected .flow-bad,.flow-selected')?.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  shell.onclick=async e=>{
+    const b=e.target.closest('button');
+    if(!b||busy||b.disabled)return;
+    busy=true;
+    try{await action(b)}catch(err){notice=err.message;draw()}finally{busy=false}
+  };
+  shell.onchange=e=>{
+    const t=e.target;
+    if(t.id==='flow-mode')ui.mode=t.value;
+    else if(t.id==='flow-only')ui.only=t.checked;
+    else if(t.id==='flow-group'){ui.group=Number(t.value);select(problems()[0])}
+    else return;
+    draw();
+  };
+  shell.oninput=e=>{
+    if(e.target.type==='search'){ui.query=e.target.value;filter()}
+    if(e.target.id==='flow-count')ui.count=Number(e.target.value);
+  };
+  shell.onkeydown=e=>{
+    if(e.target.matches('input,select,textarea'))return;
+    if((e.ctrlKey||e.metaKey)&&['z','y'].includes(e.key.toLowerCase())){
+      e.preventDefault();$('[data-history="'+(e.shiftKey||e.key.toLowerCase()==='y'?'redo':'undo')+'"]')?.click();return;
+    }
+    const cell=e.target.closest('td,th');
+    if(!cell)return;
+    if(e.ctrlKey&&e.key==='c'){e.preventDefault();navigator.clipboard.writeText(cell.innerText);return}
+    const row=cell.parentElement;
+    const dir={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowDown:[1,0],ArrowUp:[-1,0]}[e.key];
+    if(!dir)return;
+    e.preventDefault();
+    const rows=[...row.parentElement.rows].filter(x=>!x.hidden);
+    const dest=rows[rows.indexOf(row)+dir[0]]?.cells[cell.cellIndex+dir[1]];
+    if(dest){dest.tabIndex=-1;(dest.querySelector('button')||dest).focus()}
+  };
+  await read();
+}

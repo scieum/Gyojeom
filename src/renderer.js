@@ -7,7 +7,7 @@ const GRID_COLS = [null, 'grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols
 const btn = 'inline-flex h-8 items-center rounded-lg bg-[#4c6ef5] px-3 text-[13px] font-semibold text-white hover:bg-[#3b5bdb] disabled:opacity-50'; // S19: 2차 시안 주요 버튼
 const btnGhost = 'inline-flex h-8 items-center rounded-lg border border-[#e0e0e0] bg-white px-3 text-[13px] font-semibold hover:bg-[#f3f3f3]';
 // 빈 화면 (피그마 '빈 화면과 고사실 정리' 348:21774): 움직이는 캐릭터 · 제목 · 설명 · 바로 가는 버튼. 모양은 brand/appearance.css .gyo-empty
-const emptyState = (id, title, sub, links = []) => `<div id="${id}" class="gyo-empty">${appearance.art('inspect', 120)}<h2>${title}</h2><p>${sub}</p>${links.length ? `<div class="gyo-empty-act">${links.map(([href, label], i) => `<a href="${href}" class="${i ? btnGhost : btn}">${label}</a>`).join('')}</div>` : ''}</div>`;
+const emptyState = (id, title, sub, links = [], pose = 'inspect') => `<div id="${id}" class="gyo-empty">${appearance.art(pose, 120)}<h2>${title}</h2><p>${sub}</p>${links.length ? `<div class="gyo-empty-act">${links.map(([href, label], i) => `<a href="${href}" class="${i ? btnGhost : btn}">${label}</a>`).join('')}</div>` : ''}</div>`;
 
 function el(html) {
   const t = document.createElement('template');
@@ -211,9 +211,11 @@ function renderHomeSide(side, hash) {
 // S14: 주제별 메뉴 (decisions 17, design.md 공통 화면 틀). 번호·자물쇠 없이 아무 메뉴나 바로 연다.
 const MENU = [
   { key: 'curriculum', name: '편제표', tabs: [['#/curriculum', '과목표'], ['#/curriculum/groups', '선택 그룹'], ['#/curriculum/standards', '학점 기준'], ['#/curriculum/check', '점검'], ['#/curriculum/view', '보기'], ['#/curriculum/year', '학년도 보기'], ['#/curriculum/plans', '타임 추천']] },
-  { key: 'students', name: '학생 자료', tabs: [['#/work/upload/enroll', '수강신청 결과'], ['#/work/upload/promote', '진급반 자료'], ['#/work/upload/joint', '공동교육과정'], ['#/work/credits', '학생별 이수학점']] },
+  { key: 'students', name: '학생 자료', tabs: [['#/work/upload/enroll', '수강신청 결과'], ['#/work/upload/joint', '공동교육과정'], ['#/work/incoming', '전입생 관리'], ['#/work/credits', '학생별 이수학점']] },
   { key: 'promote', name: '진급반', href: '#/promote', tabs: [['#/promote/scores', '성적'], ['#/promote/subjects', '반영 과목'], ['#/promote/rank', '순위'], ['#/promote/rules', '조건'], ['#/promote', '반 배정'], ['#/promote/export', '진급자료']] },
-  { key: 'sections', name: '이동반 편성', tabs: [['#/work/sections', '분반 수'], ['#/work/blocks', '시간 묶음'], ['#/work/assign', '학생 배정'], ['#/work/unassigned', '미배정'], ['#/work/headcount', '인원표'], ['#/work/confirm', '확정']] },
+  // 사용자 결정 2026-12-30: 학생 배정은 진급반까지 끝낸 뒤 '진급 적용'에서 (피그마 509:22679)
+  { key: 'assign', name: '진급 적용', tabs: [['#/work/assign', '학생 배정'], ['#/work/unassigned', '미배정'], ['#/work/headcount', '인원표'], ['#/work/confirm', '확정']] },
+  { key: 'sections', name: '이동반 편성', tabs: [['#/work/sections', '분반 수'], ['#/work/blocks', '시간 묶음']] },
   { key: 'timetable', name: '시간표', tabs: [['#/timetable', '교과 담당'], ['#/timetable/teachers', '교사·시수'], ['#/timetable/rules', '조건'], ['#/timetable/classes', '학급별'], ['#/timetable/teacher', '교사별'], ['#/timetable/student', '학생별'], ['#/timetable/rooms', '교실별']] },
   { key: 'exam', name: '고사', tabs: [['#/exam', '기간'], ['#/exam/rooms', '고사실'], ['#/exam/schedule', '시간표'], ['#/exam/assign', '고사실 배정'], ['#/exam/roster', '출석부']] },
   { key: 'textbooks', name: '교과서', tabs: [['#/work/textbooks', '수령 안내'], ['#/work/textbooks/list', '수령 목록'], ['#/work/textbooks/student','학생별'], ['#/work/textbooks/changed', '주문 뒤 바뀐 학생']] },
@@ -222,13 +224,21 @@ const MENU = [
 const MORE = [{ key: 'versions', name: '버전', href: '#/work/versions' }, { key: 'backup', name: '백업', href: '#/work/backup' }, { key: 'ai', name: 'AI 연결', href: '#/settings/ai' }, { key: 'profile', name: '프로필', href: '#/settings/profile' }];
 const SOON = Object.fromEntries([...MENU, ...MORE].filter((m) => m.href && !['#/work/export', '#/settings/profile'].includes(m.href)).map((m) => [m.href, m.name]));
 const menuOf = (hash) => [...MENU, ...MORE].find((m) => m.href === hash || m.tabs?.some(([h]) => h === hash));
+const flowMenu=MENU.find(m=>m.key==='sections');
+const semesterTabs=[['#/work/sections','편성 조건'],['#/work/flow','편성 작업표'],['#/work/semester-hours','시수표'],['#/work/semester-confirm','확정']];
+flowMenu.tabs.splice(0,1,...semesterTabs);
+const applyMenu=MENU.find(m=>m.key==='assign')||flowMenu;
+applyMenu.tabs.unshift(['#/work/flow-review','모의안 검토']);
+if(applyMenu===flowMenu)flowMenu.href='#/work/sections';
 
 // 권장 순서에서 아직 안 한 첫 일. 막지 않고 안내만 한다.
 function nextStep(d) {
   const miss = d.promote.enrollOnly.length + d.promote.promoteOnly.length;
   if (d.enroll.students === 0) return ['수강신청 결과 올리기', '#/work/upload/enroll'];
   if (!d.sections.subjects.some(x=>x.sections) || d.sections.subjects.some(x=>x.count&&!x.sections)) return ['분반 수 넣기', '#/work/sections'];
-  if (!d.blocks.placed) return ['분반을 시간 묶음에 놓기', '#/work/blocks'];
+  if (d.hasDraft&&!d.draftSealed) return ['두 학기 편성안 확인','#/work/semester-confirm'];
+  if (d.hasDraft&&!d.work.confirmed_at) return d.promote.file?['모의안 검토 및 반영','#/work/flow-review']:['진급반 자료 올리기','#/work/upload/promote'];
+  if (!d.blocks.placed) return ['모의 편성하기', '#/work/flow'];
   if (!d.assign.done) return ['학생 배정', '#/work/assign'];
   if (d.assign.unassigned) return [`미배정 ${d.assign.unassigned}명 배정`, '#/work/unassigned'];
   if (!d.promote.file) return ['진급반 자료 올리기', '#/work/upload/promote'];
@@ -259,7 +269,7 @@ async function renderSide(snapshot) {
   };
   const active = menuOf(hash)?.key ?? (hash.startsWith('#/promote/') ? 'promote' : undefined); // 진급반 학생별 화면
   const item = (m) => `<a href="${m.href ?? m.tabs[0][0]}" id="nav-${m.key}" ${m.key === active ? 'aria-current="page"' : ''} class="relative flex h-8 items-center justify-between rounded-lg px-2 ${m.key === active ? 'bg-white font-semibold' : 'hover:bg-white/60'}">
-      <span class="gyo-nav-label">${navIcon(m.key)}${m.name}</span>${workDot(count[m.key] || (m.key==="sections" && count.assign))}</a>`;
+      <span class="gyo-nav-label">${navIcon(m.key)}${m.name}</span>${workDot(count[m.key])}</a>`;
   const [nextText, nextHref] = nextStep(d);
   const entry = Number(d.work.school_year) - Number(d.work.grade) + 1;
   side.innerHTML = `
@@ -363,9 +373,12 @@ document.addEventListener('click', (e) => { // 작업 고르기 목록 밖을 �
 
 // D1 제목 줄: 화면 제목 + 화면 안 탭 + 상태 글(예: 미배정 3명) + 오른쪽 주요 버튼 (피그마 2차 시안)
 function workHeader(sub, { data, status = '', action = '', tabs: showTabs = true } = {}) {
-  const moving=menuOf(location.hash)?.key==="sections";
-  if(moving)sub="이동반 편성";
-  const tabs = showTabs && menuOf(location.hash)?.tabs;
+  const menu=menuOf(location.hash), moving=["sections","assign"].includes(menu?.key);
+  if(moving)sub=menu.name;
+  let tabs = showTabs && menuOf(location.hash)?.tabs;
+  if(tabs&&semesterTabs.some(([url])=>url===location.hash))tabs=semesterTabs;
+  else if(tabs&&applyMenu===flowMenu&&location.hash==='#/work/flow-review')
+    tabs=tabs.filter(([url])=>!['#/work/sections','#/work/blocks','#/work/semester-hours','#/work/semester-confirm'].includes(url));
   return `
     <div class="gyo-title"><h1>${esc(sub)}</h1>${moving?movingTools():""}
     ${tabs ? `<div class="inline-flex gap-1 rounded-lg bg-[#f3f3f3] p-1">${tabs.map(([h, n]) =>
@@ -1434,16 +1447,17 @@ async function showCredits(priorError) {
   const body = !c
     ? emptyState('credits-empty', '편제표와 수강신청 결과가 있어야 해요', '학생마다 3년 동안 듣는 학점을 세려면 두 자료가 모두 필요해요.',
       d.enroll.students ? [['#/curriculum', '편제표 보기']] : [['#/work/upload/enroll', '수강신청 결과 올리기'], ['#/curriculum', '편제표 보기']])
-    : `${priorBox(c, priorError,esc,btnGhost)}<div class="mb-3 flex items-center gap-4"><p id="credits-summary" class="font-semibold">국·수·영 합 ${c.kmeMax}학점 초과 <span class="${c.over ? 'text-[#e03131]' : 'text-[#2f9e44]'}">${c.over}명</span> / ${c.rows.length}명</p>
+    : `${priorBox(c, priorError,esc,btnGhost)}<div class="mb-3 flex items-center gap-4"><p id="credits-summary" class="font-semibold">${!c.active?'국·수·영 상한 미적용 · 초과':c.rows.some(r=>r.limit!==c.kmeMax)?'국·수·영 개인별 상한 초과':'국·수·영 합 '+c.kmeMax+'학점 초과'} <span class="${c.over ? 'text-[#e03131]' : 'text-[#2f9e44]'}">${c.over}명</span> / ${c.rows.length}명</p>
         <label class="flex items-center gap-1 text-sm"><input type="checkbox" id="credits-over-only"> 초과 학생만 보기</label></div>
-      <p class="mb-3 text-sm text-[#707070]">${c.entryYear}학년도 입학 편제표의 학교 지정 과목(3년) + 이번 학년도 수강신청 선택 과목 + 지난 학년도 선택 과목 + 공동교육과정 과목을 더했어요.</p>
+      <p class="mb-3 text-sm text-[#707070]">${c.entryYear}학년도 입학 편제표의 학교 지정 과목(3년) + 이번 학년도 수강신청 선택 과목 + 지난 학년도 선택 과목 + 공동교육과정 과목을 더했어요. 전입생은 전적교 인정분과 전입 이후 본교 과목만 합산하며 선택 예시는 제외해요. 국·수·영 숫자를 누르면 계산을 볼 수 있어요.</p>
       <div class="overflow-x-auto"><table id="credits-table" class="w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1 pr-2">학번</th><th class="pr-2">이름</th>
         ${c.areas.map((a) => `<th class="px-1 text-right">${esc(a)}</th>`).join('')}<th class="px-2 text-right">국·수·영</th><th class="px-2 text-right">계</th><th class="px-2 text-right">지난 학년도</th><th class="px-2 text-right">공동</th><th>확인</th></tr></thead>
         <tbody>${c.rows.map((r) => `<tr class="credit-row border-b" data-over="${r.over}" data-no="${esc(r.student_no)}"><td class="py-1 pr-2">${esc(r.student_no)}</td><td class="pr-2">${esc(r.name)}</td>
           ${c.areas.map((a) => `<td class="px-1 text-right">${r.areas[a] || ''}</td>`).join('')}
-          <td class="px-2 text-right font-semibold ${r.over ? 'text-[#e03131]' : ''}">${r.kme}${r.over ? ' 초과' : ''}</td><td class="px-2 text-right">${r.total}</td><td class="px-2 text-right font-semibold text-[#364fc7]">${r.prior || ''}</td><td class="px-2 text-right">${r.joint || ''}</td>
+          <td class="px-2 text-right font-semibold ${r.over ? 'text-[#e03131]' : ''}"><button class="credit-limit">${r.kme}${r.limit==null?'':' / '+r.limit}${r.over ? ' 초과' : ''}</button></td><td class="px-2 text-right">${r.total}</td><td class="px-2 text-right font-semibold text-[#364fc7]">${r.prior || ''}</td><td class="px-2 text-right">${r.joint || ''}</td>
           <td class="text-xs text-[#f59f00]" title="${esc(r.unknown.join(', '))}">${r.unknown.length ? `학점 모름 ${r.unknown.length}` : ''}</td></tr>`).join('')}</tbody></table></div>`;
   app.replaceChildren(el(c ? `<section>${workHeader('학생별 이수학점')}<div class="gyo-panel">${body}</div></section>` : `<section class="gyo-full">${workHeader('학생별 이수학점')}${body}</section>`));
+  if(c)(await import('./credit-limit.mjs')).bindLimits(c,esc);
   if(c)(await import('./transfer-credits.mjs')).bindManual(c,current.filePath,esc,btn,showCredits);
   for (const b of document.querySelectorAll('[data-prior]')) b.onclick = async () => {
     const r = await window.gyojeom.priorEnroll(current.filePath, Number(b.dataset.prior),false,+b.dataset.term);
@@ -1991,6 +2005,8 @@ async function showSections(saved = false, term = current?movingTerm():'all') {
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
   recalc();
+  const form=document.getElementById('sections-form');
+  import('./flow-conditions.mjs').then(m=>{if(form?.isConnected)m.conditions(form,s,parts)});
   document.getElementById('sections-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const input = {
@@ -2157,13 +2173,7 @@ async function showAssign(error, move) {
   if (d.sections.groups.length) {
     const grid = el(`<button id="open-grid" class="${btnGhost}">이동반 작업표</button>`);
     run.before(grid);
-    grid.onclick = async () => {
-      const { openGrid } = await import('./assignment-grid.mjs');
-      if (grid.isConnected) openGrid(app, d, esc, showAssign, groups => {
-        openGroupEditor = groups;
-        location.hash = '#/work/sections';
-      });
-    };
+    grid.onclick = () => window.gyojeom.openGridWindow(current.filePath, d.movingTerm); // 새 창 (피그마 514:22653)
   }
   run.addEventListener('click', async (e) => {
     document.getElementById('open-grid')?.remove();
@@ -2276,6 +2286,18 @@ async function showMoveBox(no, msg) {
 // S7 미배정 학생과 막힌 이유 (피그마 /work/unassigned 2개) — 상태: 미배정 없음 / 미배정 있음(거르기 칩 + 학생 카드)
 // 학번은 주소나 방문 기록에 남기지 않고 화면을 바꿀 때 한 번만 전달한다.
 let pendingStudent;
+// 이동반 작업표 창(피그마 514:22653)에서 한 일을 이 창에서 이어 한다: 미배정 해결 · 그룹 설정 · 학생 옮긴 뒤 새로 그리기
+window.gyojeom.onGridEvent?.((x) => {
+  if (!current) return;
+  if (x.move) {
+    if (location.hash === '#/work/assign') showAssign(null, x.move);
+    else { pendingStudent = x.move; location.hash = '#/work/assign'; }
+  } else if (x.groups !== undefined) {
+    if (location.hash === '#/work/sections') document.getElementById('group-open')?.click();
+    else { openGroupEditor = x.groups; location.hash = '#/work/sections'; }
+  } else if (location.hash === '#/work/assign') showAssign();
+  else route();
+});
 async function showUnassigned() {
   if (!current) { location.hash = '#/'; return; }
   const d = await window.gyojeom.getWork(current.filePath,movingTerm());
@@ -2284,7 +2306,7 @@ async function showUnassigned() {
   const displayNo=new Map(d.students.map(s=>[s.student_no,s.new_student_no||s.student_no]));
   let body;
   if (!d.assign.done) body = emptyState('unassigned-empty', '아직 학생을 배정하지 않았어요', '학생 배정을 마치면 넣지 못한 학생과 그 이유를 여기서 보여 줘요.', [['#/work/assign', '학생 배정하러 가기']]);
-  else if (u.length === 0) body = `<div class="gyo-note">${appearance.art('complete')}<p id="unassigned-none" class="text-green-700">미배정 0명</p></div>`;
+  else if (u.length === 0) body = emptyState('unassigned-none', '모든 학생을 배정했어요', '미배정 학생이 없어요. 인원표에서 분반 인원을 확인하고 편성안을 확정하세요.', [['#/work/confirm', '편성안 확정하기'], ['#/work/headcount', '인원표 보기']], 'complete'); // 피그마 509:22679
   else {
     const kinds = [...new Set(u.map((x) => unassignedWhy(x).chip))];
     const chip = (k, label, count) => `<button type="button" data-chip="${k}" class="${k ? '' : 'as-on'}">${label}<span>${count}</span></button>`;
@@ -2520,6 +2542,9 @@ function route() {
   }
   else if (h === '#/work/upload/promote') showPromote();
   else if (h === '#/work/upload/joint') showJoint();
+  else if(h==='#/work/incoming'&&current)import('./incoming.mjs').then(m=>{
+    if(location.hash===h&&current)m.openIncoming({app,file:current.filePath,esc,btn,btnGhost,workHeader,confirmBox});
+  });
   else if (h === '#/work/credits') showCredits();
   else if (h.startsWith('#/work/textbooks') && current) {
     import('./textbook.mjs').then(({ openTextbook }) => {
@@ -2527,6 +2552,18 @@ function route() {
     });
   }
   else if (h === '#/work/sections') showSections();
+  else if (['#/work/semester-hours','#/work/semester-confirm'].includes(h)&&current) {
+    const file=current.filePath;
+    import('./semester-confirm.mjs').then(m=>{
+      if(location.hash===h&&current?.filePath===file)m.openSemesters({app,file,esc,btn,workHeader,renderSide,confirmBox,selectMovingTerm,hours:h.endsWith('hours')});
+    });
+  }
+  else if ((h==='#/work/flow'||h==='#/work/flow-review')&&current) {
+    const file=current.filePath, term=h.endsWith('review')?'all':movingTerm();
+    import('./flow-board.mjs').then(m=>{
+      if(location.hash===h&&current?.filePath===file)m.openBoard({app,file,term,esc,btn,workHeader,renderSide,confirmBox,review:h.endsWith('review')});
+    });
+  }
   else if (h === '#/work/blocks') showBlocks();
   else if (h === '#/work/assign') showAssign(null, pendingStudent);
   else if (h === '#/work/unassigned') showUnassigned();

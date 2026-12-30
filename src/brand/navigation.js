@@ -28,7 +28,7 @@ function arrangeWorkMenu(side, menu) {
   const original=workMenuDefault;
   const nodes=menu.map(m=>side.querySelector('#nav-'+m.key)).filter(Boolean);
   const divider=nodes.at(-1).nextElementSibling;
-  const groups=[original.slice(0,4),original.slice(4)];
+  const groups=[original.slice(0,workMenuGrade),original.slice(workMenuGrade)];
   const groupOf=a=>groups.findIndex(keys=>keys.includes(a.id.slice(4)));
   const titles=['학년별 업무','전교 업무'].map(text=>{
     const heading=document.createElement('h2');

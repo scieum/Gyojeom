@@ -1,0 +1,31 @@
+.credit-dialog{width:min(504px,calc(100vw - 32px));max-height:calc(100vh - 32px);margin:auto;border:none;border-radius:18px;background:#fff;color:#1b2436;padding:0;box-shadow:0 18px 55px #101c3a29,0 3px 10px #101c3a0a;font-size:13px;line-height:1.55;font-variant-numeric:tabular-nums}
+.credit-dialog::backdrop{background:rgba(25,36,59,.34);backdrop-filter:blur(2px)}
+.credit-dialog header,.credit-dialog .cd-label,.credit-dialog .cd-score>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.credit-dialog header{align-items:flex-start;padding:20px 26px 16px;color:#667286}
+.credit-dialog h2,.credit-dialog h3,.credit-dialog b{font-weight:650;color:#1b2436}
+.credit-dialog h2{font-size:19px;letter-spacing:-.03em;margin:0 0 3px}
+.credit-dialog h3{font-size:15px}
+.credit-dialog button{cursor:pointer;border-radius:9px}
+.credit-dialog button:focus-visible{outline:2px solid #7289ff;outline-offset:3px}
+.credit-dialog header button{font-size:24px;line-height:32px;width:32px;margin-right:-4px}
+.credit-dialog header button:hover{background:#f1f3f7}
+.credit-dialog .cd-score{margin:0 26px;background:#f3f6ff;color:#405fe5;padding:14px 20px 26px;border-radius:13px}
+.credit-dialog .cd-score strong{font-size:32px;font-weight:700}
+.credit-dialog .cd-score span{color:#667286;margin-right:auto;font-size:16px;font-weight:600;padding-top:9px}
+.credit-dialog .cd-score b{color:inherit;font-size:16px}
+.credit-dialog .cd-over{background:#fff5f3;color:#c33d32}
+.credit-dialog .cd-bar{display:flex;height:9px;border-radius:8px;background:#dfe5f1;margin-top:11px;overflow:hidden}
+.credit-dialog .cd-bar i{background:#405fe5;border-radius:8px}
+.credit-dialog .cd-over i{border-radius:8px 0 0 8px}
+.credit-dialog .cd-over em{background:#e55343;min-width:6px}
+.credit-dialog section{padding:20px 26px 32px;color:#667286}
+.credit-dialog .cd-grid{display:flex;margin:16px 0 18px}
+.credit-dialog .cd-grid>div{flex:1}
+.credit-dialog .cd-grid>div+div{padding-left:20px;border-left:1px solid #e3e7ef}
+.credit-dialog .cd-grid b{display:block;font-size:17px;margin-top:4px}
+.credit-dialog p{margin:8px 0 0;word-break:keep-all;overflow-wrap:anywhere}
+.credit-dialog p b{font-size:14px}
+.credit-dialog .cd-note{color:#a64b10}
+.credit-dialog footer{border-top:1px solid #e7eaf1;display:flex;justify-content:flex-end;padding:18px 26px}
+.credit-dialog footer button{min-width:87px;height:38px;background:#405fe5;color:white;font-size:14px;font-weight:600}
+.credit-dialog footer button:hover{background:#344ec7}

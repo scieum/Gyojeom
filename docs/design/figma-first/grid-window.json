@@ -1,0 +1,9 @@
+{
+  "url": "https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/Gyojeom?node-id=514-22653",
+  "before": {
+    "src/assignment-grid.mjs": "31e716615950a85f547e5ea3e5cbd66422eb3ce4",
+    "src/section-total.js": "2525ec5273071e0bd1e92e5a456a03e22e21a62d",
+    "src/grid.html": null,
+    "src/grid.mjs": null
+  }
+}

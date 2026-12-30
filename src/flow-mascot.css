@@ -1,0 +1,15 @@
+.flow .flow-wait{gap:16px;text-align:center;padding:10px 0}
+.flow .flow-wait output:not(:empty){padding:0;background:none;color:#424d62}
+.flow .flow-wait p{color:#68748b;font-size:13px;min-height:20px}
+.flow-wait progress{appearance:none;display:block;height:6px;border:0;border-radius:8px;overflow:hidden;background:#edf1fa}
+.flow-wait progress::-webkit-progress-bar{background:#edf1fa}
+.flow-wait progress::-webkit-progress-value{background:#4263eb;border-radius:8px}
+.flow-wait progress:indeterminate::-webkit-progress-bar{background:linear-gradient(90deg,#edf1fa 30%,#4263eb 43% 57%,#edf1fa 70%) 50% 0 / 220% 100%}
+@media(prefers-reduced-motion:no-preference){
+ .flow-wait .gyo-art svg{animation:gyo-float 3.6s ease-in-out infinite}
+ .flow-wait :is(.gj-first,.gj-second,.gj-block,.gj-arrow){animation-iteration-count:infinite;animation-duration:2.6s;animation-direction:alternate}
+ .flow-wait progress::-webkit-progress-value{transition:width .2s ease-out}
+ .flow-wait progress:indeterminate::-webkit-progress-bar{animation:flow-scan 1.6s ease-in-out infinite alternate}
+}
+@keyframes flow-scan{from{background-position:93% 0}to{background-position:7% 0}}
+@media(max-height:680px){.flow .flow-wait{gap:10px}.flow .flow-wait .gyo-art{width:124px}}

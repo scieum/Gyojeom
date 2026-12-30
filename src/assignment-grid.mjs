@@ -21,7 +21,10 @@ export async function openGrid(app, d, esc, refresh, configure, saved) {
   app.append(dialog);
   const $ = s => dialog.querySelector(s);
   dialog.onclose = () => dialog.remove();
-  $('#ag-close').onclick = () => dialog.close();
+  // 새 창(피그마 514:22653)에서는 닫기·Esc가 창을 닫는다
+  const own = document.body.dataset.window === 'grid';
+  $('#ag-close').onclick = () => own ? window.close() : dialog.close();
+  if (own) dialog.oncancel = (e) => { e.preventDefault(); window.close(); };
   dialog.showModal();
   const settings = $('#ag-settings');
   settings.onclick = () => {
@@ -119,7 +122,7 @@ export async function openGrid(app, d, esc, refresh, configure, saved) {
           dialog.close();
           await refresh();
           const updated = await api.getWork(file,d.movingTerm);
-          if (app.querySelector('#open-grid') && !updated.error)
+          if ((own || app.querySelector('#open-grid')) && !updated.error)
             await openGrid(app, updated, esc, refresh, configure, state);
         } finally { dialog.inert = false; }
       };

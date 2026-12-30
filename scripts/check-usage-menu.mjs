@@ -7,9 +7,9 @@ try{
   page.setDefaultTimeout(7000);
   await newWork(ctx);
   const keys=()=>page.locator('#side a[draggable=true]').evaluateAll(a=>a.map(b=>b.id.slice(4)));
-  const start=['curriculum','students','sections','promote','timetable','textbooks','export','exam'];
+  const start=['curriculum','students','sections','promote','assign','timetable','textbooks','export','exam']; // 진급 적용은 진급반 다음 (피그마 509:22679)
   assert.deepEqual(await keys(),start);
-  await page.locator('#nav-promote').press('Alt+ArrowDown');
+  await page.locator('#nav-assign').press('Alt+ArrowDown'); // 학년별 업무의 맨 끝은 더 내려가지 않는다
   assert.deepEqual(await keys(),start);
   await page.dragAndDrop('#nav-textbooks','#nav-sections');
   assert.deepEqual(await keys(),start);

@@ -15,8 +15,12 @@ const { makeEnrollXlsx } = createRequire(import.meta.url)('./fixtures.js');
     await prepare(ctx, 'assign', { enrollFile });
     await go(ctx.page, '#/work/unassigned');
     await ctx.page.locator('#unassigned-none').waitFor();
-    assert.equal(await ctx.page.locator('#unassigned-none').innerText(), '미배정 0명');
-    ok('1: 미배정이 없으면 "미배정 0명"');
+    // 가운데 빈 화면 (피그마 509:22679): 제목 · 설명 · 확정하기 · 인원표 보기
+    assert.equal(await ctx.page.locator('#unassigned-none h2').innerText(), '모든 학생을 배정했어요');
+    assert.deepEqual(await ctx.page.locator('#unassigned-none a').evaluateAll((a) => a.map((x) => x.getAttribute('href'))), ['#/work/confirm', '#/work/headcount']);
+    await ctx.page.waitForTimeout(800); // 화면이 바뀌는 효과가 끝난 뒤 찍는다
+    await ctx.page.screenshot({ path: path.join(ctx.tmp, 's7-none.png') });
+    ok('1: 미배정이 없으면 가운데에 "모든 학생을 배정했어요"');
   } finally {
     await ctx.app.close();
   }

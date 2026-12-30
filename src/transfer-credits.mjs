@@ -11,10 +11,15 @@ export function bindManual(c,file,esc,btn,refresh){
     b.textContent=manual.length?'수기 수정 ('+manual.length+')':'직접 입력';
     b.className='ml-2 text-blue-700 font-semibold';
     row.lastElementChild.append(b);
+    if(student.transfer){
+      b.textContent='전입생 관리';
+      b.onclick=async()=>{(await import('./incoming.mjs')).focusStudent(no);location.hash='#/work/incoming'};
+      continue;
+    }
     b.onclick=()=>{
       const d=document.createElement('dialog');
       d.className='m-auto rounded-xl p-6 shadow-xl';
-      d.innerHTML='<h2>전학생 이수학점 · '+esc(no)+' '+esc(student.name)+'</h2><p class="my-3 text-xs">빠진 선택 과목만 입력하세요. 같은 학년 파일의 같은 과목보다 수기 입력을 우선해요. 학교 지정 과목은 이미 포함돼요.</p><div style="max-height:50vh;overflow:auto"></div><button class="my-3">+ 과목 추가</button><p role="alert" class="text-red-700"></p><footer class="flex justify-end gap-4"><button>취소</button><button class="'+btn+'">저장</button></footer>';
+      d.innerHTML='<h2>선택 과목 수기 입력 · '+esc(no)+' '+esc(student.name)+'</h2><p class="my-3 text-xs">빠진 선택 과목만 입력하세요. 같은 학년 파일의 같은 과목보다 수기 입력을 우선해요. 학교 지정 과목은 이미 포함돼요.</p><div style="max-height:50vh;overflow:auto"></div><button class="my-3">+ 과목 추가</button><p role="alert" class="text-red-700"></p><footer class="flex justify-end gap-4"><button>취소</button><button class="'+btn+'">저장</button></footer>';
       const list=d.querySelector('div'),[add,cancel,save]=d.querySelectorAll('button');
       const options=(a,v,s='')=>a.map(x=>'<option value="'+esc(String(x))+'" '+(x===v?'selected':'')+'>'+esc(String(x))+s+'</option>').join('');
       function append(x={}){
