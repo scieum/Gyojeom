@@ -2502,7 +2502,7 @@ async function showExport(result) {
   const saveFiles = async (kind) => {
     const work = current.filePath;
     const result = await (await import('./curriculum-save.mjs')).save(work, kind);
-    if (current?.filePath !== work || !/^#\/work\/(export|ops\/[0-8])$/.test(location.hash)) return;
+    if (current?.filePath !== work || !/^#\/work\/(export|ops\/[0-9])$/.test(location.hash)) return;
     if (result.files?.length > 1) result.file = result.files.length + '개 파일 · ' + result.folder;
     await saved(result);
   };
@@ -2591,7 +2591,7 @@ function route() {
   else if (h === '#/work/assign') showAssign(null, pendingStudent);
   else if (h === '#/work/unassigned') showUnassigned();
   else if (h === '#/work/confirm') showConfirm();
-  else if (/^#\/work\/ops\/[0-8]$/.test(h)) showOperations({tab:Number(h.at(-1))});
+  else if (/^#\/work\/ops\/[0-9]$/.test(h)) showOperations({tab:Number(h.at(-1))}); // 0~9: 책걸상까지 10개 업무
   else if (h === '#/work/export') showExport();
   else if (h === '#/work/headcount') showHeadcount();
   else if (h === '#/settings/profile') showProfile();

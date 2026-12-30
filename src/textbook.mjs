@@ -119,8 +119,8 @@ export async function openTextbook(ctx, hash) {
   };
   const when = (at) => { const d = new Date(at); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
   if (!v.base) {
-    // 단추는 안내 바로 아래, 긴 설명은 두 줄 (피그마 577:23394)
-    page(`<div class="gyo-panel">${empty('아직 교과서 주문 기준을 정하지 않았어요', '교과서를 주문한 때의 수강신청을 기준으로 정해 두면,<br>그 뒤 선택을 바꾼 학생도 주문 때 과목으로 받게 할 수 있어요.', `<button type="button" id="textbook-base" class="${btn}">주문 기준 정하기</button>`)}</div>`);
+    // 판 가운데, 단추는 안내 바로 아래, 긴 설명은 두 줄 (피그마 577:23394)
+    page(empty('아직 교과서 주문 기준을 정하지 않았어요', '교과서를 주문한 때의 수강신청을 기준으로 정해 두면,<br>그 뒤 선택을 바꾼 학생도 주문 때 과목으로 받게 할 수 있어요.', `<button type="button" id="textbook-base" class="${btn}">주문 기준 정하기</button>`), '', true);
   } else {
     page(`<div class="gyo-panel">
       <div id="textbook-base-note" class="mb-4 flex items-center gap-2 rounded-lg bg-[#edf2ff] px-4 py-2.5"><span class="h-2 w-2 shrink-0 rounded-full bg-[#4c6ef5]" aria-hidden="true"></span>

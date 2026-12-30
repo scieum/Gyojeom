@@ -3,6 +3,9 @@
 .pm .gyo-title button { white-space: nowrap; }
 .pm-wrap { display: flex; flex: 1; min-height: 0; }
 .pm-main { flex: 1; min-width: 0; overflow: auto; }
+/* 반 배정: 배정 조건 줄(찾기·단추)은 그대로 두고 반 카드만 스크롤 (피그마 589:23928) */
+.pm-main:has(> .pm-board) { display: flex; flex-direction: column; overflow: hidden; }
+.pm-main > .pm-board { flex: 1; min-height: 0; overflow: auto; }
 .pm-error:empty { display: none; }
 .pm-error { margin: 12px 16px 0; padding: 10px 16px; border-radius: 8px; background: #fff0f0; color: #e03131; }
 .pm-banner { margin: 0 16px 12px; padding: 12px 16px; border-radius: 8px; font-size: 13px; }
@@ -144,9 +147,13 @@
 .pm-cond > span:first-of-type { color: #707070; font-size: 12px; }
 .pm-legend { margin-left: auto; color: #707070; font-size: 12px; }
 .pm-cond .pm-chev { margin-left: 8px; }
-.pm-cond .pm-find { width: 120px; height: 26px; margin-left: auto; padding: 0 8px; border: 1px solid #d6d6d6; border-radius: 6px; background: #fff; font-size: 12px; }
-.pm-cond .pm-find:focus { border-color: #4c6ef5; outline: none; }
+.pm-cond-act { display: flex; gap: 8px; }
+.pm-cond-act > button { height: 28px; }
+/* #app input 공통 규칙(회색·높이 32)보다 앞서게 (피그마 528:23494 학생 찾기 칸) */
+#app .pm-main .pm-cond .pm-find { width: 120px; height: 26px; min-height: 0; margin-left: auto; padding: 0 8px; border: 1px solid #d6d6d6; border-radius: 6px; background: #fff; font-size: 12px; }
+#app .pm-main .pm-cond .pm-find:focus { border-color: #4c6ef5; outline: none; }
 .pm-find-hint { color: #4c6ef5; font-size: 12px; white-space: nowrap; }
+.pm-find-hint:empty { display: none; }
 .pm-find-hint + .pm-legend { margin-left: 0; }
 .pm-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 16px 0; }
 .pm-pills > span { color: #707070; font-size: 12px; margin-right: 4px; }
@@ -178,16 +185,17 @@
 .pm-st.same { background: #fff6e0; }
 .pm-st.sport, .pm-st.wish { background: #eef4ff; }
 .pm-blocked { max-width: 560px; margin: 96px auto 0; text-align: center; }
-.pm-blocked h2 { font-size: 17px; font-weight: 600; }
-.pm-blocked > p { margin: 6px 0 22px; color: #707070; }
+/* 피그마 576:25780: 제목 17/26 (#app h2 공통 15px보다 앞서게), 설명 13/20, 상자는 설명 아래 28 */
+#app .pm-blocked h2 { font-size: 17px; font-weight: 600; line-height: 26px; }
+.pm-blocked > p { margin: 6px 0 28px; color: #707070; line-height: 20px; }
 .pm-blocked ul { text-align: left; border: 1px solid #e0e0e0; border-radius: 12px; background: #fff; }
 .pm-blocked li { position: relative; display: grid; grid-template-columns: 1fr auto; column-gap: 12px; row-gap: 2px; padding: 16px 16px 16px 34px; border-top: 1px solid #ededed; }
 .pm-blocked li:first-child { border-top: 0; }
 .pm-blocked li::before { content: ""; position: absolute; left: 19px; top: 23px; width: 6px; height: 6px; border-radius: 50%; background: #e03131; }
 .pm-blocked li.warn::before { background: #f59f00; }
-.pm-blocked li b { font-weight: 600; }
+.pm-blocked li b { font-weight: 600; line-height: 20px; }
 .pm-blocked li span { grid-column: 1; color: #707070; font-size: 12px; }
-.pm-blocked li a { grid-column: 2; grid-row: 1 / span 3; align-self: center; padding: 6px 12px; border: 1px solid #e0e0e0; border-radius: 8px; background: #fff; font-weight: 600; }
+.pm-blocked li a { grid-column: 2; grid-row: 1 / span 3; align-self: center; padding: 5px 12px; line-height: 20px; border: 1px solid #e0e0e0; border-radius: 8px; background: #fff; font-weight: 600; }
 .pm-blocked li a:hover { background: #f3f3f3; }
 .pm-st.found { background: #edf2ff; box-shadow: inset 0 0 0 1px #4c6ef5; }
 .pm-board.dragging .pm-room.off { opacity: .4; }

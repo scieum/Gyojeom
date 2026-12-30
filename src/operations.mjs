@@ -34,7 +34,7 @@ export async function mount(host,d,escape,refresh,confirmBox,initial={}){
   const el=id=>host.querySelector('#op-'+id),val=id=>el(id)?.value;
   const w=d.work,ex=w.neis_export,students=d.students;
   const studentLabel=s=>[s.student_no,s.new_student_no,s.name].filter(Boolean).join(' ');
-  let x,tab=initial.tab??0,no=initial.no??students[0]?.student_no,term=1,generation=0,rows=[],times={};
+  let x,tab=initial.tab??0,no=initial.no??students[0]?.student_no,term=1,generation=0,rows=[],times={},deskGrade=Number(w.grade)||0;
   const message=text=>{el('message').textContent=text};
   function on(id,fn,event='click'){
     const node=el(id),gen=generation;
@@ -268,13 +268,18 @@ export async function mount(host,d,escape,refresh,confirmBox,initial={}){
       on('handoff',()=>output(d.title+' 인수인계','xlsx',[['전달 사항',val('memo'),'']]));
     }
     if(tab===9){
-      // 책걸상 필요 수 (피그마 578:23691, lib/desks.js)
-      const k=x.desks;
+      // 책걸상 필요 수 (피그마 584:23817, lib/desks.js). 학년 단추 0은 전체, 처음은 이 작업의 학년. 특별실은 고른 학년이 쓰는 것만 그 학년 인원으로
+      const k=x.desks,g=deskGrade;
       tools(button('desks','엑셀 저장'),'일반 교실은 반 인원과 그 학년 이동반 분반 중 큰 수, 특별실은 그 실을 쓰는 분반 중 가장 큰 수예요.');
-      const list=[...k.classes.map(c=>[c.name,'반 '+c.students+'명'+(c.mobile?' · 이동반 최대 '+c.mobile+'명':''),c.need+'개']),
-        ...k.rooms.map(r=>[r.name+(r.count>1?' ('+r.count+'실)':''),r.uses.join(' · ')||'쓰는 과목 없음 · 시간표 조건에서 과목별 특별실을 정해요',r.need?r.need+'개'+(r.count>1?' × '+r.count+'실':''):'–'])];
-      paint(list.length?[...list,['합계','일반 교실 '+k.classes.length+'실 · 특별실 '+k.rooms.reduce((a,r)=>a+r.count,0)+'실',k.total+'개']]:[['책걸상','학생 자료와 학급 수를 먼저 확인하세요','']]);
-      on('desks',()=>output(d.title+' 책걸상 필요 수','xlsx'));
+      el('tools').insertAdjacentHTML('afterbegin','<div class="ops-seg" role="group" aria-label="학년">'+['전체','1학년','2학년','3학년'].map((s,i)=>'<button type="button" data-grade="'+i+'" aria-pressed="'+(i===g)+'">'+s+'</button>').join('')+'</div>');
+      const classes=k.classes.filter(c=>!g||c.grade===g);
+      const rooms=k.rooms.map(r=>{const uses=r.uses.filter(u=>!g||u.grade===g);return {...r,uses,need:g?Math.max(0,...uses.map(u=>u.n)):r.need}}).filter(r=>!g||r.uses.length);
+      const list=[...classes.map(c=>[c.name,'반 '+c.students+'명'+(c.mobile?' · 이동반 최대 '+c.mobile+'명':''),c.need+'개']),
+        ...rooms.map(r=>[r.name+(r.count>1?' ('+r.count+'실)':''),r.uses.map(u=>u.text).join(' · ')||'쓰는 과목 없음 · 시간표 조건에서 과목별 특별실을 정해요',r.need?r.need+'개'+(r.count>1?' × '+r.count+'실':''):'–'])];
+      const total=classes.reduce((a,c)=>a+c.need,0)+rooms.reduce((a,r)=>a+r.need*r.count,0);
+      paint(list.length?[...list,['합계','일반 교실 '+classes.length+'실 · 특별실 '+rooms.reduce((a,r)=>a+r.count,0)+'실',total+'개']]:[['책걸상','학생 자료와 학급 수를 먼저 확인하세요','']]);
+      for(const b of host.querySelectorAll('[data-grade]'))b.onclick=()=>{deskGrade=Number(b.dataset.grade);render()};
+      on('desks',()=>output(d.title+' 책걸상 필요 수 '+(g?g+'학년':'전체'),'xlsx'));
     }
   }
   host.textContent='운영 자료를 확인하고 있어요.';

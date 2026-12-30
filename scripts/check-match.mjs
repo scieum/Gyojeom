@@ -470,6 +470,39 @@ const CASES = [
     },
     async after(ctx) { await promoteSlow(ctx, 0); if (await ctx.page.locator('#side.compact').count()) await ctx.page.click('#side-toggle'); await go(ctx.page, '#/promote/scores'); },
   },
+  // 진급반 반 배정 위쪽 점검 표시 4개와 배정 조건 줄 끝 단추 (피그마 589:23928): 운동부 3명 · 같은 반 희망 2쌍을 넣고 바로 배정. 사이드바 접힘, 제목 줄과 배정 조건 줄만 본다
+  {
+    name: 'promote-flags', ref: 'promote-flags.png', max: 0.021, region: { x: 49, y: 9, width: 942, height: 104 },
+    async setup(ctx) {
+      const work = await promoteScores(ctx);
+      const rules = { count: 8, limits: {}, pairs: [], sports: [['20101'], ['20201'], ['20301']], together: [['20102', '20202'], ['20302', '20402']] };
+      const res = await ctx.page.evaluate(([f, x]) => window.gyojeom.schoolTask(f, 'promote', 'assign', x), [work, rules]);
+      if (res?.error) throw new Error(res.error);
+      if (!(await ctx.page.locator('#side.compact').count())) await ctx.page.click('#side-toggle');
+      await go(ctx.page, '#/promote/rules');
+      await go(ctx.page, '#/promote');
+      await ctx.page.locator('#pm-wish').waitFor();
+      await ctx.page.mouse.move(5, 715);
+    },
+    async after(ctx) { if (await ctx.page.locator('#side.compact').count()) await ctx.page.click('#side-toggle'); await go(ctx.page, '#/promote/scores'); },
+  },
+  {
+    // 진급번호를 붙일 수 없는 이유 (피그마 592:23984, 576:25780을 이 자료로): 반을 나눈 뒤 3명을 반 미정으로 되돌림
+    name: 'promote-blocked', ref: 'promote-blocked.png', max: 0.021, region: PANEL,
+    async setup(ctx) {
+      const work = await promoteScores(ctx);
+      const res = await ctx.page.evaluate((f) => window.gyojeom.schoolTask(f, 'promote', 'assign', { count: 8, limits: {}, pairs: [] }), work);
+      if (res?.error) throw new Error(res.error);
+      const workLib = (await import('node:module')).createRequire(import.meta.url)('../lib/work.js');
+      const doc = workLib.readDoc(work);
+      for (const no of Object.keys(doc.promotion.plan).sort().slice(0, 3)) delete doc.promotion.plan[no];
+      workLib.writeDoc(work, doc);
+      await go(ctx.page, '#/promote/export');
+      await ctx.page.locator('.pm-blocked').waitFor();
+      await ctx.page.mouse.move(5, 715);
+    },
+    async after(ctx) { await go(ctx.page, '#/promote/scores'); },
+  },
   // 피그마 348:22692 위쪽 [업데이트] 알약: 개발 실행에서는 새 버전을 안 받으니 메인에서 상태만 보내 찍는다. 로고~작업 고르기 줄만 본다
   ...[['update-available', { state: 'available', version: '0.6.1' }], ['update-downloading', { state: 'downloading', version: '0.6.1', percent: 42 }],
     ['update-ready', { state: 'ready', version: '0.6.1' }]].map(([name, state]) => ({
@@ -603,6 +636,18 @@ const CASES = [
     },
     async after(ctx) { await ctx.app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('timetable:task'); ipcMain.handle('timetable:task', globalThis.__ttTask); }); },
   },
+  opsCase('ops-desks', 9), // 책걸상 · 학년 고르기 (피그마 584:23817)
+  // 교과서 (운영 관리와 같은 가상 3학년 작업): 주문 기준 전 빈 화면 (피그마 577:23394) · 학생별 위쪽 단추 줄, 반 전체 인쇄 (피그마 586:23828)
+  ...[['textbook-empty', '#/work/textbooks/changed', '#textbook-base', PANEL], ['textbook-student', '#/work/textbooks/student', '#books-class', { x: 181, y: 57, width: 810, height: 42 }]].map(([name, hash, id, region]) => ({
+    name, ref: name + '.png', max: 0.021, region,
+    async setup(ctx) {
+      await opsOpen(ctx, 0);
+      await go(ctx.page, hash);
+      await ctx.page.locator(id).waitFor();
+      await ctx.page.mouse.move(5, 715);
+      await ctx.page.waitForTimeout(1800);
+    },
+  })),
   {
     // 자동 버전 기록 실패 뒤 메뉴 아래 알림 (피그마 571:23006). 720px 창에서 메뉴가 넘치지 않는지도 본다. 확정 전 '다음' 문구라서 변경 자료 앞
     name: 'side-warn', ref: 'side-warn.png', max: 0.021, region: { x: 8, y: 648, width: 164, height: 68 },
@@ -675,6 +720,15 @@ async function promoteWork(ctx) {
   await ctx.page.locator('#pick-scores').waitFor();
   return work;
 }
+// 새 진급반 작업에 성적 파일 8개를 올린다
+async function promoteScores(ctx) {
+  const work = await promoteWork(ctx);
+  const files = await promoteFiles(ctx.tmp);
+  await ctx.app.evaluate(({ dialog }, list) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: list }); }, files);
+  await ctx.page.click('#pick-scores');
+  await ctx.page.locator('.pm-metrics').waitFor();
+  return work;
+}
 // 반마다 26명 × 41과목 성적 파일 8개 (가짜 이름)
 async function promoteFiles(dir) {
   const Excel = (await import('exceljs')).default;
@@ -718,7 +772,7 @@ try {
   await page.waitForFunction(() => window.innerWidth === 1000 && window.innerHeight === 720);
   for (const c of CASES.filter((x) => !only || only.split(",").includes(x.name))) { // 이름 여러 개는 쉼표로
     if (c.pending && !only) { console.log(`SKIP ${c.name}: ${c.pending}`); continue; }
-    await c.setup(ctx);
+    try { await c.setup(ctx); } catch (e) { console.log(`${c.name} 준비 실패 · 화면 ${await page.evaluate(() => location.hash + ' ' + document.body.innerText.slice(0, 300).replace(/\s+/g, ' ') + ' · ' + (document.querySelector('dialog[open]')?.id ?? '열린 창 없음'))}`); throw e; }
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(300);
     if (process.env.PROBE) console.log(c.name, await page.evaluate(process.env.PROBE)); // 크기 재기용: PROBE='자바스크립트 식'

@@ -13,6 +13,10 @@
 #operations .ops-row button{min-width:138px;height:39px;font-size:14px;font-weight:600;padding:0 16px;border-radius:8px;color:white;background:var(--op-blue);text-decoration:none}
 #operations .ops-row button:hover{background:#2947bc}
 #operations .ops-row #op-undo{color:#334566;border:1px solid #d9dfe8;background:white}
+#operations .ops-seg{display:flex;width:fit-content;gap:2px;height:36px;padding:3px;margin-bottom:14px;background:#fff;border:1px solid #d9dfe8;border-radius:8px}
+#operations .ops-seg button{height:28px;padding:0 14px;border-radius:6px;font-size:14px;font-weight:400;color:#192334}
+#operations .ops-seg button:hover:not([aria-pressed=true]){background:var(--op-soft);text-decoration:none}
+#operations .ops-seg button[aria-pressed=true]{background:#edf2ff;color:var(--op-blue);font-weight:600;text-decoration:none}
 #operations #op-tools p{font-size:13px;line-height:1.65;color:var(--op-muted);margin:10px 0 18px;word-break:keep-all}
 #operations:not(.comparing) #op-list{overflow:auto;max-height:none}
 #operations .ops-data{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;font-size:14px;font-variant-numeric:tabular-nums;color:#192334}

@@ -91,7 +91,12 @@ try{
   await page.getByText('저장했어요.',{exact:true}).first().waitFor();
   const wb=new excel.Workbook();await wb.xlsx.readFile(report);
   assert.equal(wb.worksheets[0].lastRow.getCell(2).value,'다음 학기 확인');
-  await tab(9);assert.match(await page.innerText('#op-list'),/3-1\s+반 \d+명[\s\S]*합계/); // 책걸상 (피그마 578:23691)
+  // 책걸상 (피그마 584:23817): 처음은 이 작업 학년(3학년), 다른 학년은 자료가 없으면 안내 한 줄, 전체는 모든 학년
+  await tab(9);assert.match(await page.innerText('#op-list'),/3-1\s+반 \d+명[\s\S]*합계/);
+  assert.equal(await page.getAttribute('[data-grade="3"]','aria-pressed'),'true');
+  await page.click('[data-grade="1"]');await page.locator('#op-list',{hasText:'학생 자료와 학급 수를 먼저 확인하세요'}).waitFor();
+  await page.click('[data-grade="0"]');await page.locator('#op-list',{hasText:'3-1'}).waitFor();
+  assert.equal(await page.getAttribute('[data-grade="0"]','aria-pressed'),'true');
   await panel.screenshot({path:path.join(tmp,'desks.png')});
   await go(page,'#/work/confirm');await page.click('#confirm-run');await page.waitForSelector('#confirm-done');
   await go(page,'#/work/export');await page.click('#x-neis');await queue([tmp]);await page.click('#neis-save');

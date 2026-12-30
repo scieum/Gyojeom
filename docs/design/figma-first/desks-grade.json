@@ -1,0 +1,8 @@
+{
+  "url": "https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/?node-id=584-23817",
+  "before": {
+    "src/operations.mjs": "0538bcbebf85694017b7b0be3ce2cbc5ae4354a8",
+    "src/operations-layout.mjs": "8e3e866a3db3f308cee34da6e27f4b61262ac2e0",
+    "src/operations-layout.css": "9e880ab5867feabf4e353078c7622dda6994825c"
+  }
+}
