@@ -565,7 +565,83 @@ const CASES = [
       await ctx.page.mouse.move(5, 715);
     },
   },
+  // 운영 관리 9개 화면 (피그마 '운영 관리 · 1000×720 검사용'). 판 전체(운영 관리 제목 줄 포함)를 본다. 변경 자료는 확정까지 하므로 맨 뒤
+  opsCase('ops-summary', 0),
+  opsCase('ops-students', 2),
+  opsCase('ops-course', 3, async (page) => { await page.click('#op-try'); await page.locator('#op-list').getByText(/적용 검토/).first().waitFor(); }),
+  opsCase('ops-status', 4, async (page) => { await page.selectOption('#op-type', '위탁교육'); await page.fill('#op-start', '2027-03-01'); await page.fill('#op-end', '2027-07-15'); }),
+  opsCase('ops-neis', 5, async (page, ctx) => {
+    // 저장한 나이스 파일 48개 중 하나는 고르지 않고(미확인), 하나는 마지막 학생을 지운다(차이)
+    const { createRequire } = await import('node:module');
+    const req = createRequire(import.meta.url), Excel = (await import('exceljs')).default;
+    const folder = path.join(ctx.tmp, 'ops-neis');
+    fs.rmSync(folder, { recursive: true, force: true });
+    const files = (await req('../lib/export.js').writeNeis(JSON.parse(fs.readFileSync(opsFile, 'utf8')), folder, {})).map((f) => path.join(folder, f.name));
+    const book = new Excel.Workbook(); await book.xlsx.readFile(files[0]);
+    book.worksheets[0].spliceRows(book.worksheets[0].rowCount, 1); await book.xlsx.writeFile(files[0]);
+    await ctx.app.evaluate(({ dialog }, list) => { const o = dialog.showOpenDialog; dialog.showOpenDialog = async () => { dialog.showOpenDialog = o; return { filePaths: list, canceled: false }; }; }, files.slice(0, -1));
+    await page.click('#op-batch'); await page.getByText('확인 필요', { exact: true }).first().waitFor();
+  }),
+  opsCase('ops-scenario', 6, async (page) => { await page.fill('#op-시수', '3'); await page.fill('#op-정원', '30'); await page.fill('#op-분반', '1'); await page.click('#op-add'); await page.getByText('증설안 1').waitFor(); }),
+  opsCase('ops-handoff', 8),
+  {
+    ...opsCase('ops-faculty', 7),
+    async setup(ctx) {
+      // 시간표를 짜지 않고 교사 세 명의 1학기 수업 칸만 넣은 가짜 시간표 (계산은 src/operations.mjs workload가 한다)
+      await ctx.app.evaluate(({ ipcMain }) => {
+        globalThis.__ttTask ??= ipcMain._invokeHandlers.get('timetable:task');
+        const L = (id, t, name) => ({ id, teachers: [t], name });
+        const at = (lesson, cells) => cells.map(([day, period]) => ({ lesson, day, period }));
+        const v = { periods: [7, 7, 7, 7, 7], data: { teachers: [{ id: 'a', name: '물리 교사' }, { id: 'b', name: '화학 교사' }, { id: 'c', name: '국어 교사' }] },
+          lessons: [L('p', 'a', '물리학 3-1'), L('q', 'a', '물리학 3-2'), L('h', 'b', '화학 3-1'), L('k', 'c', '문학 3-1')],
+          result: { hard: [], placed: [...at('p', [[0, 0], [0, 1], [0, 2], [1, 3], [2, 0], [3, 5]]), ...at('q', [[1, 4], [2, 1], [4, 6]]), ...at('h', [[0, 6], [2, 0], [2, 4], [3, 1]]), ...at('k', [[1, 0], [1, 1], [3, 2], [4, 3]])] } };
+        ipcMain.removeHandler('timetable:task');
+        ipcMain.handle('timetable:task', (e, file, action, payload) => (action === 'get' && payload?.term === 1 ? v : globalThis.__ttTask(e, file, action, payload)));
+      });
+      await opsOpen(ctx, 7);
+      await ctx.page.mouse.move(5, 715);
+    },
+    async after(ctx) { await ctx.app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('timetable:task'); ipcMain.handle('timetable:task', globalThis.__ttTask); }); },
+  },
+  opsCase('ops-changes', 1, async (page, ctx) => {
+    // 확정 → 나이스 저장 → 한 학생을 같은 과목 다른 분반으로 옮기면 분반 2개가 바뀐다
+    await go(page, '#/work/confirm'); await page.click('#confirm-run'); await page.waitForSelector('#confirm-done');
+    await go(page, '#/work/export'); await page.click('#x-neis'); await ctx.queue([ctx.tmp]); await page.click('#neis-save'); await page.waitForSelector('#neis-checklist');
+    const doc = JSON.parse(fs.readFileSync(opsFile, 'utf8'));
+    const a = doc.assignment.find((x) => x.section_id != null && doc.section.some((z) => z.subject_id === x.subject_id && z.id !== x.section_id));
+    a.section_id = doc.section.find((z) => z.subject_id === a.subject_id && z.id !== a.section_id).id;
+    fs.writeFileSync(opsFile, JSON.stringify(doc));
+    await opsOpen(ctx, 1);
+  }),
 ];
+
+// 운영 관리: 가상 201명 3학년 작업(과목마다 분반 5개)을 한 번 만들고, 학적 변동 1건(위탁교육)을 기록해 둔다. 어느 화면만 따로 검사해도 같은 자료가 되게
+let opsFile = null;
+async function opsOpen(ctx, tab) {
+  const { page } = ctx;
+  if (!opsFile) {
+    const { prepare } = await import('./check-helpers.mjs');
+    const { createRequire } = await import('node:module');
+    const fx = createRequire(import.meta.url)('./fixtures.js');
+    const enrollFile = path.join(ctx.tmp, 'ops-수강신청.xlsx'), promoteFile = path.join(ctx.tmp, 'ops-진급.xlsx');
+    await fx.makeEnrollXlsx(enrollFile);
+    await fx.makePromoteXlsx(promoteFile);
+    await go(page, '#/');
+    opsFile = await prepare(ctx, 'assign', { sections: '5', enrollFile, promoteFile }); // 내보내기 시안과 같은 분반 5개씩
+    await go(page, '#/work/ops/4');
+    await page.selectOption('#op-type', '위탁교육'); await page.fill('#op-start', '2027-03-01'); await page.fill('#op-end', '2027-07-15');
+    await page.click('#op-record'); await page.locator('[id^="op-done"]').first().waitFor();
+    await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('gyojeom.workload.')) localStorage.removeItem(k); });
+  }
+  await go(page, '#/work');
+  await go(page, '#/work/ops/' + tab);
+  await page.locator('#op-list').waitFor({ state: 'attached' }); // 나이스 대조는 처음에 표가 비어 있다
+  await page.waitForFunction(() => !/운영 자료를 확인하고 있어요/.test(document.querySelector('#operations')?.innerText ?? ''));
+}
+function opsCase(name, tab, act) {
+  return { name, ref: name + '.png', max: 0.021, region: { x: 181, y: 9, width: 810, height: 702 }, pending: '피그마 1000×720 시안을 아직 받지 않음',
+    async setup(ctx) { await opsOpen(ctx, tab); await act?.(ctx.page, ctx); await ctx.page.mouse.move(5, 715); } };
+}
 
 const updateSend = (ctx, state) => ctx.app.evaluate(({ BrowserWindow }, s) => BrowserWindow.getAllWindows()[0].webContents.send('update:state', s), state);
 
@@ -620,7 +696,7 @@ const results = [];
 try {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1000, 720));
   await page.waitForFunction(() => window.innerWidth === 1000 && window.innerHeight === 720);
-  for (const c of CASES.filter((x) => !only || x.name === only)) {
+  for (const c of CASES.filter((x) => !only || only.split(",").includes(x.name))) { // 이름 여러 개는 쉼표로
     if (c.pending && !only) { console.log(`SKIP ${c.name}: ${c.pending}`); continue; }
     await c.setup(ctx);
     await page.evaluate(() => document.fonts.ready);

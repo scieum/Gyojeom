@@ -42,6 +42,12 @@ try {
   await page.locator('.plan-card').first().waitFor();
   await page.click('[data-plan="A"]');
   await page.locator('.plan-widths').waitFor();
+  await go(page, '#/curriculum/plans'); // 2학기 선택 묶음도 A안 (7단계 2학기 시간표)
+  await page.locator('.plan-card').first().waitFor();
+  await page.selectOption('#plan-sem', '5');
+  await page.locator('.plan-card').first().waitFor();
+  await page.click('[data-plan="A"]');
+  await page.locator('.plan-widths').nth(1).waitFor();
   const ids = await page.locator('tr[data-id]').evaluateAll((rows) => rows.map((r) => r.dataset.id));
   for (const id of ids) await page.fill(`#sec-${id}`, '4');
   await page.click('#sections-save');
@@ -113,6 +119,53 @@ try {
     assert.equal(fs.readFileSync(dest).subarray(0,2).toString(),ext==='pdf'?'%P':'PK');
   }
   ok('6: 학생 개인 PDF와 전체 시간표 엑셀');
+
+  // 7: 2학기 시간표와 1·2학기 고사까지 있는 학생을 운영 관리에서 조회하고 개인 자료 PDF로 저장 (roadmap v0.8.0 남은 확인)
+  const two = tf.gather(dir, 2027, 2, [8, 8, 8]);
+  assert.deepEqual(two.problems, []);
+  const year2 = tf.openYear(dir, 2027);
+  for (const s of two.grades.flatMap((g) => g.subjects)) {
+    const each = Math.ceil(s.sections.length / 2), row = {};
+    for (let k = 1; k <= 2; k++) {
+      year2.teachers.push({ id: `${s.name}${k}`, name: `${s.name} 교사${k}`, category: s.category ?? '과학', standard: 18 });
+      row[`${s.name}${k}`] = Math.min(each, s.sections.length - each * (k - 1));
+    }
+    year2.terms[2].takes[s.key] = row;
+  }
+  tf.writeYear(dir, year2);
+  for (const term of [1, 2]) { // 교사를 더하면 1학기 조건도 바뀌므로 두 학기 모두 다시 만든다
+    const solved = await page.evaluate(([f, term]) => window.gyojeom.timetableTask(f, 'solve', { term }), [workFile, term]);
+    assert.ok(!solved.error, solved.error);
+    assert.deepEqual(tf.openYear(dir, 2027).terms[term].result.hard, []);
+  }
+  const work = require('../lib/work.js'), { exam, examRoster } = require('../lib/exam.js');
+  const doc = work.readDoc(workFile);
+  const rooms = [...Array.from({ length: 8 }, (_, i) => ({ name: `고사실${i + 1}`, kind: '고사실', capacity: 30 })), { name: '자습실', kind: '자습실', capacity: 210 }];
+  let exams = 0;
+  for (const term of [1, 2]) { // 과목마다 다른 교시에 시험 (하루 4교시)
+    const keys = examRoster(doc, term).subjects.map((s) => s.key);
+    exam(doc, 'rooms', { term, rooms });
+    exam(doc, 'allocate', keys.map((key, i) => ({ date: `2027-${term === 1 ? '04' : '09'}-${20 + Math.floor(i / 4)}`, period: i % 4 + 1, key })));
+    exams += keys.length;
+  }
+  work.writeDoc(workFile, doc);
+  await go(page, '#/work');
+  await go(page, '#/work/ops/2');
+  await page.locator('#op-pdf').waitFor();
+  const lookup = await page.innerText('#op-list');
+  for (const t of [1, 2]) for (const day of '월화수목금') assert.match(lookup, new RegExp(`${t}학기 ${day}요일\\s+\\d+교시 `), `${t}학기 ${day}요일 시간표가 비어 있어요`);
+  assert.doesNotMatch(lookup, /재계산 필요|미작성|기준반 미연결/);
+  const seats = lookup.match(/고사실\d+ \d+번/g) ?? [];
+  assert.ok(seats.length >= 12, `고사 좌석 ${seats.length}줄`); // 학기마다 선택 6과목
+  const pdf = path.join(tmp, '개인 자료.pdf');
+  await ctx.app.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ filePath, canceled: false }); }, pdf);
+  await page.click('#op-pdf');
+  await page.locator('#op-message').getByText('저장했어요.').waitFor();
+  const bytes = fs.readFileSync(pdf);
+  assert.equal(bytes.subarray(0, 4).toString(), '%PDF');
+  const pages = (bytes.toString('latin1').match(/\/Type\s*\/Page\b(?!s)/g) ?? []).length;
+  await page.locator('#operations').screenshot({ path: path.join(tmp, 'flow-ops-student.png') });
+  ok(`7: 2학기 시간표 + 1·2학기 고사 ${exams}과목 → 운영 관리 학생 조회(두 학기 요일 10줄, 고사 좌석 ${seats.length}줄)와 개인 PDF ${pages}쪽 ${pdf}`);
   console.log(`\n처음부터 끝까지 확인 통과. 화면 캡처: ${path.join(tmp, 'flow-student.png')}`);
 } finally {
   await ctx.app.close();

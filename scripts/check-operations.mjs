@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {launch,prepare,go} from './check-helpers.mjs';
 import fx from './fixtures.js';
 import excel from 'exceljs';
@@ -39,9 +40,17 @@ try{
   await page.getByText('되돌리기 완료',{exact:true}).waitFor();
   assert.deepEqual(JSON.parse(fs.readFileSync(file,'utf8')).enrollment,doc.enrollment);
   assert.deepEqual(JSON.parse(fs.readFileSync(file,'utf8')).assignment,doc.assignment);
+  // 자동 버전 기록을 일부러 실패시켜도 학적 기록은 저장되고, 다시 연 종합 점검에 실패 이력이 보여야 한다
+  const versionsPath=fileURLToPath(new URL('../lib/versions.js',import.meta.url));
+  await app.evaluate((_,p)=>{const v=process.mainModule.require(p);globalThis.__record=v.record;v.record=()=>{throw Error('주입한 실패')}},versionsPath);
   await tab(4);await page.fill('#op-start','2027-03-02');await page.selectOption('#op-type','전출');
   await page.click('#op-record');await page.locator('[id^="op-done"]').first().click();
   await page.getByText('다시 열기',{exact:true}).waitFor();
+  await app.evaluate((_,p)=>{process.mainModule.require(p).record=globalThis.__record},versionsPath);
+  const failed=JSON.parse(fs.readFileSync(file,'utf8'));
+  assert.ok(Date.parse(failed.work.versionWarning)&&failed.operations[0].done);
+  await go(page,'#/work');await page.click('#nav-operations');await page.waitForSelector('#op-menu summary');
+  assert.match(await panel.innerText(),/자동 버전\s+\d{4}-\d\d-\d\d 저장 실패 이력/);
   await tab(5);
   const folder=path.join(tmp,'export');
   const [f]=await exporter.writeNeis(doc,folder,{});

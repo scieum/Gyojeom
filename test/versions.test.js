@@ -56,3 +56,19 @@ test('버전 기능 전에 만든 작업은 처음 고칠 때 그 전 상태를 
   work.writeDoc(file, d);
   assert.deepEqual(versions(file).rows.map((v) => v.name), ['확정 (자동)', '버전 기록 전 상태']);
 });
+
+test('자동 버전 기록이 실패해도 작업은 저장되고 실패한 때를 남긴다', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gyo-versions-'));
+  const v = require('../lib/versions'), original = v.record;
+  t.after(() => { v.record = original; fs.rmSync(dir, { recursive: true, force: true }); });
+  const { filePath: file } = work.createWorkFile(dir, { schoolYear: 2027, grade: 2 });
+  v.record = () => { throw new Error('주입한 실패'); };
+  const d = work.readDoc(file);
+  d.student = [{ student_no: '1', name: '학생1' }];
+  work.writeDoc(file, d);
+  const saved = work.readDoc(file);
+  assert.deepEqual(saved.student, d.student);
+  assert.ok(Date.parse(saved.work.versionWarning));
+  assert.deepEqual(versions(file).rows.map((r) => r.name), ['처음 만든 상태']); // 실패한 버전은 없고 이전 버전은 그대로
+  assert.ok(!fs.existsSync(file + '.tmp'));
+});
