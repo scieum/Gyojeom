@@ -1,0 +1,25 @@
+#operations{background:white;border-radius:12px;padding:18px 24px 26px;margin-bottom:20px;color:#292929;font-size:15px;min-width:0;box-shadow:0 0 0 1px #ededed}
+#operations header{display:flex;align-items:center;justify-content:space-between;color:#707070}
+#operations h2{font-size:20px;font-weight:600;color:#202020}
+#operations nav{display:flex;overflow:auto;border-bottom:1px solid #dedede;margin:12px 0 16px;gap:12px}
+#operations nav button{flex:1 0 auto;text-align:left;color:#666;padding:8px 0 12px;white-space:nowrap}
+#operations nav button[aria-pressed=true]{color:#4263eb;font-weight:600;text-decoration:underline;text-underline-offset:15px;text-decoration-thickness:3px}
+#operations button,#operations a{color:#385acb;cursor:pointer;font-weight:600}
+#operations #op-export{color:#707070;font-weight:400}
+#operations nav button:not([aria-pressed=true]){font-weight:400}
+#operations button:disabled{opacity:.5;cursor:default}
+#operations button:hover,#operations a:hover{text-decoration:underline}
+#operations .tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:#f3f6ff;padding:8px 14px;border-radius:7px;min-height:42px}
+#operations :is(input,select,textarea){background:white;max-width:100%;border:1px solid #dce2ef;border-radius:5px;padding:5px;color:#292929;font-size:14px}
+#operations select{max-width:min(275px,100%)}
+#operations input[type=number]{width:64px}
+#operations textarea{flex:1;min-width:220px}
+#operations p{color:#707070;margin:10px 0;line-height:1.6}
+#operations [role=status]:not(:empty){color:#98410d;padding:10px 0}
+#operations .op-list{max-height:348px;overflow:auto}
+#operations .op-line{display:grid;grid-template-columns:24% 51% 25%;align-items:center;min-height:58px;border-bottom:1px solid #ededed;overflow-wrap:anywhere}
+#operations .op-line>*{padding:10px 5px;white-space:pre-line}
+#operations .op-line>:last-child{color:#385acb}
+#operations .op-line b{font-weight:600}
+#operations .op-line strong{color:#98410d}
+@media(max-width:950px){#operations{padding:14px}#operations .op-line{grid-template-columns:26% 43% 31%}}

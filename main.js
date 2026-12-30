@@ -15,6 +15,37 @@ const curriculumSave = require('./lib/curriculum-save');
 const joint = require('./lib/joint');
 const { studentCredits } = require('./lib/credits');
 const exporter = require('./lib/export');
+const operations = require('./lib/operations');
+handle('work:operations',async(event,file,op={})=>{
+  const doc=w.readDoc(file);
+  try {
+    if(op.kind==='simulate')return {plans:operations.simulation(doc,op)};
+    if(op.kind==='compare'){
+      const pick=await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender),{title:'선택한 분반의 나이스 재조회 명단',properties:['openFile'],filters:[{name:'엑셀',extensions:['xlsx']}]});
+      if(pick.canceled)return {canceled:true};
+      const rows=await operations.readRoster(pick.filePaths[0],doc.work.grade);
+      if(flowStore.signature(doc)!==flowStore.signature(w.readDoc(file)))return {error:'편성이 바뀌었어요. 다시 열어 주세요.'};
+      return {rows:operations.compare(doc,op.section,rows),count:rows.length};
+    }
+    if(['record','toggle'].includes(op.kind)){
+      operations.record(doc,op);
+      w.writeDoc(file,doc);
+    }
+    const cur=readCurriculumSafe(file,doc), plan=cur&&curriculum.curriculumSummary(cur);
+    const subjects=plan?[...plan.school,...plan.groups.flatMap(g=>g.subjects)]:[];
+    const d=require('./lib/mobile-view')(doc);
+    const exams=[];
+    for(const [key,p] of Object.entries(doc.exam?.schedules??{})){
+      const term=Number(key[0]), round=key.endsWith('-2')?2:1;
+      const result=require('./lib/exam').exam({...doc,exam:{...doc.exam,term,round}},'get',{});
+      exams.push({term,round,stale:result.stale,schedules:result.schedules,staff:result.stale?[]:p.staff?.rows??[]});
+    }
+    const jointSet=joint.jointKeys(doc),names=new Map(d.subject.map(s=>[s.id,s.name]));
+    return {subjects:d.subject.map(s=>({...s,required:!doc.subject.some(z=>z.id===s.id),credit:subjects.find(x=>x.name===s.name)?.credit??s.credit})),
+      sections:d.section,assign:d.assignment,enrollment:d.enrollment.map(e=>({...e,joint:jointSet.has(joint.keyOf(e.student_no,names.get(e.subject_id)))})),changes:operations.changes(doc),
+      records:doc.operations??[],log:doc.move_log??[],books:require('./lib/textbook').textbookView(doc,cur),exams};
+  }catch(e){return {error:e.message}}
+});
 
 // 자동 확인(scripts/check-s1.mjs)이 실제 최근 작업 목록을 건드리지 않도록 저장 위치를 바꿀 수 있게 한다.
 if (process.env.GYOJEOM_USER_DATA) app.setPath('userData', process.env.GYOJEOM_USER_DATA);
@@ -205,7 +236,7 @@ function workSummary(filePath,term) {
   const cur = readCurriculumSafe(filePath, doc);
   const school = schoolInfo.readSchool(schoolPath());
   return {
-    movingTerm:term, filePath, title: w.workTitle(doc.work), work: doc.work, students: doc.student,
+    movingTerm:term, filePath, title: w.workTitle(doc.work), work: {...doc.work,neis_export:operations.status(doc)}, students: doc.student,
     hasDraft:!!doc.flowDraft && doc.flowDraft.sig===flowStore.signature(doc),
     draftSealed:!!doc.flowDraft?.sealedAt,
     enroll: enroll.enrollSummary(doc), promote: promote.promoteSummary(doc), sections: sections.sectionsSummary(part),
@@ -679,7 +710,12 @@ handle('export:neis', async (event, filePath, opts) => {
   if (missing.length) return { error: `비어 있는 칸에 값을 넣어 주세요. (${missing.map(([, label]) => label).join(' · ')})`, field: missing[0][0] };
   const pick = await dialog.showOpenDialog(win, { title: '나이스 자료를 저장할 폴더 고르기', properties: ['openDirectory', 'createDirectory'] });
   if (pick.canceled || !pick.filePaths[0]) return { canceled: true };
-  const folder = path.join(pick.filePaths[0], `나이스_학생편성_${doc.work.school_year}학년도_${doc.work.grade}학년`);
+  if(opts.changedOnly&&(!doc.work.neis_export||!doc.work.neis||Object.keys(o).some(k=>doc.work.neis[k]!==o[k])))return {error:'저장 조건이 달라졌어요. 전체 자료를 저장하세요.'};
+  const diff=operations.changes(doc);
+  const selected=opts.changedOnly?new Set(diff.map(f=>f.name).filter(Boolean)):null;
+  if(selected&&!selected.size)return {error:'다시 저장할 분반이 없어요. 삭제된 분반은 나이스에서 확인하세요.'};
+  let folder = path.join(pick.filePaths[0], `나이스_학생편성_${doc.work.school_year}학년도_${doc.work.grade}학년`);
+  if(selected)folder+='_변경_'+Date.now();
   if (fs.existsSync(folder) && fs.readdirSync(folder).length > 0) {
     const answer = await dialog.showMessageBox(win, {
       type: 'warning', buttons: ['덮어쓰기', '취소'], defaultId: 1, cancelId: 1,
@@ -687,10 +723,14 @@ handle('export:neis', async (event, filePath, opts) => {
     });
     if (answer.response !== 0) return { canceled: true };
   }
+  if(fs.existsSync(folder)&&fs.readdirSync(folder).length){
+    const expected=new Set(exporter.neisFiles(doc,o).map(f=>f.name).concat(exporter.LIST_FILE));
+    if(fs.readdirSync(folder).some(name=>!expected.has(name)))folder+='_전체_'+Date.now();
+  }
   // 학교마다 다른 과정·계열·학과는 다음에 또 쓰도록 작업 파일에 남긴다 (편성은 바꾸지 않음)
   doc.work.neis = o;
   let files;
-  try { files = await exporter.writeNeis(doc, folder, o); }
+  try { files = await exporter.writeNeis(doc, folder, o, selected); }
   catch (e) {
     // 피그마 '저장 실패'(161:15476): 제목에 짧은 이유, 아래에 고른 폴더와 할 일을 나눠 보인다
     const why = { EACCES: '이 폴더에 쓸 수 없어요', EPERM: '이 폴더에 쓸 수 없어요', EROFS: '이 폴더에 쓸 수 없어요', ENOSPC: '저장 공간이 부족해요',
@@ -700,16 +740,24 @@ handle('export:neis', async (event, filePath, opts) => {
     return { error: fileMessage(e), reason: why, where: pick.filePaths[0], todo };
   }
   // 올리기 체크리스트: 새로 저장하면 '올렸어요' 표시는 처음부터
-  doc.work.neis_export = { folder, at: new Date().toISOString(), files, done: [] };
-  w.writeDoc(filePath, doc);
-  return { ok: true, folder, count: files.length };
+  const latest=w.readDoc(filePath);
+  if(!latest.work.confirmed_at||JSON.stringify(operations.snapshot(latest,o))!==JSON.stringify(operations.snapshot(doc,o)))return {error:'저장 중 편성이 바뀌었어요. 새 자료로 다시 저장하세요.'};
+  const previous=latest.work.neis_export;
+  latest.work.neis=o;
+  const all=operations.snapshot(doc,o);
+  latest.work.neis_export={folder,at:new Date().toISOString(),files:all.map(f=>({...f,folder:selected&&!selected.has(f.name)?previous.files.find(x=>x.name===f.name)?.folder??previous.folder:folder})),
+    done:selected?previous.done.filter(n=>!selected.has(n)&&all.some(f=>f.name===n)):[],
+    removed:[...new Set([...(previous?.removed??[]),...diff.filter(x=>!x.name).map(x=>x.label)])]};
+  w.writeDoc(filePath, latest);
+  return {ok:true,folder,count:files.length};
+
 });
 
 // 나이스 올리기 체크리스트에서 파일 하나를 '올렸어요'로 표시하거나 풀기 (며칠에 걸쳐 올려도 이어서)
 handle('export:neis-done', (event, filePath, name, on) => {
   const doc = w.readDoc(filePath);
   const ex = doc.work.neis_export;
-  if (!ex?.files.some((f) => f.name === name)) return { error: '그 파일을 목록에서 찾지 못했어요. 나이스 자료를 다시 저장해 주세요.' };
+  if (operations.status(doc)?.stale || !ex?.files.some((f) => f.name === name)) return { error: '그 파일을 목록에서 찾지 못했어요. 나이스 자료를 다시 저장해 주세요.' };
   ex.done = on ? [...new Set([...ex.done, name])] : ex.done.filter((x) => x !== name);
   w.writeDoc(filePath, doc);
   return { ok: true, done: ex.done.length };

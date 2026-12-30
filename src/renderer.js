@@ -244,6 +244,7 @@ function nextStep(d) {
   if (!d.promote.file) return ['진급반 자료 올리기', '#/work/upload/promote'];
   if (miss) return [`진급반 짝 안 맞음 ${miss}명 확인`, '#/work/upload/promote'];
   if (!d.work.confirmed_at) return ['편성안 확정', '#/work/confirm'];
+  if (d.work.neis_export?.stale && d.work.confirmed_at) return ['변경 자료 확인', '#/work/export'];
   if (d.work.neis_export?.files?.length && d.work.neis_export.done.length < d.work.neis_export.files.length) return ['나이스에 올리기', '#/work/export'];
   return ['자료 내보내기', '#/work/export'];
 }
@@ -2395,7 +2396,7 @@ async function showConfirm(error, summarySaved) {
 // S11 내보내기 — 상태: 확정 전(버튼 꺼짐) / 저장 완료(폴더 표시) / 오류
 // 나이스 올리기 체크리스트: 저장한 파일을 순서대로, '올렸어요' 표시는 작업 파일에 남는다
 function neisChecklist(ex) {
-  if (!ex?.files?.length) return '';
+  if (!ex?.files?.length || ex.stale) return '';
   const done = new Set(ex.done);
   return `<div id="neis-checklist" class="mt-6 border-t border-[#e0e0e0] pt-6">
     <div class="mb-2 flex items-center gap-3"><h2>올리기 체크리스트 <span id="neis-progress" class="text-[#4c6ef5]">${done.size}/${ex.files.length}</span></h2>
@@ -2403,7 +2404,7 @@ function neisChecklist(ex) {
     <p class="mb-3 text-sm text-[#707070]">${esc(ex.folder)} · 나이스에서 이동반을 고르고 같은 이름의 파일을 올린 뒤 표시해 주세요. 폴더의 '00_올리기_목록.xlsx'에도 같은 목록이 있어요.</p>
     <table class="w-full text-sm"><thead><tr class="border-b text-left"><th class="py-1">올림</th><th>순서</th><th>파일</th><th class="text-right">인원</th></tr></thead>
       <tbody>${ex.files.map((f) => `<tr class="border-b ${done.has(f.name) ? 'text-[#adadad]' : ''}"><td class="py-1"><input type="checkbox" class="neis-done" data-name="${esc(f.name)}" aria-label="${esc(f.name)} 올렸어요" ${done.has(f.name) ? 'checked' : ''}></td>
-        <td>${esc(f.no)}</td><td>${esc(f.name)}</td><td class="text-right">${f.count}</td></tr>`).join('')}</tbody></table></div>`;
+        <td>${esc(f.no)}</td><td>${esc(f.name)}${f.folder&&f.folder!==ex.folder?'<br>'+esc(f.folder):''}</td><td class="text-right">${f.count}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 async function showExport(result) {
@@ -2420,8 +2421,8 @@ async function showExport(result) {
   const STATE = { ok: ['준비됨', 'xh-ok'], saved: ['저장함', 'xh-ok'], check: ['확인 필요', 'xh-warn'], lock: ['확정 필요', 'xh-warn'], precheck: ['점검 전', 'xh-warn'], none: ['만들 수 없음', 'xh-off'], soon: ['준비 중', 'xh-off'], go: ['', 'xh-off'] }; // go: 그 메뉴 화면에서 상태를 본다
   const rows = {
     move: [
-      { id: 'x-neis', icon: 'neis', title: '나이스 학생편성 자료', state: !on ? 'lock' : ex?.files?.length ? 'saved' : 'ok', button: '저장',
-        sub: !on ? (d.assign.unassigned ? `미배정 ${d.assign.unassigned}명이 남아 아직 확정하지 않았어요` : '아직 확정하지 않았어요') : ex?.files?.length ? `엑셀 · ${ex.at ? when(ex.at) + ' 저장' : ex.files.length + '개 저장'}` : '엑셀 · 과목·반마다 1개' },
+      { id: 'x-neis', icon: 'neis', title: '나이스 학생편성 자료', state: !on ? 'lock' : ex?.stale ? 'check' : ex?.files?.length ? 'saved' : 'ok', button: '저장',
+        sub: !on ? (d.assign.unassigned ? `미배정 ${d.assign.unassigned}명이 남아 아직 확정하지 않았어요` : '아직 확정하지 않았어요') : ex?.stale ? '편성이 바뀌었어요. 변경 자료를 확인해 주세요.' : ex?.files?.length ? `엑셀 · ${ex.at ? when(ex.at) + ' 저장' : ex.files.length + '개 저장'}` : '엑셀 · 과목·반마다 1개' },
       { id: 'x-timetable', icon: 'timetable', title: '시간표', state: 'go', button: '열기', sub: '교점에서 짠 학급·교사·학생별·특별실 시간표' },
     ],
     promote: [{ id: 'x-promote', icon: 'excel', title: '진급자료', state: 'go', button: '저장', sub: '엑셀 · 학번·새 반·새 번호 (진급반 편성 결과)' }],
@@ -2449,6 +2450,7 @@ async function showExport(result) {
     : !on ? `<div id="export-locked" class="xh-banner xh-hold"><div><b>편성안을 확정해야 나이스 학생편성 자료를 저장할 수 있어요</b><p>배정의 확정 탭에서 확정하면 바로 열려요</p></div><a href="#/work/confirm" class="${btnGhost}">확정하러 가기</a></div>` : '';
   app.replaceChildren(el(`<section>${workHeader('내보내기', { status: `<span class="xh-count">저장할 수 있는 것 ${all.filter(usable).length}개</span>`, action: result?.ok ? '' : `<button type="button" id="export-folder-top" class="${btnGhost}">폴더 열기</button>` })}<div class="gyo-panel">
     ${banner}
+    <div id="operations"></div>
     <div class="xh-cols"><div>${group('이동반 편성', rows.move)}${group('진급반', rows.promote)}${group('고사', rows.exam)}</div><div>${group('편제표', rows.curriculum)}</div></div>
     <dialog id="neis-dialog" class="xh-dialog" aria-labelledby="neis-dialog-title"><h2 id="neis-dialog-title" class="gyo-nav-label mb-2 font-semibold"><img src="brand/files/neis.svg" width="30" height="30" alt="">나이스 학생편성 자료 저장</h2>
     <p class="mb-3 text-sm text-gray-500">이동반(과목·분반)마다 엑셀 파일이 하나씩 한 폴더에 생겨요. 파일 이름 앞 번호 순서대로 나이스 '학생편성 파일 올리기'에 한 파일씩 올리고, 아래 체크리스트에 표시해요.<br>과정·계열·학과는 나이스 '학생명렬(양식파일)'에 적힌 값과 똑같이 넣어 주세요.</p>
@@ -2460,6 +2462,8 @@ async function showExport(result) {
     </form></dialog>
     ${neisChecklist(d.work.neis_export)}
   </div></section>`));
+  const host=document.getElementById('operations');
+  import('./operations.mjs').then(m=>m.mount(host,d,esc,showExport));
   const openFolder = async () => { const res = await window.gyojeom.openNeisFolder(current.filePath); if (res.error) ui.saved(res.error); };
   document.getElementById('export-folder')?.addEventListener('click', openFolder);
   document.getElementById('export-folder-top')?.addEventListener('click', openFolder);
