@@ -1,5 +1,7 @@
 ﻿// Public releases, newest first. Dates use Korea Standard Time. Keep history available offline.
 export const releases = [
+  { version: '0.7.3', date: '2026-12-30', title: '이동반 미배정 줄이기와 편성 결과 창',
+    detail: '이동반 자동 편성이 분반 자리와 정원을 함께 따져 미배정을 줄이고, 끝나면 결과를 창으로 알려 줘요. 진급반은 운동부·쌍둥이를 기본으로 다른 반에 나눠요.' },
   { version: '0.7.2', date: '2026-12-30', title: '인쇄 범위, 일찍 끝나는 날, 같은 이름 자동 분리',
     detail: '교과서 확인서를 반별·학년 전체로 인쇄해요. 주간 배치에서 일찍 끝나는 날을 정하고, 진급반 자동 배정은 같은 반 이름 중복을 피해요.' },
   { version: '0.7.1', date: '2026-12-30', title: '교과서 수령 확인서와 이동반 편성 개선',
