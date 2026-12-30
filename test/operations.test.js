@@ -98,3 +98,17 @@ test('학기 앞 공백을 중복 표기하지 않음',()=>{
   const data={students:[],subjects:[{id:1,group:'1 학기 A'}],enrollments:[]};
   assert.equal(require('../lib/annual-enroll').mergeSemester(doc(),data,1).subjects[0].group,'1 학기 A');
 });
+test('학급 변경은 새 반 마지막 번호 다음으로 명단에 반영하고 반영 전 버전을 남긴다',()=>{
+  const d=doc();d.student.push({student_no:'10103',new_student_no:'20203',new_class:2,new_number:3,name:'가상3'});
+  assert.throws(()=>op.record(d,{type:'학급 변경',no:'10101',start:'2027-03-02',cls:1},2),/같은 반/);
+  assert.throws(()=>op.record(d,{type:'학급 변경',no:'10101',start:'2027-03-02',cls:3},2),/변경할 반/);
+  op.record(d,{type:'학급 변경',no:'10101',start:'2027-03-02',end:'2027-12-31',cls:2},2);
+  const s=d.student.find(x=>x.student_no==='10101');
+  assert.deepEqual([s.new_class,s.new_number,s.new_student_no],[2,4,'20204']);
+  assert.deepEqual([d.operations[0].from,d.operations[0].to,d.operations[0].end],['1반 1번','2반 4번','']);
+  assert.equal(d.versions[0].stage,'학적 변동');
+  const before=require('../lib/versions').docAt(d,d.versions[0].id).doc;
+  assert.equal(before.student.find(x=>x.student_no==='10101').new_class,1);
+  delete s.new_class;
+  assert.throws(()=>op.record(d,{type:'학급 변경',no:'10101',start:'2027-03-02',cls:1},2),/진급반/);
+});

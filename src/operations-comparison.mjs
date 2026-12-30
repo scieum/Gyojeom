@@ -18,7 +18,7 @@ export function topbar(tabs,tab,button){
   return `<header class="ops-head"><span>운영 관리</span><span aria-hidden="true">/</span>
     <details id="op-menu"><summary aria-label="업무 선택, 현재 ${tabs[tab]}">${tabs[tab]}</summary>
       <div class="ops-popup">${tabs.map((t,i)=>`<button type="button" id="op-tab${i}" aria-pressed="${i===tab}">${t}</button>`).join('')}</div>
-    </details>${tab===6?button('report','PDF 저장'):button('export','내보내기 ↓')}</header>`;
+    </details>${tab===6?button('report','PDF 저장'):button('export','내보내기')}</header>`;
 }
 export function comparison({x,host,el,on,select,button,esc,message,api}){
   const list=el('list');

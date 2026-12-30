@@ -565,11 +565,11 @@ const CASES = [
       await ctx.page.mouse.move(5, 715);
     },
   },
-  // 운영 관리 9개 화면 (피그마 '운영 관리 · 1000×720 검사용'). 판 전체(운영 관리 제목 줄 포함)를 본다. 변경 자료는 확정까지 하므로 맨 뒤
+  // 운영 관리 9개 화면 (피그마 562:22816 '교점 · 운영 관리 1000×720'). 판 전체(운영 관리 제목 줄 포함)를 본다. 변경 자료는 확정까지 하므로 맨 뒤
   opsCase('ops-summary', 0),
   opsCase('ops-students', 2),
   opsCase('ops-course', 3, async (page) => { await page.click('#op-try'); await page.locator('#op-list').getByText(/적용 검토/).first().waitFor(); }),
-  opsCase('ops-status', 4, async (page) => { await page.selectOption('#op-type', '위탁교육'); await page.fill('#op-start', '2027-03-01'); await page.fill('#op-end', '2027-07-15'); }),
+  opsCase('ops-status', 4, async (page) => { await page.selectOption('#op-type', '위탁교육'); await page.fill('#op-start', '2027-03-01'); await page.fill('#op-end', '2027-07-15'); await page.locator('#op-end').blur(); }),
   opsCase('ops-neis', 5, async (page, ctx) => {
     // 저장한 나이스 파일 48개 중 하나는 고르지 않고(미확인), 하나는 마지막 학생을 지운다(차이)
     const { createRequire } = await import('node:module');
@@ -603,6 +603,20 @@ const CASES = [
     },
     async after(ctx) { await ctx.app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('timetable:task'); ipcMain.handle('timetable:task', globalThis.__ttTask); }); },
   },
+  {
+    // 자동 버전 기록 실패 뒤 메뉴 아래 알림 (피그마 571:23006). 720px 창에서 메뉴가 넘치지 않는지도 본다. 확정 전 '다음' 문구라서 변경 자료 앞
+    name: 'side-warn', ref: 'side-warn.png', max: 0.021, region: { x: 8, y: 648, width: 164, height: 68 },
+    async setup(ctx) {
+      await opsOpen(ctx, 0);
+      const doc = JSON.parse(fs.readFileSync(opsFile, 'utf8'));
+      doc.work.versionWarning = '2027-03-02T09:00:00.000Z';
+      fs.writeFileSync(opsFile, JSON.stringify(doc));
+      await opsOpen(ctx, 0);
+      await ctx.page.locator('#save-state', { hasText: '자동 버전 실패' }).waitFor();
+      if (!(await ctx.page.evaluate(() => { const s = document.querySelector('#side'); return s.scrollHeight <= s.clientHeight; }))) throw new Error('왼쪽 메뉴가 720px 창에서 넘쳐요');
+      await ctx.page.mouse.move(500, 715);
+    },
+  },
   opsCase('ops-changes', 1, async (page, ctx) => {
     // 확정 → 나이스 저장 → 한 학생을 같은 과목 다른 분반으로 옮기면 분반 2개가 바뀐다
     await go(page, '#/work/confirm'); await page.click('#confirm-run'); await page.waitForSelector('#confirm-done');
@@ -612,6 +626,12 @@ const CASES = [
     a.section_id = doc.section.find((z) => z.subject_id === a.subject_id && z.id !== a.section_id).id;
     fs.writeFileSync(opsFile, JSON.stringify(doc));
     await opsOpen(ctx, 1);
+  }),
+  // 학급 변경(2반)을 기록해 명단에 반영한 뒤 같은 입력을 다시 채운 상태. 명단이 바뀌므로 맨 뒤
+  opsCase('ops-status-class', 4, async (page) => {
+    const fill = async () => { await page.selectOption('#op-type', '학급 변경'); await page.fill('#op-start', '2027-03-02'); await page.selectOption('#op-cls', '2'); };
+    await fill(); await page.click('#op-record'); await page.getByText('학급 변경 · 처리 대기').waitFor();
+    await fill(); await page.locator('#op-start').blur();
   }),
 ];
 
@@ -639,7 +659,7 @@ async function opsOpen(ctx, tab) {
   await page.waitForFunction(() => !/운영 자료를 확인하고 있어요/.test(document.querySelector('#operations')?.innerText ?? ''));
 }
 function opsCase(name, tab, act) {
-  return { name, ref: name + '.png', max: 0.021, region: { x: 181, y: 9, width: 810, height: 702 }, pending: '피그마 1000×720 시안을 아직 받지 않음',
+  return { name, ref: name + '.png', max: 0.021, region: { x: 181, y: 9, width: 810, height: 702 },
     async setup(ctx) { await opsOpen(ctx, tab); await act?.(ctx.page, ctx); await ctx.page.mouse.move(5, 715); } };
 }
 

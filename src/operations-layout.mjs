@@ -4,11 +4,11 @@ const columns=[
   [],['항목','현재 상태','바로가기'],['항목','내용','확인 사항']
 ];
 const groups={
-  1:[['save']],2:[['search','student']],3:[['search','student'],['options','try'],['undo']],
-  4:[['search','student'],['type','start','end'],['note','record']],
+  1:[['changed','save']],2:[['search','student']],3:[['search','student'],['options','try'],['undo']],
+  4:[['search','student'],['type','start','end','cls'],['note','record']],
   5:[['section','compare','batch']],7:[['term','기준','연속','공강','only']],8:[['memo']]
 };
-const names={search:'학생 찾기',student:'학생',type:'변동 유형',start:'시작일',end:'종료일',note:'사유 또는 변경할 반',section:'분반',term:'학기',기준:'기준 시수',연속:'연속',공강:'공강',memo:'전달 사항'};
+const names={changed:'마지막 저장 이후',search:'학생 찾기',student:'학생',type:'변동 유형',start:'시작일',end:'종료일',note:'사유',cls:'변경할 반',section:'분반',term:'학기',기준:'기준 시수',연속:'연속',공강:'공강',memo:'전달 사항'};
 export function arrange(host,tab,el){
   const fields=el('tools').querySelector('.tools');
   if(!fields)return;
@@ -25,7 +25,7 @@ export function arrange(host,tab,el){
     for(const key of keys){
       const field=el(key);
       if(!field)continue;
-      if(key==='only'){line.append(field.closest('label'));continue}
+      if(key==='only'){const box=document.createElement('div');box.className='ops-check';box.append('표시',field.closest('label'));line.append(box);continue}
       if(!names[key]){line.append(field);continue}
       const label=document.createElement('label');
       label.textContent=names[key];label.append(field);line.append(label);

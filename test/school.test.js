@@ -392,3 +392,34 @@ test('성취도 환산 기본값: 9등급제는 엑셀 매크로 값, 5등급제
   const mine=ranking({rows:five,conversions:[{level:'A',grade:3,raw:null,z:null},{level:'E',grade:3,raw:null,z:null}]});
   assert.equal(mine.students.find(s=>s.no==='10101').grade,2);
 });
+test('전출·위탁 기간에 든 시험만 응시 대상과 자습실에서 빼고, 기록이 생기면 기존 배정을 다시 하게 한다',()=>{
+  const student=Array.from({length:30},(_,i)=>({student_no:String(20101+i),name:'학생'+i}));
+  const doc={student,subject:[{id:1,group:'선택',name:'물리',semester:null}],enrollment:[],section:[{id:3,subject_id:2},{id:5,subject_id:4}],
+    assignment:student.flatMap(s=>[{student_no:s.student_no,section_id:3,subject_id:2},{student_no:s.student_no,section_id:5,subject_id:4}]),
+    block_group:[{group:'통합',mobile:{sem:2,sources:['선택'],required:[{id:2,name:'문학'},{id:4,name:'화학'}]}}]};
+  exam(doc,'rooms',{term:1,rooms:[{name:'고사실1',kind:'고사실',capacity:40},{name:'자습실',kind:'자습실',capacity:40}]});
+  const plan=[{date:'2027-05-03',period:1,key:'통합 · 문학'},{date:'2027-06-10',period:1,key:'통합 · 화학'}];
+  exam(doc,'allocate',plan);
+  doc.operations=[{no:'20103',type:'학급 변경',start:'2027-05-01',end:''}];
+  assert.equal(exam(doc,'get').stale,false); // 전출·위탁 기록이 없으면 업데이트 전 배정을 그대로 쓴다
+  doc.operations=[{no:'20101',type:'전출',start:'2027-06-01',end:''},{no:'20102',type:'위탁교육',start:'2027-05-01',end:'2027-05-31'},{no:'20103',type:'학급 변경',start:'2027-05-01',end:''}];
+  assert.equal(exam(doc,'get').stale,true);
+  const [may,june]=exam(doc,'allocate',plan).slots;
+  const ids=s=>s.groups.flatMap(g=>g.people.map(p=>p.id));
+  assert.deepEqual([ids(may).length,ids(may).includes('20102'),ids(may).includes('20101')],[29,false,true]);
+  assert.deepEqual([ids(june).length,ids(june).includes('20101'),ids(june).includes('20102'),ids(june).includes('20103')],[29,false,true,true]);
+});
+test('교사 부담 감독은 같은 학년도 다른 학년 작업의 유효한 고사 감독까지 학기별로 합친다',()=>{
+  const {staff}=require('../lib/operations');
+  const make=()=>{const student=Array.from({length:4},(_,i)=>({student_no:String(20101+i),name:'학생'+i}));
+    const d={student,subject:[{id:1,group:'선택',name:'물리',semester:null}],enrollment:[],section:[{id:3,subject_id:2}],
+      assignment:student.map(s=>({student_no:s.student_no,section_id:3,subject_id:2})),
+      block_group:[{group:'통합',mobile:{sem:2,sources:['선택'],required:[{id:2,name:'문학'}]}}]};
+    exam(d,'rooms',{term:1,rooms:[{name:'고사실1',kind:'고사실',capacity:10}]});
+    exam(d,'allocate',[{date:'2027-05-03',period:1,key:'통합 · 문학'}]);return d};
+  const a=make(),b=make();
+  a.exam.schedules['1'].staff={rows:[{teacher:'t1'}]};b.exam.schedules['1'].staff={rows:[{teacher:'t1'},{teacher:'t2'}]};
+  assert.deepEqual(staff(a,[b,null]).flatMap(e=>e.rows).map(r=>r.teacher),['t1','t1','t2']);
+  b.student.pop();
+  assert.deepEqual(staff(a,[b]).flatMap(e=>e.rows).map(r=>r.teacher),['t1']); // 명단이 바뀐 학년은 다시 배정 전까지 빼고 센다
+});

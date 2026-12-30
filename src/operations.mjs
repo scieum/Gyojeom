@@ -117,7 +117,7 @@ export async function mount(host,d,escape,refresh,confirmBox,initial={}){
     }
     if(tab===1){
       const diff=x.changes;
-      tools(diff.some(f=>f.name)&&w.confirmed_at?button('save','변경분 저장'):'','마지막 나이스 저장본과 비교해요. 변경된 분반은 출석부와 개인 시간표도 확인하세요.');
+      tools(`<input id="op-changed" readonly value="${!ex?'이전 저장본 없음':diff.length?'변경된 분반 '+diff.length+'개':'변경 없음'}">`+(diff.some(f=>f.name)&&w.confirmed_at?button('save','변경분 저장'):''),'마지막 나이스 저장본과 비교해요. 변경된 분반은 출석부와 개인 시간표도 확인하세요.');
       paint(!ex?[['나이스','이전 저장본 없음',link('#/work/export','전체 저장하러 가기')]]:[...diff.map(f=>[f.label,f.reason+(f.affected?.length?' · '+f.affected.length+'명':''),f.name?'다시 저장':'나이스에서 확인']),...(diff.some(f=>f.affected?.length)?[['개인 시간표 확인',[...new Set(diff.flatMap(f=>f.affected))].join(', '),link('#/timetable/student','학생별 보기')]]:[]),...(ex.removed??[]).map(n=>[n,'이전 분반 삭제','나이스에서 확인']),...(!diff.length?[['나이스','분반 변경 없음',w.confirmed_at?'저장본 유지':'확정 전']]:[])]);
       on('save',async()=>{const res=await api.exportNeis(file,{...w.neis,changedOnly:true});if(!res.canceled)await refresh(res)});
     }
@@ -187,20 +187,24 @@ export async function mount(host,d,escape,refresh,confirmBox,initial={}){
       });
     }
     if(tab===4){
-      tools(studentPicker()+select('type','변동 유형',types.map(t=>[t,t]))+'시작 <input aria-label="시작일" type="date" id="op-start"> 종료 <input aria-label="종료일" type="date" id="op-end"><input id="op-note" placeholder="사유 또는 변경할 반" maxlength="500">'+button('record','기록'),'후속 업무를 관리하는 기록입니다. 원본 명단은 각 업무에서 직접 변경하세요.');
+      tools(studentPicker()+select('type','변동 유형',types.map(t=>[t,t]))+'시작 <input aria-label="시작일" type="date" id="op-start"> 종료 <input aria-label="종료일" type="date" id="op-end">'+select('cls','변경할 반',Array.from({length:Math.max(1,Number(d.school?.classes?.[w.grade-1])||Math.max(0,...students.map(s=>Number(s.new_class)||0)))},(_,i)=>[i+1,(i+1)+'반']))+'<input id="op-note" placeholder="사유" maxlength="500">'+button('record','기록'),'전출·위탁 기간의 고사는 응시 대상에서 빠지고, 학급 변경은 명단에 반영돼요. 반영 전 상태는 버전에 남아요.');
+      const kind=()=>{const c=val('type')==='학급 변경';el('end').closest('label').style.display=c?'none':'';el('cls').closest('label').style.display=c?'':'none'};
+      kind();el('type').addEventListener('change',kind);
       const save=async op=>{
         const res=await call(op);
         if(gen!==generation)return;
         if(res.error)return message(res.error);
+        if(op.type==='학급 변경')return refresh(null,{tab:4,no}); // 바뀐 반·학번을 학생 목록에 다시 읽는다
         x=res;render();
       };
       const show=()=>{
         const records=x.records.filter(r=>r.no===no);
         const pending=x.records.filter(r=>r.no!==no&&!r.done);
-        paint([...records.map(r=>[r.type+' · '+(r.done?'완료':'처리 대기'),r.start+(r.end?' ~ '+r.end:'')+' '+r.note,{action:'done'+r.id,title:r.done?'다시 열기':'처리 완료'}]),
+        const detail=r=>[r.type==='학급 변경'&&r.to?r.start+' · '+r.from+' → '+r.to:r.start+(r.end?' ~ '+r.end:r.type==='전출'?'부터':''),['전출','위탁교육'].includes(r.type)?'고사 응시 제외':'',r.note].filter(Boolean).join(' · ');
+        paint([...records.map(r=>[r.type+' · '+(r.done?'완료':'처리 대기'),detail(r),{action:'done'+r.id,title:r.done?'다시 열기':'처리 완료'}]),
           ['전입·복학','기존 이수학점과 선택 과목',link('#/work/incoming','전입생 관리')],
-          ['학급 변경','기준반과 진급 학번',link('#/work/assign','진급 적용')],
-          ['전출·위탁','해당 기간의 출석부, 좌석, 응시 대상',link('#/exam/roster','고사 확인')],
+          ['학급 변경','바뀐 학번의 나이스 변경 자료',link('#/work/ops/1','변경 자료 보기')],
+          ['전출·위탁','기간 안의 고사 응시 자동 제외',link('#/exam/roster','고사 확인')],
           ['교과서','주문 수량과 수령 대상',link('#/work/textbooks','교과서 확인')],...assigned(),
           ...pending.map(r=>[r.type+' · '+r.no,r.start+' '+r.note,{action:'open'+r.id,title:'학생 확인'}])]);
         for(const r of pending)on('open'+r.id,()=>{
@@ -210,7 +214,7 @@ export async function mount(host,d,escape,refresh,confirmBox,initial={}){
         for(const r of records)on('done'+r.id,()=>save({kind:'toggle',id:r.id}));
       };
       bindPicker(show);show();
-      on('record',()=>save({kind:'record',no,type:val('type'),start:val('start'),end:val('end'),note:val('note')}));
+      on('record',()=>save({kind:'record',no,type:val('type'),start:val('start'),end:val('type')==='학급 변경'?'':val('end'),cls:val('cls'),note:val('note')}));
     }
     if(tab===5){
       tools(select('section','분반',x.sections.map(z=>[z.id,subjectName(sub(z.subject_id))+' '+z.index+'반']))+button('compare','재조회 엑셀 열기')+button('batch','여러 분반 대조')+button('result','결과 엑셀 저장'),'분반별 재조회 .xlsx 첫 시트에 학번 또는 반·번호가 필요해요. 여러 분반은 현재 교점 출력 파일명과 같은 이름으로 맞춰 주세요. 최초 업로드 파일을 선택하면 실제 등록 여부를 확인할 수 없어요.');
@@ -237,7 +241,7 @@ export async function mount(host,d,escape,refresh,confirmBox,initial={}){
       const key='gyojeom.workload.'+JSON.stringify([d.school?.name,w.school_year]);
       let limits=[18,4,6];
       try{const v=JSON.parse(localStorage.getItem(key));if(Array.isArray(v)&&v.length===3&&v.every(n=>Number.isInteger(n)&&n>=0&&n<=50))limits=v}catch{}
-      tools(select('term','학기',[[1,'1학기'],[2,'2학기']])+' 기준 시수 '+num('기준',limits[0],0,50)+' 연속 '+num('연속',limits[1],0,50)+' 공강 '+num('공강',limits[2],0,50)+'<label><input id="op-only" type="checkbox"> 초과만 보기</label>'+button('report','교사별 PDF'),'연속은 인접한 수업 쌍, 공강은 첫 수업과 마지막 수업 사이의 빈 교시예요. 감독은 현재 학년의 유효한 고사 배정만 집계해요.');
+      tools(select('term','학기',[[1,'1학기'],[2,'2학기']])+' 기준 시수 '+num('기준',limits[0],0,50)+' 연속 '+num('연속',limits[1],0,50)+' 공강 '+num('공강',limits[2],0,50)+'<label><input id="op-only" type="checkbox"> 초과만 보기</label>'+button('report','교사별 PDF'),'연속은 인접한 수업 쌍, 공강은 첫 수업과 마지막 수업 사이의 빈 교시예요. 감독은 같은 학년도 모든 학년의 유효한 고사 배정을 합쳐 세요.');
       el('term').value=term;
       const show=()=>{
         term=+val('term');
@@ -245,7 +249,7 @@ export async function mount(host,d,escape,refresh,confirmBox,initial={}){
         message('');
         try{localStorage.setItem(key,JSON.stringify(['기준','연속','공강'].map(k=>+val(k))))}catch{message('이 PC에 기준을 저장할 수 없어요.')}
         const flags=t=>[t.hours>+val('기준')?'시수':'',t.run>+val('연속')?'연속':'',t.gaps>+val('공강')?'공강':''].filter(Boolean);
-        const v=times[term],list=workload(v,x.exams.filter(e=>e.term===term).flatMap(e=>e.staff));
+        const v=times[term],list=workload(v,x.staff.filter(e=>e.term===term).flatMap(e=>e.rows));
         const displayed=list.filter(t=>!el('only').checked||flags(t).length);
         paint(!list.length?[['시간표',v.error||(v.result?'재계산 필요':'미작성'),link('#/timetable/classes','시간표 열기')]]:
           !displayed.length?[['교사 부담','기준을 초과한 교사가 없어요.','']]:[['교사','시수','과목','연속','첫 교시','끝 교시','공강','감독','월~금'],

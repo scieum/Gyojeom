@@ -9,7 +9,7 @@
 #operations nav button{flex:1 0 auto;text-align:left;color:#666;padding:8px 0 12px;white-space:nowrap}
 #operations nav button[aria-pressed=true]{color:#4263eb;font-weight:600;text-decoration:underline;text-underline-offset:15px;text-decoration-thickness:3px}
 #operations button,#operations a{color:#385acb;cursor:pointer;font-weight:600}
-#operations #op-export{color:#707070;font-weight:400}
+
 #operations nav button:not([aria-pressed=true]){font-weight:400}
 #operations button:disabled{opacity:.5;cursor:default}
 #operations button:hover,#operations a:hover{text-decoration:underline}

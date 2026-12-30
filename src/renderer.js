@@ -250,6 +250,14 @@ function nextStep(d) {
   return ['자료 내보내기', '#/work/export'];
 }
 
+// 메뉴 맨 아래 저장 상태. 자동 버전을 남기지 못했으면(lib/work.js versionWarning) 백업 화면을 열 때까지 알린다
+function saveState(d) {
+  const key = 'gyojeom.versionSeen.' + current.filePath, warn = d.work.versionWarning;
+  let seen = null;
+  try { if (warn && location.hash === '#/work/backup') localStorage.setItem(key, warn); seen = localStorage.getItem(key); } catch { /* 저장소를 못 쓰면 계속 알린다 */ }
+  if (warn && seen !== warn) return `<a id="save-state" href="#/work/backup" class="mt-1 flex h-[25px] shrink-0 items-center gap-1 px-2 text-[12px] text-[#b54708]" title="작업은 저장됐어요. 자동 버전만 남기지 못했어요. 백업 화면에서 확인해 주세요."><span class="inline-block h-1.5 w-1.5 rounded-full bg-[#e8590c] align-middle" aria-hidden="true"></span><span class="save-label"> 자동 버전 실패 · 백업 확인</span></a>`;
+  return '<p id="save-state" class="mt-1 flex h-[25px] shrink-0 items-center gap-1 px-2 text-[12px] text-gray-600" title="고칠 때마다 작업 파일에 바로 저장해요"><span class="inline-block h-1.5 w-1.5 rounded-full bg-[#2f9e44] align-middle" aria-hidden="true"></span><span class="save-label"> 저장됨</span></p>';
+}
 async function renderSide(snapshot) {
   const side = document.getElementById('side');
   const hash = location.hash || '#/';
@@ -288,7 +296,7 @@ async function renderSide(snapshot) {
     <hr class="my-2 border-[#e0e0e0]">
     ${MORE.map(item).join('')}
     <a href="${nextHref}" id="nav-next" title="다음: ${esc(nextText)}" class="mt-auto flex h-8 shrink-0 items-center justify-between gap-2 rounded-lg px-2 text-[12px] text-[#262626] hover:bg-white/60"><span class="truncate">다음: ${esc(nextText)}</span><span class="text-[#707070]">→</span></a>
-    <p id="save-state" class="mt-2 flex h-[25px] shrink-0 items-center gap-1 px-2 text-[12px] text-gray-600" title="고칠 때마다 작업 파일에 바로 저장해요"><span class="inline-block h-1.5 w-1.5 rounded-full bg-[#2f9e44] align-middle" aria-hidden="true"></span><span class="save-label"> 저장됨</span></p>`;
+    ${saveState(d)}`;
   arrangeWorkMenu(side,MENU);
   ui.sidebar();
   import('./update-pill.mjs').then((m) => m.paintUpdatePill()); // 새 버전 알림 알약
