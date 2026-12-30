@@ -68,6 +68,15 @@ try {
   await page.locator('#week-teachers output',{hasText:'반영'}).waitFor();
   await page.click('#week-edit');
   await page.getByLabel('금요일 마지막 교시').selectOption('6');
+  // 일찍 끝남: 목요일 6교시 칸을 누르면 6·7교시가 수업 종료, 첫 칸을 다시 누르면 되돌린다 (피그마 426:22001)
+  await page.click('[data-tool="4"]');
+  await grid.locator('[data-pos="26"]').click();
+  assert.equal(await grid.locator('[data-pos="26"].wk-end, [data-pos="27"].wk-end').count(),2);
+  assert.equal(await page.getByLabel('목요일 마지막 교시').inputValue(),'5');
+  assert.match(await page.innerText('.wk-foot'),/일찍 끝나는 날 목\(5교시까지\) 금\(6교시까지\)/);
+  await page.locator('#plan-weekly').screenshot({path:path.join(tmp,'early.png')});
+  await grid.locator('[data-pos="26"]').click();
+  assert.equal(await grid.locator('[data-pos="26"].wk-end, [data-pos="27"].wk-end').count(),0);
   await page.click('[data-tool="1"]');
   await grid.locator('[data-pos="0"]').click();
   await page.click('[data-tool="2"]');

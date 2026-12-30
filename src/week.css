@@ -22,7 +22,9 @@
 #week-tip strong{display:block;border-bottom:1px solid #eee;margin-bottom:6px;padding-bottom:8px}
 #week-tip div{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
 #week-tip span{white-space:nowrap;color:#707070}
-#week-grid th select { margin-left:6px; max-width:80px; }
+#week-grid th select { margin-left:6px; max-width:104px; }
+#week-grid th select.wk-early { background:#fff4e6; color:#c2410c; font-weight:600; }
+.editing #week-grid .wk-end { cursor:pointer; }
 #week-grid .wk-end { cursor:default; color:#707070; background:repeating-linear-gradient(-45deg,#fafafa 0 6px,#f1f2f4 6px 8px); }
 #week-teachers { margin:20px 0; padding:18px 0; border-top:1px solid #ddd; }
 #week-teachers p { color:#707070; font-size:13px; margin:5px 0 14px; }

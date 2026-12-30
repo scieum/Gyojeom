@@ -1,12 +1,13 @@
 ﻿window.mountWeek = function mountWeek(root, result, weekly, file) {
   const days = '월화수목금';
   const types = ['동아리','창체','공강','지우기'];
+  const tools = [[0,'동아리'],[1,'창체'],[2,'공강'],[4,'일찍 끝남'],[3,'지우기']]; // 피그마 426:22001
   const palette = ['eaf0ff 3456bd','e1f5f0 147461','fff1db 925608','f0eaff 7050ac','fce9ed a23d5c','e2f3fc 20688d','eff4dc 556e23','fcece1 a04e1b','e8eafa 565697','e7f5e1 407637'];
   let saved = result.weekFixed, draft = null, tool = 0, active, timer;
   root.innerHTML = `<div class="wk-row"><h2>${Math.floor(result.sem/2)+1}학년 ${result.sem%2+1}학기 주간 배치 예시</h2>
     <select aria-label="주간 배치 추천안" id="week-rank"></select><select id="week-order" aria-label="타임 배치 방식"><option value="sequence">순서대로</option><option value="spread">요일별 분산</option></select><button id="week-edit">고정 시간 설정</button></div>
     <p class="wk-info"></p><div class="wk-row" id="week-tools" hidden>
-    ${types.map((v,i)=>`<button data-tool="${i}">${v}</button>`).join('')}
+    ${tools.map(([i,v])=>`<button data-tool="${i}">${v}</button>`).join('')}
     <button id="week-clear">모두 지우기</button><button id="week-cancel">취소</button><button id="week-save">저장</button></div>
     <p role="alert" class="wk-error"></p><table id="week-grid"><thead><tr><th>교시</th>${[...days].map(d=>'<th>'+d+'</th>').join('')}</tr></thead><tbody></tbody></table>
     <p class="wk-foot"></p><aside id="week-tip" role="tooltip" hidden></aside>`;
@@ -56,7 +57,27 @@
     tip.style.left=Math.max(8,r.right+8+w<=innerWidth-8?r.right+8:r.left-w-8)+'px';
     tip.style.top=Math.max(8,Math.min(r.top,innerHeight-h-8))+'px';
   }
+  // d요일을 last교시까지만 수업하고, 그 뒤는 수업 종료로 둔다
+  function endDay(d,last) {
+    const next={...draft};
+    for(let j=0;j<7;j++){
+      const pos=d*7+j;
+      if(next[pos]===4)delete next[pos];
+      if(j<last)continue;
+      if(pos in next){error.textContent=days[d]+'요일 '+(j+1)+'교시 고정 시간을 먼저 해제해 주세요.';return false}
+      next[pos]=4;
+    }
+    draft=next;draw();return true;
+  }
   function edit(pos) {
+    const d=Math.floor(pos/7),j=pos%7;
+    // 일찍 끝남: 누른 칸부터 수업 종료. 수업 종료의 첫 칸을 다시 누르면 7교시까지로 되돌린다
+    if(tool===4){
+      const first=draft[pos]===4&&(j===0||draft[pos-1]!==4);
+      if(endDay(d,first?7:j))get('[data-pos="'+pos+'"]')?.focus({preventScroll:true});
+      return;
+    }
+    if(draft[pos]===4){error.textContent='수업 종료 칸은 ‘일찍 끝남’으로 바꾸거나 요일 옆에서 마지막 교시를 골라 주세요.';return}
     const next={...draft};
     if(tool===3||next[pos]===tool)delete next[pos];
     else next[pos]=tool;
@@ -77,19 +98,10 @@
       if (!draft) { if(end<7) th.append(' · '+end+'교시까지'); return; }
       const select=document.createElement('select');
       select.setAttribute('aria-label',day+'요일 마지막 교시');
-      for(let n=1;n<=7;n++)select.add(new Option(n+'교시',n,false,n===end));
+      for(let n=1;n<=7;n++)select.add(new Option(n+'교시까지',n,false,n===end));
+      select.classList.toggle('wk-early',end<7);
       th.append(select);
-      select.onchange=()=>{
-        const next={...draft};
-        for(let j=0;j<7;j++){
-          const pos=d*7+j;
-          if(next[pos]===4)delete next[pos];
-          if(j<Number(select.value))continue;
-          if(pos in next){select.value=end;error.textContent=day+'요일 '+(j+1)+'교시 고정 시간을 먼저 해제해 주세요.';return}
-          next[pos]=4;
-        }
-        draft=next;draw();
-      };
+      select.onchange=()=>{if(!endDay(d,Number(select.value)))select.value=end};
     });
     rank.disabled=!!draft;
     get('#week-edit').hidden=!!draft;
@@ -97,7 +109,7 @@
     buttons.forEach((b,i)=>b.disabled=disabled[i]||!!draft||!!shortage(result.picks[i],saved));
     get('#week-save').disabled=!!need;
     root.classList.toggle('editing',!!draft);
-    get('.wk-info').textContent=draft?'종류를 고르고 칸을 누르세요. 같은 종류로 다시 누르면 해제돼요. 동아리는 창체 시수에 포함해요.':order.value==='spread'?'고정 시간을 피해 같은 타임을 여러 요일에 나눈 예시예요. 교사 조건은 시간표 메뉴에서 확인해요.':'고정 시간을 건너뛰고 월요일 1교시부터 타임 순서대로 채운 예시예요.';
+    get('.wk-info').textContent=draft?'종류를 고르고 칸을 누르세요. 같은 종류로 다시 누르면 해제돼요. ‘일찍 끝남’을 고르고 칸을 누르면 그 교시부터 수업이 없어요. 동아리는 창체 시수에 포함해요.':order.value==='spread'?'고정 시간을 피해 같은 타임을 여러 요일에 나눈 예시예요. 교사 조건은 시간표 메뉴에서 확인해요.':'고정 시간을 건너뛰고 월요일 1교시부터 타임 순서대로 채운 예시예요.';
     error.textContent=need?need+'교시가 부족해요. 고정 시간이나 주당 교시를 확인해 주세요.':'';
     const slots=[];
     let index=0;
@@ -125,7 +137,7 @@
         const el=document.createElement('button');
         el.dataset.pos=pos;td.append(el);
         if(fixed[pos]===4){
-          el.textContent='수업 종료';el.className='wk-end';el.disabled=true;
+          el.textContent='수업 종료';el.className='wk-end';el.disabled=!draft;
         }else if(pos in fixed){
           el.className='wk-fixed';el.textContent=types[fixed[pos]];el.disabled=!draft;
           el.style.setProperty('--dot',['#5567ba','#138774','#888'][fixed[pos]]);
@@ -146,7 +158,8 @@
       }
     }
     const ended=Object.values(fixed).filter(t=>t===4).length;
-    get('.wk-foot').textContent=draft?'타임 '+slots.length+'교시 · 고정 '+(Object.keys(fixed).length-ended)+'교시 · 수업 종료 후 '+ended+'교시':
+    const early=[...days].map((day,d)=>[day,7-Array.from({length:7},(_,j)=>fixed[d*7+j]).filter(t=>t===4).length]).filter(([,n])=>n<7);
+    get('.wk-foot').textContent=draft?'타임 '+slots.length+'교시 · 고정 '+(Object.keys(fixed).length-ended)+'교시 · 수업 종료 후 '+ended+'교시'+(early.length?' · 일찍 끝나는 날 '+early.map(([day,n])=>day+'('+n+'교시까지)').join(' '):''):
       '타임에 마우스를 올리면 함께 열리는 과목을 볼 수 있어요. '+(p.week.note||'분반과 인원은 시험 배정 기준이에요.');
   }
   function choose(i){

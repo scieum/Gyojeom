@@ -117,3 +117,16 @@ test('가까운 평균 등급부터 정렬하며 교환 후 반 제한을 양쪽
  a.allowed=[1];
  assert.deepEqual(choices(),[]);
 });
+test('자동 배정은 같은 반 이름 중복(동명이인·이름 같음)을 피하고 분리 조건도 지킨다',()=>{
+ const names=['김민지','이서준','김민지','박도윤','정하은','최유진','박민지','한지우','오수민','권도윤','조가은','윤서준'];
+ const student=names.map((name,i)=>({name,student_no:'201'+String(i+1).padStart(2,'0'),gender:i%2?'남':'여'}));
+ const doc={work:{grade:3},student,subject:[],enrollment:[]};
+ const rules={count:3,limits:{},pairs:[['20101','20105']]};
+ const grades=[1.1,1.2,1.15,1.3,2.0,2.4,1.12,3.1,2.2,1.35,2.6,1.25];
+ const data=promotion(doc,{students:student.map((s,i)=>({no:s.student_no,name:s.name,grade:grades[i],marks:[]}))},{rules},'compare',{rules});
+ for(const p of data.plans){
+   const s=board.summary(data,p.plan);
+   assert.equal(s.missing.length+s.violations,0,p.rank);
+   assert.deepEqual(s.matches,[],p.rank);
+ }
+});
