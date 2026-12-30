@@ -1,4 +1,4 @@
 {
-  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.7.1\",\"bytes\":120536450,\"sha256\":\"9e6080a55cb9e90dc08c6a6cb2bf29c8fb434729f2c8b2dbfc1ea62764a4a00e\",\"notes\":\"교과서 수령 확인서를 A4 한 장에 두 명씩 인쇄하고, 주문 뒤 바뀐 과목을 강조해요.\\n이동반은 각 타임에 고정반 수 이상의 분반을 배치하고, 편성 횟수를 직접 입력할 수 있어요.\\n고사 기간에 교시를 추가할 수 있어요. 시험 과목 목록은 접힌 상태로 열리고, 시간표에서 과목과 인원을 한눈에 볼 수 있어요.\"}",
-  "signature": "HfsyhG7Kgeb6aJDWeizdvxKMI5PNyqwyYMqrhUpmxWVj2Wr7tsuyEzlwGxatEEYh25CMksi/SpokoFs//NxfBw=="
+  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.7.2\",\"bytes\":120551937,\"sha256\":\"ac241d07c442c3719c5a7a265c9ed25a198f29d7e7f4d9c876b7a8802c65442b\",\"notes\":\"교과서 수령 확인서를 선택 학생, 반별 전체, 학년을 고른 모든 학생으로 인쇄할 수 있어요.\\n주간 배치에서 일찍 끝나는 날을 정하고, 이동반 시간 묶음 결과를 한 줄로 보여 줘요.\\n진급반 자동 배정은 같은 반 이름 중복을 피하고, 분리 필요·같은 이름을 단추로 확인해요.\"}",
+  "signature": "Xz9YQ8/Tbbi909z9s1Tx5RNZ1rchFHUHrf9DRT8AZTKLm7Nv5lahIWfN5BAl+EbPf0+LiXGFLdCd35zFpggHAQ=="
 }
