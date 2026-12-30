@@ -12,6 +12,12 @@ const app=await electron.launch({executablePath:path.resolve(process.argv[2]),en
 try {
   const page=await app.firstWindow();
   page.setDefaultTimeout(10000);
+  // Acknowledge the automatic placement result before interacting with the next screen.
+  const result=page.locator('dialog.br-dialog[open]');
+  await page.addLocatorHandler(result,async()=>{
+    await result.locator('#br-title').waitFor();
+    await result.locator('button').click();
+  });
   page.on('pageerror',err=>console.error(err.message));
   assert.ok(await app.evaluate(({app})=>app.isPackaged));
   await app.evaluate(({dialog})=>{
