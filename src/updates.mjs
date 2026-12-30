@@ -1,5 +1,7 @@
 ﻿// Public releases, newest first. Dates use Korea Standard Time. Keep history available offline.
 export const releases = [
+  { version: '0.7.2', date: '2026-12-30', title: '인쇄 범위, 일찍 끝나는 날, 같은 이름 자동 분리',
+    detail: '교과서 확인서를 반별·학년 전체로 인쇄해요. 주간 배치에서 일찍 끝나는 날을 정하고, 진급반 자동 배정은 같은 반 이름 중복을 피해요.' },
   { version: '0.7.1', date: '2026-12-30', title: '교과서 수령 확인서와 이동반 편성 개선',
     detail: '교과서 수령 확인서를 A4 한 장에 두 명씩 인쇄해요. 이동반은 타임마다 고정반 수 이상으로 편성하고, 편성 횟수를 직접 입력해요.' },
   { version: '0.7.0', date: '2026-12-30', title: '이동반 편성과 출력 개선',
