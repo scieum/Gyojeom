@@ -1,4 +1,4 @@
 {
-  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.7.4\",\"bytes\":120599333,\"sha256\":\"bad654c22a3ce29518093ff8d685f3945c87568c7a460d0ef09e38b8d13a38c0\",\"notes\":\"이동반을 모의 편성하고 시수표와 두 학기 확정안을 확인해요. 학생 배정은 진급 적용에서 최종 반영해요.\\n전적교 이수학점과 본교 편제표를 비교해 부족한 필수 학점과 놓친 공통과목을 확인해요. 공동교육과정에 따른 국·수·영 상한 변화도 보여 줘요.\\n이동반 작업표를 새 창으로 열고 진급반에서 이름과 학번으로 학생을 찾을 수 있어요.\\n빈 화면에 움직이는 교점 캐릭터와 다음 작업 버튼을 배치했어요.\"}",
-  "signature": "THMxph3R0nc0dzEPHRphTGVAM6/F7u5alRQWSKMuE4X4LbZ1fJl6ysUIznR3tpoxKhJO7ywEtXzu52ZMEpVSBw=="
+  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.8.0\",\"bytes\":120606621,\"sha256\":\"776e5e79e7165bf094364a4b3ee5ff966785044d6c4869ba2770baf7a3d78774\",\"notes\":\"운영 관리: 종합 점검부터 인수인계까지 9개 업무를 한 곳에서\\n재확정 후 바뀐 나이스 분반 파일만 다시 저장\\n전출·위탁 기간의 시험은 응시 대상에서 자동 제외, 학급 변경은 명단에 반영\\n교사 부담 감독을 모든 학년 고사로 합산, 자동 버전 저장 실패 알림\"}",
+  "signature": "q3Ua5QTSHvHj4TuIzdQx5qI7OcIaOekP3DdtQllwZFhbLll6pPhLmbqqmMC5DcDX3FcMFJTYIBznYSXJ9ny/CQ=="
 }
