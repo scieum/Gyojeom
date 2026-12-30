@@ -1,4 +1,4 @@
 {
-  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.7.3\",\"bytes\":120614798,\"sha256\":\"62540f6d3c8ff692907e79d79bd540392a8c21cadfab1bb6c8138afc54f71d48\",\"notes\":\"이동반 자동 편성이 분반 자리와 정원을 함께 따져 미배정 학생을 크게 줄여요. 미배정 0명을 찾으면 반복 편성을 일찍 마쳐요.\\n자동 편성이 끝나면 미배정 학생 수나 모두 배정했다는 안내를 창으로 알려 줘요.\\n진급반 자동 배정은 운동부·쌍둥이를 기본으로 다른 반에 나누고, 운동부와 이름이 같은 학생은 반마다 고르게 배정해요.\"}",
-  "signature": "/bxWezQReX+CZtiDGJFxtQ5K2KG3ierHDQ7p81yUQ0OWpqR/DAOAEwBTyjI6uFcaa2zioMvh8mtAOkTcrx9RBw=="
+  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.7.4\",\"bytes\":120599333,\"sha256\":\"bad654c22a3ce29518093ff8d685f3945c87568c7a460d0ef09e38b8d13a38c0\",\"notes\":\"이동반을 모의 편성하고 시수표와 두 학기 확정안을 확인해요. 학생 배정은 진급 적용에서 최종 반영해요.\\n전적교 이수학점과 본교 편제표를 비교해 부족한 필수 학점과 놓친 공통과목을 확인해요. 공동교육과정에 따른 국·수·영 상한 변화도 보여 줘요.\\n이동반 작업표를 새 창으로 열고 진급반에서 이름과 학번으로 학생을 찾을 수 있어요.\\n빈 화면에 움직이는 교점 캐릭터와 다음 작업 버튼을 배치했어요.\"}",
+  "signature": "THMxph3R0nc0dzEPHRphTGVAM6/F7u5alRQWSKMuE4X4LbZ1fJl6ysUIznR3tpoxKhJO7ywEtXzu52ZMEpVSBw=="
 }
