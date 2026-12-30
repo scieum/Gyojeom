@@ -1260,7 +1260,8 @@ async function showCurriculumYear() {
   const years = [y.workYear - 1, y.workYear, y.workYear + 1, ...(y.schoolYear < y.workYear - 1 || y.schoolYear > y.workYear + 1 ? [y.schoolYear] : [])];
   const yearSelect = `<select id="year-pick" class="gyo-edit-select flex w-[120px] font-semibold" aria-label="학년도">${years.map((v) => `<option value="${v}" ${v === y.schoolYear ? 'selected' : ''}>${v}학년도</option>`).join('')}</select>`;
   app.replaceChildren(el(`<section class="gyo-full">${workHeader('편제표', { action: yearSelect })}
-    <div id="year-view" class="grid min-h-0 flex-1 grid-cols-3 gap-4 p-4">${y.grades.map(card).join('')}</div></section>`));
+    ${y.grades.some(g=>g.found)?`<div id="year-view" class="grid min-h-0 flex-1 grid-cols-3 gap-4 p-4">${y.grades.map(card).join('')}</div>`:
+      appearance.empty('year-view','아직 등록된 편제표가 없어요','학년별 편제표를 같은 작업 폴더에 저장하면 한눈에 비교할 수 있어요.','#/curriculum','과목표에서 시작하기','upload')}</section>`));
   document.getElementById('year-pick').addEventListener('change', (e) => { yearPick = Number(e.target.value); showCurriculumYear(); });
 }
 

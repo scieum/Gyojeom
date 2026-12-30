@@ -1,6 +1,7 @@
 /* 고사 화면 (피그마 고사 묶음: /exam 기간 · /exam/rooms · /exam/schedule · /exam/assign · /exam/roster). 회색 #707070 · 선 #e0e0e0 · 칸 #f0f0f0 */
 .ex-work { color:#141414; }
 .ex-work [hidden] { display:none !important; }
+.ex-no-slots #schedule:has(#ex-empty.gyo-empty:not([hidden])) :is(.ex-bankrow,#ex-bank,.ex-foot) { display:none }
 .ex-gray { color:#707070; }
 .ex-warn { color:#f59f00; }
 .ex-body a { color:#4c6ef5; }

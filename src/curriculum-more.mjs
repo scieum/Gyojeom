@@ -230,6 +230,10 @@ export async function showHours({ app, file, el, back }) {
   const backLabel = back === '#/work/export' ? '← 내보내기' : '← 편제표';
   const head = `<div class="gyo-title"><a href="${back}" id="hours-back" class="cm-back">${backLabel}</a><h1>시수취합용 파일</h1>
     <div class="ml-auto flex items-center gap-2"><span id="hours-notice" class="cm-ok" role="status" hidden></span><button type="button" id="hours-save" class="cm-btn" ${r.error ? 'disabled' : ''}>엑셀로 저장</button></div></div>`;
+  if(r.error==='먼저 편제표를 시작해 주세요.'){
+    app.replaceChildren(el('<section class="gyo-full">'+head+appearance.empty('hours-error','편제표를 먼저 시작해 주세요','편제표에 과목과 학점을 입력하면 시수취합용 파일을 만들 수 있어요.','#/curriculum','과목표에서 시작하기','upload')+'</section>'));
+    return;
+  }
   const cols = ['입학년도', '학기', '유형', '과목', '학점', '지정', '개설반수', '담당과목', '수업시기', '교과(군)', '택수'];
   const body = r.error ? `<p id="hours-error" class="cm-err" role="status">${esc(r.error)}</p>`
     : `<div class="cm-paper"><h2>${r.entryYear}학년도 입학 시수취합</h2><p class="cm-muted">엑셀 시트 1개 · ${r.rows.length}줄 · 개설반수와 담당과목은 선택 그룹 화면에서 넣은 값이에요</p>

@@ -13,6 +13,7 @@ try{
   const checks=[
     ['work/flow','flow-empty'],['work/flow-review','review-empty'],['work/incoming','incoming-empty'],
     ['work/semester-hours','hours-empty'],['work/semester-confirm','semester-empty'],
+    ['curriculum/year','year-view'],['curriculum/hours','hours-error'],['exam/schedule','ex-empty'],
     ...['groups','standards','check','view','rules'].map(k=>['curriculum/'+k,k+'-empty']),
     ['timetable','tt-subjects-empty'],['timetable/teachers','tt-teachers-empty'],['timetable/classes','tt-empty'],
     ['timetable/teacher','tt-empty'],['timetable/rooms','tt-rooms-empty'],['exam/assign',''],['exam/roster','']

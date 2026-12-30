@@ -271,7 +271,8 @@ export function renderExam(data,opts) {
   const lists=kinds.map(kind=>rooms.filter(r=>r.kind===kind));
   const seats=lists.map(list=>list.reduce((n,r)=>n+r.capacity,0));
   // 고사실은 수강신청 전에도 넣어 둘 수 있어 이 탭에서는 막는 말이 아니라 안내로 (CSS로 노란 띠)
-  const showGuide=!slots.length&&(tab==='assign'||tab==='roster');
+  const emptySchedule=tab==='schedule'&&!students.length&&!subjects.length&&!entries.length;
+  const showGuide=emptySchedule||(!slots.length&&(tab==='assign'||tab==='roster'));
   const warnings=issues.filter(w=>!(showGuide&&!students.length&&/수강신청 결과를 올려/.test(w)))
     .map(w=>tab==='rooms'&&/수강신청 결과를 올려/.test(w)?'수강신청 결과를 아직 올리지 않았어요. 고사실은 먼저 넣어 둬도 돼요.':w);
   if(data.stale) warnings.push('명단이나 일정이 달라졌어요. 확인 후 실을 다시 배정해 주세요.');
@@ -369,7 +370,8 @@ export function renderExam(data,opts) {
     <div data-tab="schedule" id="schedule">
       <aside id="ex-clash-panel" hidden></aside>
       <div id="ex-matrix"></div>
-      <p id="ex-empty" class="ex-note">${subjects.length?'<a href="#/exam">기간</a>에서 시험 날짜를 더한 뒤 과목을 칸에 놓아요.':'응시 과목을 먼저 확인해 주세요.'}</p>
+      ${emptySchedule?appearance.empty('ex-empty','응시 과목을 먼저 확인해 주세요','수강신청 결과를 올리면 시험 과목을 시간표에 배치할 수 있어요.','#/work/upload/enroll','수강신청 결과 올리기','upload'):
+        `<p id="ex-empty" class="ex-note">${subjects.length?'<a href="#/exam">기간</a>에서 시험 날짜를 더한 뒤 과목을 칸에 놓아요.':'응시 과목을 먼저 확인해 주세요.'}</p>`}
       <div class="ex-bankrow"><strong>아직 안 넣은 과목</strong><span id="ex-choice" class="ex-gray" aria-live="polite"></span></div>
       <div id="ex-bank"></div>
       <footer class="ex-foot"><details id="ex-lines"><summary>목록으로 고치기</summary><div id="dates"></div>${button('add-date','＋ 시험 추가')}</details>
