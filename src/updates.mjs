@@ -1,5 +1,7 @@
 ﻿// Public releases, newest first. Dates use Korea Standard Time. Keep history available offline.
 export const releases = [
+  { version: '0.8.0', date: '2026-12-31', title: '운영 관리와 학적 변동 자동 반영',
+    detail: '운영 관리에서 종합 점검부터 인수인계까지 9개 업무를 해요. 전출·위탁 기간의 시험은 응시 대상에서 빠지고, 학급 변경은 명단에 반영돼요.' },
   { version: '0.7.4', date: '2026-12-31', title: '이동반 모의 편성과 전입생 이수학점 검토',
     detail: '이동반을 모의 편성하고 학기별 시수와 확정안을 확인해요. 전입생은 전적교 학점과 본교 편제표를 비교해 부족한 필수 학점과 공통과목을 찾아요.' },
   { version: '0.7.3', date: '2026-12-30', title: '이동반 미배정 줄이기와 편성 결과 창',
