@@ -335,7 +335,7 @@ export async function renderPromote(data, ctx) {
   // ── 조건 ──
   if (tab === 'rules') {
     const rules = structuredClone(data.rules ?? {});
-    rules.count ??= 3; rules.limits ??= {}; rules.pairs ??= [];
+    rules.count ??= 3; rules.limits ??= {}; rules.pairs ??= []; rules.whole ??= [];
     // 학생 쌍과 명단 (피그마 363:19297): 분리 필요도 운동부·쌍둥이·같은 반 희망처럼 두 학번씩, 엑셀 한 번으로 네 칸
     const fields = [['pairs', '분리 필요 (필수)'], ['sports', '운동부', 'sportMode'], ['twins', '쌍둥이', 'twinMode'], ['together', '같은 반 희망']];
     const rooms = () => Array.from({ length: Math.max(0, Math.min(99, rules.count | 0)) }, (_, i) => i + 1);
@@ -349,17 +349,39 @@ export async function renderPromote(data, ctx) {
       ...Object.fromEntries(fields.map(([k]) => [k, $(k).value.split('\n').filter((l) => l.trim()).map((l) => l.trim().split(/[,\s]+/))])) });
     // 다시 그리기 전에 칸에 적은 것을 rules에 받아 둔다 (안 그러면 칩·학교 유형을 누를 때 적은 학번이 지워진다)
     const sync = () => Object.assign(rules, read());
-    const save = () => quiet('rules', sync());
+    // 저장하면 반 수·과목에 맞춰 다시 찾은 통반 안으로 안 목록만 바꾼다 (입력 칸 포커스를 지키려고 전체를 다시 그리지 않는다)
+    const save = async () => {
+      const res = await quiet('rules', sync());
+      if (res?.whole) { data.whole = res.whole; if ($('pm-cases')) $('pm-cases').innerHTML = casesHtml(); }
+    };
+    // 통반 안내 (피그마 608:24636): 켠 과목마다 모이는 반, 통반이 아닌 학생이 가는 반
+    const wholeNote = () => {
+      const on = rules.whole.filter((k) => rules.limits[k]?.length);
+      if (!on.length) return '';
+      const rest = rooms().filter((n) => !on.some((k) => rules.limits[k].includes(n)));
+      const others = list.filter((s) => !on.some((k) => s.choices.includes(k))).length;
+      return `<p class="pm-hint">통반을 켜면 고른 반은 이 과목 학생으로만 채워요.${on.map((k) => `<br>${esc(nameOf(k))} 학생 ${data.subjects.find((c) => c.key === k)?.count ?? 0}명이 ${rules.limits[k].join('·')}반에 모여요.`).join('')}${others ? `<br>다른 학생 ${others}명${rest.length ? `은 ${rest.join('·')}반으로 가요.` : '이 갈 반이 없어요. 반을 줄여 주세요.'}` : ''}</p>`;
+    };
+    // 통반 안 목록 (피그마 608:24636): 지금 칸과 같은 안은 '고른 안'
+    const casesHtml = () => {
+      const w = data.whole ?? { cases: [], everyone: [] };
+      const same = (c) => c.subjects.length === rules.whole.length && c.subjects.every((x) => rules.whole.includes(x.key) && rules.limits[x.key]?.join() === x.rooms.join());
+      const rows = w.cases.map((c, i) => `<div class="pm-case ${same(c) ? 'on' : ''}"><b>안 ${i + 1}</b><div><span>${c.subjects.map((x) => `${esc(x.name)} ${x.rooms.join('·')}반`).join(' · ')}</span><small>통반 ${c.covered}명 · 반 인원 ${c.min === c.max ? c.min : c.min + '~' + c.max}명</small></div>${same(c) ? '<span class="pm-kind on pm-picked">고른 안</span>' : `<button type="button" class="pm-soft" data-case="${i}">이 안으로</button>`}</div>`).join('');
+      const all = w.everyone.length ? `<p class="pm-hint">${w.everyone.slice(0, 3).map(esc).join('·')}${w.everyone.length > 3 ? ' 등' : ''} ${w.everyone.length}과목은 모두 들어서 어느 반이든 통반이에요.</p>` : '';
+      return (w.cases.length ? `<p class="pm-hint">수강신청 결과로 찾은 안 ${w.cases.length}개 · 통반 학생이 많은 안부터</p>${rows}` : `<p class="pm-hint">반 ${rules.count}개에 맞는 통반 안이 없어요. 반 수를 바꾸면 다시 찾아요.</p>`) + all;
+    };
     function draw() {
       const school = rules.school ?? '공학';
       const options = data.subjects.filter((c) => !limited().includes(c.key));
       const adding = ui.adding && options.find((c) => c.key === ui.adding) ? ui.adding : options[0]?.key;
       $('pm-rules').innerHTML = section('진급반 수', `${data.grade}학년 반 수`, `<div class="pm-row"><input id="count" class="pm-in pm-count" type="number" min="1" max="99" value="${rules.count}"><b>반</b><span class="pm-hint">반마다 ${rules.count > 0 ? Math.round(list.length / rules.count) : '—'}명쯤 돼요</span></div>`)
-        + section('과목별 배정 가능 반', '이 과목을 고른 학생은 고른 반에만 가요', limited().map((k) => `<div class="pm-row"><b class="pm-name">${esc(nameOf(k))}</b><span class="pm-count-n">${data.subjects.find((c) => c.key === k)?.count ?? 0}명</span>${chips(k)}<button type="button" class="pm-x" data-drop="${esc(k)}" aria-label="${esc(nameOf(k))} 빼기">×</button></div>`).join('')
+        + section('통반', '한 반이 같은 과목을 함께 들어요', `<div class="pm-row" role="group" aria-label="통반">${[[false, '안 함'], [true, '통반으로 편성']].map(([v, l]) => `<button type="button" class="pm-kind ${!!rules.wholeOn === v ? 'on' : ''}" data-whole-on="${v}" aria-pressed="${!!rules.wholeOn === v}">${l}</button>`).join('')}</div>${rules.wholeOn ? `<div id="pm-cases" class="pm-cases">${casesHtml()}</div>` : ''}`)
+        + section('과목별 배정 가능 반', '이 과목을 고른 학생은 고른 반에만 가요', limited().map((k) => `<div class="pm-row"><b class="pm-name">${esc(nameOf(k))}</b><span class="pm-count-n">${data.subjects.find((c) => c.key === k)?.count ?? 0}명</span>${chips(k)}<button type="button" class="pm-kind pm-whole ${rules.whole.includes(k) ? 'on' : ''}" data-whole="${esc(k)}" aria-pressed="${rules.whole.includes(k)}">통반</button><button type="button" class="pm-x" data-drop="${esc(k)}" aria-label="${esc(nameOf(k))} 빼기">×</button></div>`).join('')
           + (ui.adding !== '' && options.length ? `<div class="pm-add"><div class="pm-row"><select id="add-subject" aria-label="과목">${options.map((c) => `<option value="${esc(c.key)}" ${c.key === adding ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select><span class="pm-hint">${options.find((c) => c.key === adding)?.count ?? 0}명</span></div>
             <div class="pm-row">${rooms().map((n) => `<label class="pm-box"><input type="checkbox" class="pm-check" data-room="${n}">${n}반</label>`).join('')}</div>
             <div class="pm-row"><span class="pm-hint" id="add-note">반을 골라 주세요</span><button type="button" id="add-cancel" class="pm-text">취소</button><button type="button" id="add-ok" class="${btnGhost}">넣기</button></div></div>`
-            : `<div class="pm-row">${options.length ? '<button type="button" id="add-limit" class="pm-soft">+ 과목 더하기</button>' : ''}<span class="pm-hint">${data.subjects.length ? `${data.grade}학년 수강신청 결과에서 읽었어요` : '수강신청 결과를 올리면 과목이 보여요'}</span></div>`))
+            : `<div class="pm-row">${options.length ? '<button type="button" id="add-limit" class="pm-soft">+ 과목 더하기</button>' : ''}<span class="pm-hint">${data.subjects.length ? `${data.grade}학년 수강신청 결과에서 읽었어요` : '수강신청 결과를 올리면 과목이 보여요'}</span></div>`)
+          + wholeNote())
         + section('성별 배정 가능 반', '남학생·여학생이 갈 수 있는 반', `<div class="pm-row" role="group" aria-label="학교 유형">${[['공학', '남녀공학'], ['남', '남고'], ['여', '여고']].map(([v, l]) => `<button type="button" class="pm-kind ${school === v ? 'on' : ''}" data-school="${v}" aria-pressed="${school === v}">${l}</button>`).join('')}</div>`
           + (school === '공학' ? `<div class="pm-row"><b class="pm-name">${dot('남')}남학생</b><span class="pm-count-n">${male}명</span>${chips('남')}</div><div class="pm-row"><b class="pm-name">${dot('여')}여학생</b><span class="pm-count-n">${female}명</span>${chips('여')}</div>`
             : `<p class="pm-hint">${school}학생 ${list.length}명 · ${school}학생만 있는 학교라 성별로 반을 나누지 않아요</p>`))
@@ -383,7 +405,15 @@ export async function renderPromote(data, ctx) {
         on = on.includes(n) ? on.filter((x) => x !== n) : [...on, n].sort((a, b) => a - b);
         if (!on.length) return; // 갈 수 있는 반이 하나는 있어야 한다
         if (on.length === all.length && (d.key === '남' || d.key === '여')) delete rules.limits[d.key]; else rules.limits[d.key] = on;
-      } else if (d.drop) delete rules.limits[d.drop];
+      } else if (d.drop) { delete rules.limits[d.drop]; rules.whole = rules.whole.filter((k) => k !== d.drop); }
+      else if (d.whole) { if (rules.whole.includes(d.whole)) rules.whole = rules.whole.filter((k) => k !== d.whole); else { rules.whole = [...rules.whole, d.whole]; rules.wholeOn = true; } }
+      else if (d.wholeOn) { rules.wholeOn = d.wholeOn === 'true'; if (!rules.wholeOn) { for (const k of rules.whole) delete rules.limits[k]; rules.whole = []; } } // 안 함: 통반으로 넣은 과목 줄을 지운다
+      else if (d.case) { // 고른 안으로 과목별 가능 반과 통반을 채운다. 앞서 통반이던 과목 줄은 지운다
+        const c = data.whole.cases[+d.case];
+        for (const k of rules.whole) delete rules.limits[k];
+        for (const x of c.subjects) rules.limits[x.key] = x.rooms;
+        rules.whole = c.subjects.map((x) => x.key);
+      }
       else if (d.school) { if (d.school === '공학') delete rules.school; else { rules.school = d.school; delete rules.limits['남']; delete rules.limits['여']; } } // 남고·여고면 성별로 반을 나누지 않는다
       else if (t.id === 'add-limit') { ui.adding = data.subjects.find((c) => !limited().includes(c.key))?.key ?? ''; draw(); return; }
       else if (t.id === 'add-cancel') { ui.adding = ''; draw(); return; }
@@ -626,7 +656,8 @@ export async function renderPromote(data, ctx) {
     const blocked = {};
     for (const r of classes) if (r !== plan[chosen.no] && !opts.some((o) => o.r === r)) {
       const key = [chosen.gender, ...chosen.choices].find((k) => limits[k]?.length && !limits[k].includes(r));
-      const why = chosen.pinned ? '반이 고정돼' : key ? `${key === '남' || key === '여' ? key + '학생' : nameOf(key)} 반이 아니라` : '분리 필요·운동부·같은 이름 때문에';
+      const whole = (data.rules?.whole ?? []).find((k) => limits[k]?.includes(r) && !chosen.choices.includes(k));
+      const why = chosen.pinned ? '반이 고정돼' : key ? `${key === '남' || key === '여' ? key + '학생' : nameOf(key)} 반이 아니라` : whole ? `${nameOf(whole)} 통반이라` : '분리 필요·운동부·같은 이름 때문에';
       (blocked[why] ??= []).push(r);
     }
     const identity=data.numbers?.find(r=>r.prev_no===chosen.no);

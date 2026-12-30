@@ -89,6 +89,25 @@ test('S34 조건 교집합과 잘못된 분리',()=>{
   assert.deepEqual(d.list[0].allowed,[1]);
   assert.throws(()=>constraints(d,{pairs:[['10117','10117']]}));
 });
+test('통반: 그 과목 반에는 그 과목 학생만',()=>{
+  const d=roster(fake(),ranked());
+  constraints(d,{count:3,limits:{'2학기 · 화학Ⅱ':[1]},whole:['2학기 · 화학Ⅱ']});
+  assert.deepEqual(d.list.map(s=>s.allowed),[[1],[2,3],[2,3],[2,3]]);
+  const plan=assign(d.list,[1,2,3]);
+  assert.equal(plan['10117'],1);
+  assert.ok(Object.entries(plan).every(([no,n])=>n!==1||no==='10117'));
+});
+test('통반 안 찾기: 모두 듣는 과목은 빼고, 겹치지 않는 과목으로 반을 채운다',()=>{
+  const { wholeCases }=require('../lib/promotion');
+  const list=Array.from({length:8},(_,i)=>({no:String(i),choices:['공통국어',i<4?'미적분':'확률과 통계',...(i<3?['물리학']:[])]}));
+  const subjects=['공통국어','미적분','확률과 통계','물리학'].map(name=>({key:name,name}));
+  const {cases,everyone}=wholeCases(list,subjects,2);
+  assert.deepEqual(everyone,['공통국어']);
+  assert.deepEqual(cases[0].subjects.map(s=>[s.name,s.rooms]),[['미적분',[1]],['확률과 통계',[2]]]);
+  assert.equal(cases[0].covered,8);
+  assert.ok(cases.every(c=>!c.subjects.some(s=>s.name==='미적분')||!c.subjects.some(s=>s.name==='물리학'))); // 겹치는 학생이 있으면 함께 묶지 않는다
+  assert.deepEqual(wholeCases([],subjects,2).cases,[]);
+});
 test('S35 분리와 불가능 조건',()=>{
   const d=roster(fake(),ranked());
   const plan=assign(d.list,constraints(d,rules));

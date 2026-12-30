@@ -139,6 +139,15 @@
 /* 학교 유형 (피그마 363:19297): 고른 것은 회색 바탕, 나머지는 테두리 */
 .pm-kind { height: 28px; padding: 0 10px; border: 1px solid #e0e0e0; border-radius: 8px; background: #fff; font-size: 13px; white-space: nowrap; }
 .pm-kind.on { border-color: #f3f3f3; background: #f3f3f3; font-weight: 600; }
+.pm-whole { margin-left: auto; }
+/* 통반 안 (피그마 608:24636) */
+.pm-cases { display: grid; gap: 8px; }
+.pm-case { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 12px; border: 1px solid #e0e0e0; border-radius: 8px; font-size: 13px; }
+.pm-case.on { border-color: #edf2ff; background: #edf2ff; }
+.pm-case > div { flex: 1; display: grid; gap: 2px; }
+.pm-case.on > div span { font-weight: 600; }
+.pm-case small { color: #707070; font-size: 12px; }
+.pm-case .pm-picked { display: inline-flex; align-items: center; border-color: #fff; background: #fff; }
 .pm-fields textarea { width: 100%; padding: 8px; border-radius: 8px; background: #f0f0f0; font-size: 13px; }
 .pm-fields select { min-height: 28px !important; margin-left: auto; font-size: 12px; }
 
