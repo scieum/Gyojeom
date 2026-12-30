@@ -1,4 +1,4 @@
 {
-  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.7.0\",\"bytes\":120571037,\"sha256\":\"4c9d260292c86eb418fa90ca49425b30b1dcee2cb8622bdaa7ea9cfd400d1023\",\"notes\":\"이동반 편성에서 학기별로 저장하고 자동 편성을 여러 번 실행할 수 있어요.\\n작업 폴더 지정과 미배정 학생 표시, 편제표 고정 합계를 개선했어요.\\n교과서 확인서 인쇄, 학기별 평균 시수와 두 단 고사실 출석부를 추가했어요.\"}",
-  "signature": "z3WnnoWLcc0e0ik5b+9hkCUoc59j2kDovCLKcLEZK1sf43swLc5m+5pFJ4NTSqXelanF75wVA09qcI+XJUdeAw=="
+  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.7.1\",\"bytes\":120536450,\"sha256\":\"9e6080a55cb9e90dc08c6a6cb2bf29c8fb434729f2c8b2dbfc1ea62764a4a00e\",\"notes\":\"교과서 수령 확인서를 A4 한 장에 두 명씩 인쇄하고, 주문 뒤 바뀐 과목을 강조해요.\\n이동반은 각 타임에 고정반 수 이상의 분반을 배치하고, 편성 횟수를 직접 입력할 수 있어요.\\n고사 기간에 교시를 추가할 수 있어요. 시험 과목 목록은 접힌 상태로 열리고, 시간표에서 과목과 인원을 한눈에 볼 수 있어요.\"}",
+  "signature": "HfsyhG7Kgeb6aJDWeizdvxKMI5PNyqwyYMqrhUpmxWVj2Wr7tsuyEzlwGxatEEYh25CMksi/SpokoFs//NxfBw=="
 }
