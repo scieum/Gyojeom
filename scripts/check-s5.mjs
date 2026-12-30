@@ -56,6 +56,12 @@ try {
   assert.equal(await page.inputValue('#blocks-trials'),'500');
   await page.click('#blocks-run');
   await page.getByText(/500회 완료/).waitFor({timeout:120000});
+  // 결과 상태는 횟수 지정과 같은 줄, 그 아래 경계선 (피그마 483:22368)
+  await page.screenshot({path:path.join(tmp,'trials-narrow.png')});
+  await ctx.app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1720,900));
+  await page.waitForFunction(()=>innerWidth>=1600);
+  await page.screenshot({path:path.join(tmp,'trials-wide.png')});
+  assert.ok(await page.evaluate(()=>{const n=document.querySelector('.block-settings .trial-note'),t=document.querySelector('#blocks-trials').getBoundingClientRect();const r=n.getBoundingClientRect();return Math.abs((r.top+r.bottom)/2-(t.top+t.bottom)/2)<2&&n.parentElement.scrollWidth<=n.parentElement.clientWidth&&getComputedStyle(n.parentElement).borderBottomStyle==='solid'}));
   const updated=JSON.parse(fs.readFileSync(workFile,'utf8'));
   assert.ok((await page.locator('.blk-group ul').evaluateAll(rows=>rows.map(r=>r.children.length))).every(n=>n>=3));
   assert.ok((await page.locator('.blk-group li span:last-child').allTextContents()).every(s=>/^\d+명$/.test(s)));

@@ -23,6 +23,14 @@ try{
   work.writeDoc(file,doc);
   await page.click('#nav-promote');
   await page.waitForSelector('#pm-board');
+  // 같은 이름 단추: 누르면 눌린 모양, 같은 반 김민지 두 명이 '+N명' 안에 숨지 않고 표시된다 (피그마 484:22368)
+  await page.click('#pm-same');
+  await page.waitForSelector('#pm-same[aria-pressed="true"]');
+  for(const no of ['20101','20103'])assert.ok(await page.locator(`.pm-st.same[data-no="${no}"]`).isVisible(),no);
+  await page.screenshot({path:path.join(tmp,'same-name.png')});
+  await page.click('#pm-same');
+  await page.waitForSelector('#pm-same[aria-pressed="false"]');
+  assert.equal(await page.locator('.pm-st.same').count(),0);
   await page.evaluate(()=>{location.hash='#/promote/rules';}); // 진급반 조건 탭
   await page.waitForSelector('#pm-rules');
   await page.click('#assign');

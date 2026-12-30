@@ -1,0 +1,8 @@
+{
+  "url": "https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/Gyojeom?node-id=483-22397",
+  "before": {
+    "src/book-preview.mjs": "db544abae6adb5bc08ec27566ae20ee358e963d3",
+    "src/student-output.mjs": "0f1f0e3374c8be99aee90cc9d138bbc70cf7baae",
+    "src/book-print.css": "d04ca6bd28759ba6c6088edde1406396688f8bf6"
+  }
+}

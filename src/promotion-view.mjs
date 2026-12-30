@@ -593,7 +593,8 @@ export async function renderPromote(data, ctx) {
   const card = (n) => {
     const members = list.filter((s) => (plan[s.no] ?? 0) === n).sort((a, b) => (a.grade ?? 10) - (b.grade ?? 10) || a.name.localeCompare(b.name, 'ko'));
     const r = sum.rooms[n - 1];
-    const shown = ui.all ? members : members.slice(0, 9);
+    // 확인 단추로 표시한 학생은 '+N명' 안에 숨기지 않는다 (피그마 484:22368)
+    const shown = ui.all ? members : members.filter((s, i) => i < 9 || marked.has(s.no) || chosen?.no === s.no);
     return `<section class="pm-room" data-room="${n}"><header><b>${n ? n + '반' : '미배정'}</b><span>${members.length}명</span>
       ${r ? `<div>${dot('남')}${r.male} ${dot('여')}${r.female}<span>${f2(r.average)}</span></div>` : ''}${ui.subject ? `<p>${esc(nameOf(ui.subject))} ${members.filter((s) => s.choices.includes(ui.subject)).length}명</p>` : ''}</header>
       ${shown.map(row).join('')}${members.length > shown.length ? `<button type="button" class="pm-more" data-more>+${members.length - shown.length}명</button>` : ''}</section>`;
@@ -636,13 +637,14 @@ export async function renderPromote(data, ctx) {
   const gap = Math.max(0, ...sum.rooms.map((r) => Math.abs(r.male - r.female)));
   const swapped = ui.undo ? list.filter((s) => ui.undo[s.no] !== plan[s.no]).length : 0;
   const banner = ui.undo && action === 'balance' ? `<div class="pm-done"><p class="pm-banner ok">남녀를 반마다 ${gap}명 차이 안으로 나눴어요${swapped ? ` · 성적이 비슷한 학생 ${Math.ceil(swapped / 2)}쌍을 바꿨어요` : ''}</p><button type="button" id="undo-balance" class="pm-soft">되돌리기</button></div>` : '';
-  page(`<button type="button" id="pm-sep" class="pm-flag ${sepPairs.length ? 'bad' : 'ok'}">분리 필요 학생 ${sepPairs.length}쌍</button><button type="button" id="pm-same" class="pm-flag ${sum.matches.length ? 'warn' : 'ok'}">같은 이름 ${sum.matches.length}쌍</button>`,
+  page(`<button type="button" id="pm-sep" class="pm-flag ${sepPairs.length ? 'bad' : 'ok'}" aria-pressed="${panel?.kind === 'sep'}">분리 필요 학생 ${sepPairs.length}쌍</button><button type="button" id="pm-same" class="pm-flag ${sum.matches.length ? 'warn' : 'ok'}" aria-pressed="${panel?.kind === 'same'}">같은 이름 ${sum.matches.length}쌍</button>`,
     button('balance', '남녀 고르게 나누기') + button('assign', '자동 배정', !panel),
     `${cond(data.rules, classes.length, `<button type="button" id="pm-expand" class="pm-chev ${ui.expanded ? 'up' : ''}" aria-label="과목별 학생 보기" aria-expanded="${ui.expanded}"></button>`)}
     ${ui.expanded ? `<div class="pm-pills"><span>과목을 누르면 고른 학생이 보여요</span>${data.subjects.map((c) => `<button type="button" data-subject="${esc(c.key)}" aria-pressed="${ui.subject === c.key}">${esc(c.name)} <span>${c.count}</span></button>`).join('')}</div>` : ''}
     ${banner}${data.warning ? `<p class="pm-banner bad">${esc(data.warning)}</p>` : ''}<div class="pm-board" id="pm-board">${[...classes, ...(sum.missing.length ? [0] : [])].map(card).join('')}</div>`,
     '', side);
   const open = (next) => { ui.panel = next; renderPromote(data, { ...ctx, action: 'get' }); };
+  if (marked.size) app.querySelector(`.pm-st.${panel.kind}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   $('pm-sep').addEventListener('click', () => open(panel?.kind === 'sep' ? null : { kind: 'sep' }));
   $('pm-same').addEventListener('click', () => open(panel?.kind === 'same' ? null : { kind: 'same' }));
   $('pm-expand').addEventListener('click', () => { ui.expanded = !ui.expanded; if (!ui.expanded) ui.subject = ''; open(panel); });

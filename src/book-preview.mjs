@@ -52,22 +52,33 @@ export async function saveReceipt(title,item){
   }finally{sheet.remove()}
 }
 
-export function preview(v,student,esc){
+// 인쇄 범위: 선택 학생 · 반별 전체(반 고르기) · 모든 학생(학년 고르기) (피그마 483:22397, 483:22432)
+export function preview(v,student,esc,tb){
   const box=document.createElement('dialog');
   box.id='book-preview';
-  box.innerHTML='<header>인쇄 미리보기 · A4<select aria-label="인쇄 범위"><option>선택 학생</option><option>같은 반 전체</option></select><button>닫기</button><button>인쇄</button></header><main></main>';
+  box.innerHTML='<header>인쇄 미리보기 · A4<span class="book-scope" role="group" aria-label="인쇄 범위"><button aria-pressed="true">선택 학생</button><button aria-pressed="false">반별 전체</button><button aria-pressed="false">모든 학생</button></span><select hidden></select><output></output><button>닫기</button><button>인쇄</button></header><main></main>';
   document.body.append(box);
-  const main=box.querySelector('main'),scope=box.querySelector('select');
-  function draw(){
-    const students=scope.selectedIndex?v.students.filter(x=>x.cls===student.cls):[student];
+  const main=box.querySelector('main'),pick=box.querySelector('select'),note=box.querySelector('output'),tabs=[...box.querySelectorAll('.book-scope button')];
+  let scope=0,run=0;
+  const views={[v.grade]:v};
+  async function draw(){
+    const ticket=++run;
+    let view=v,students=[student];
+    if(scope===1)students=v.students.filter(x=>x.cls===Number(pick.value));
+    if(scope===2){
+      view=views[pick.value]??=await tb('grade',{grade:Number(pick.value)});
+      if(ticket!==run)return;
+      if(view.error){delete views[pick.value];main.replaceChildren();note.textContent=view.error;return}
+      students=view.students;
+    }
     main.replaceChildren();
     for(let i=0;i<students.length;){
       const sheet=paper();
       main.append(sheet);
-      const first=receipt(v,students[i++],esc);
+      const first=receipt(view,students[i++],esc);
       sheet.append(first);
       if(i<students.length && fit(first,466)){
-        const second=receipt(v,students[i],esc);
+        const second=receipt(view,students[i],esc);
         sheet.append(second);
         if(fit(second,466)){
           const cut=document.createElement('div');
@@ -82,11 +93,21 @@ export function preview(v,student,esc){
       }
       fit(first,1006);
     }
+    note.textContent=scope?students.length+'명 · A4 '+main.children.length+'장':'';
     main.scrollTop=0;
   }
-  scope.onchange=draw;
-  box.querySelector('button').onclick=()=>box.close();
-  box.querySelector('button:last-child').onclick=()=>window.print();
+  tabs.forEach((b,i)=>b.onclick=()=>{
+    scope=i;
+    tabs.forEach((t,j)=>t.setAttribute('aria-pressed',String(i===j)));
+    pick.hidden=!i;
+    pick.setAttribute('aria-label',i===1?'반':'학년');
+    pick.innerHTML=i===1?v.classes.map(c=>`<option value="${c}"${c===student.cls?' selected':''}>${c}반</option>`).join('')
+      :[1,2,3].map(g=>`<option value="${g}"${g===Number(v.grade)?' selected':''}>${g}학년</option>`).join('');
+    draw();
+  });
+  pick.onchange=draw;
+  box.querySelector('header>button').onclick=()=>box.close();
+  box.querySelector('header>button:last-child').onclick=()=>window.print();
   box.onclose=()=>box.remove();
   box.showModal();
   draw();

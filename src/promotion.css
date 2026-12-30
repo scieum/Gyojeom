@@ -19,7 +19,9 @@
 .pm-g.m { background: #707070; }
 
 /* 머리 줄 상태 글: ● 분리 필요 학생 0쌍 ● 같은 이름 1쌍 */
-.pm-flag { font-size: 12px; font-weight: 400; color: #141414; margin-right: 12px; }
+.pm-flag { font-size: 12px; font-weight: 400; color: #141414; margin-right: 8px; padding: 4px 10px; border: 1px solid transparent; border-radius: 8px; background: #f3f3f3; }
+.pm-flag:hover { background: #e9e9e9; }
+.pm-flag[aria-pressed="true"] { background: #fff; border-color: #141414; font-weight: 600; }
 .pm-flag::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; vertical-align: 1px; background: #2f9e44; }
 .pm-flag.warn::before { background: #f59f00; }
 .pm-flag.bad::before { background: #e03131; }

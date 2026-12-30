@@ -2076,7 +2076,8 @@ async function showBlocks(error, pin = false, stats) {
   root.prepend(settings);
   if(ready&&g0)(await import('./block-allowance.mjs')).allowance(settings,current.filePath,g0,d.work,()=>{renderSide();showBlocks(undefined,pin)});
   const attempts=trials(settings);
-  if(stats){const note=document.createElement('p');note.setAttribute('role','status');note.textContent=stats.total+'회 완료 · 서로 다른 배치 '+stats.distinct+'개 · 미배정 학생 최소 '+stats.best+'명 · 저장됨';root.prepend(note)}
+  // 결과 상태는 설정 줄 오른쪽에 음영으로 (피그마 483:22368)
+  if(stats){const note=document.createElement('p');note.setAttribute('role','status');note.className='trial-note'+(stats.best?' bad':'');note.textContent=stats.total+'회 완료 · 서로 다른 배치 '+stats.distinct+'개 · 미배정 학생 최소 '+stats.best+'명 · 저장됨';settings.append(note)}
   document.getElementById('blocks-run').addEventListener('click', async (e) => {
     const n=attempts();if(!n)return;
     // 피그마 '계산 중'(160:8191): 가운데 글 두 줄과 막대, 단추는 잠깐 회색

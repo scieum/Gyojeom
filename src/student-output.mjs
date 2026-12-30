@@ -8,7 +8,7 @@ export function bookStudents(v,page,tb,esc,btn,ghost){
   function show(s){
     const print=document.getElementById('books-print');
     print.disabled=pdf.disabled=!s;
-    print.onclick=()=>preview(v,s,esc);
+    print.onclick=()=>preview(v,s,esc,tb);
     for(const b of list.children)b.setAttribute('aria-pressed',String(v.students[b.dataset.index]===s));
     if(!s){article.textContent='해당 학생이 없어요.';return}
     const item=receipt(v,s,esc);

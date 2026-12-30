@@ -371,6 +371,16 @@ handle('textbook', async (event, filePath, action, arg = {}) => {
   const doc = w.readDoc(filePath);
   const view = () => tb.textbookView(doc, readCurriculumSafe(filePath, doc));
   if (action === 'get') return view();
+  if (action === 'grade') { // 모든 학생 인쇄 (피그마 483:22397): 같은 학년도 다른 학년 작업 파일을 최근 목록 → 이 폴더 → 작업 폴더 순으로 찾는다
+    const grade = Number(arg.grade), year = Number(doc.work.school_year);
+    if (![1, 2, 3].includes(grade)) return { error: '학년을 확인해 주세요.' };
+    if (grade === Number(doc.work.grade)) return view();
+    const name = w.workFileName({ schoolYear: year, grade });
+    const file = [w.loadRecent(recentPath()).map(toItem).find((x) => !x.error && Number(x.work.school_year) === year && Number(x.work.grade) === grade)?.filePath,
+      path.join(path.dirname(filePath), name), path.join(workDir(), name)].find((f) => f && fs.existsSync(f));
+    if (!file) return { error: `${year}학년도 ${grade}학년 작업 파일이 없어요.` };
+    try { const other = w.readDoc(file); return tb.textbookView(other, readCurriculumSafe(file, other)); } catch (e) { return { error: fileMessage(e) }; }
+  }
   if (action === 'save-classes' || action === 'save-slips') {
     const v = view();
     if (!v.students.length) return { error: '수강신청 결과를 먼저 올려 주세요.' };
