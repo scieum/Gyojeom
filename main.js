@@ -593,7 +593,9 @@ handle('blocks:place', async (event, filePath, attempts=1, term) => {
   }
   if(JSON.stringify(w.readDoc(filePath))!==snapshot)return {error:'계산 중 작업 파일이 변경되어 결과를 저장하지 않았어요.'};
   w.writeDoc(filePath,merge(doc));
-  return {ok:true,stats};
+  // 결과 창(피그마 500:22466): 이 배치로 학생을 넣었을 때 미배정 수. 반복 편성은 이미 센 값을 쓴다
+  const unassigned=stats?.best??require('./lib/block-search').unassigned(doc);
+  return {ok:true,stats,unassigned};
 });
 
 // S17 분반 하나를 손으로 시간 묶음에 놓기

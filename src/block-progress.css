@@ -11,3 +11,10 @@
 .trial-controls output{color:#c63232;white-space:normal;min-width:160px}
 .trial-controls output:empty{display:none}
 #blocks-busy progress{accent-color:#435de7}
+/* 자동 편성 결과 창 (피그마 500:22466 · 500:22507, 기존 '확인 창' 162:11626과 같은 모양) */
+.br-dialog{margin:auto;width:420px;max-width:92vw;padding:24px;border:1px solid #e0e0e0;border-radius:12px;background:#fff;color:#141414}
+.br-dialog::backdrop{background:rgb(20 20 20/24%)}
+.br-dialog h2{margin:0 0 12px;font-size:18px;font-weight:700;line-height:24px}
+.br-dialog p{margin:0 0 12px;font-size:13px;line-height:20px;color:#262626}
+.br-dialog footer{display:flex;justify-content:flex-end;padding-top:12px}
+.br-dialog button{height:32px;padding:0 12px;border-radius:8px;background:#4c6ef5;color:#fff;font-size:13px;font-weight:600}

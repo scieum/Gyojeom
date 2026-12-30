@@ -24,12 +24,17 @@ export async function launch(name, { school = true, classes = [8, 8, 8] } = {}) 
     };
   });
   const page = await app.firstWindow();
-  const queue = (paths, answers = []) => app.evaluate((_, [p, a]) => { globalThis.__open.push(...p); globalThis.__answers.push(...a); }, [paths, answers]);
+  // 자동 편성 결과 창(피그마 500:22466)이 다음 클릭을 막으면 확인을 눌러 닫는다. 창 자체를 검사할 때는 popups.keep()으로 끈다
+  const popup = page.locator('.br-dialog');
+  const close = () => popup.locator('button').click();
+  await page.addLocatorHandler(popup, close);
+  const popups = { keep: () => page.removeLocatorHandler(popup), auto: () => page.addLocatorHandler(popup, close) };
+  const queue =(paths, answers = []) => app.evaluate((_, [p, a]) => { globalThis.__open.push(...p); globalThis.__answers.push(...a); }, [paths, answers]);
   const asked = () => app.evaluate(() => globalThis.__asked.splice(0));
   // 검사가 끝나면 프로그램 설정·캐시(userdata)를 지운다. 검사마다 수십 MB씩 남아 C 드라이브를 채웠다 (2026-12-29, 5천 개·54GB).
   // 닫았다 다시 켜는 검사가 있어 닫을 때가 아니라 스크립트가 끝날 때 지운다. 화면 그림·작업 파일은 남긴다
   process.once('exit', () => { try { fs.rmSync(path.join(tmp, 'userdata'), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* 지우지 못해도 검사 결과는 그대로 */ } });
-  return { app, page, tmp, queue, asked };
+  return { app, page, tmp, queue, asked, popups };
 }
 
 export async function newWork({ page, tmp, queue }, year = '2027', grade = '3') {
