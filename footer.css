@@ -1,0 +1,7 @@
+footer .github{white-space:nowrap;text-decoration:underline;text-underline-offset:4px}
+@media(max-width:850px){
+ footer .wrap{width:91%;flex-wrap:nowrap;gap:clamp(8px,3vw,18px);font-size:clamp(11px,3.08vw,13px);min-height:70px;padding:14px 0}
+ footer .wrap>a.github{display:inline-flex;align-items:center;min-height:36px}
+ footer .wrap img{display:block;width:clamp(76px,23.6vw,110px);height:auto}
+ footer .wrap span{white-space:nowrap}
+}
