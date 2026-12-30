@@ -210,8 +210,8 @@ export function printView(kind, s, { school, categories }) {
     return paper(`${s.entryYear}학년도 입학생 교육과정 편성표 (가로)`, `${name} · ${course} · 학기마다 과목과 학점`, `<table id="view-horizontal" class="cm-sheet cm-fixed">
       <colgroup><col class="cm-w56"><col class="cm-w72">${'<col>'.repeat(6)}<col class="cm-w36"></colgroup>
       <thead><tr><th>구분</th><th>교과(군)</th>${SEMS.map((x) => `<th>${x}</th>`).join('')}<th>계</th></tr></thead>
-      <tbody>${catRows}${schoolCats.length ? sub('소계', semSum(s.school)) : ''}${groupRow}${unplaced}${sub('교과 합계', s.totals, '<td></td>')}
-        <tr><td></td><td>창체</td>${s.ccaTotals.map((v) => `<td>${v}</td>`).join('')}<td class="cm-num">${ccaTotal}</td></tr>${sub('총계', total, '<td></td>')}</tbody></table>`);
+      <tbody>${catRows}${schoolCats.length ? sub('소계', semSum(s.school)) : ''}${groupRow}${unplaced}</tbody><tfoot>${sub('교과 합계', s.totals, '<td></td>')}
+        <tr><td></td><td>창체</td>${s.ccaTotals.map((v) => `<td>${v}</td>`).join('')}<td class="cm-num">${ccaTotal}</td></tr>${sub('총계', total, '<td></td>')}</tfoot></table>`);
   }
 
   const legend = ['국어', '수학', '영어', '사회(역사/도덕 포함)', '과학'].map((c) => `<span><i class="${STUDENT_BG[c]}"></i>${esc(short(c))}</span>`).join('') + '<span><i></i>체육·예술·교양</span>';

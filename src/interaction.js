@@ -120,7 +120,7 @@ const ui = (() => {
     const main = document.getElementById('app');
     const observer = new MutationObserver(() => {
       observer.disconnect();
-      window.scrollTo(0,0);
+      main.scrollTo(0,0);
       if (!reduced.matches) main.firstElementChild?.animate(
         [{opacity:.55,transform:'translateY(3px)'},{opacity:1,transform:'none'}],
         {duration:150,easing:'ease-out'});

@@ -101,7 +101,7 @@ try {
   await go(page, '#/work/blocks');
   await page.click('#blocks-run');
   await page.locator('#blocks-result h2, #blocks-error').first().waitFor();
-  assert.match(await page.innerText('#app'), /막히는 학생 0명/);
+  assert.match(await page.innerText('#app'), /미배정 학생 0명/);
   await go(page, '#/work/assign');
   await page.click('#assign-run');
   await page.locator('#assign-table').waitFor();

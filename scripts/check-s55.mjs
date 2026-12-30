@@ -32,7 +32,7 @@ try {
   await go(page, '#/curriculum/plans');
   const first = page.locator('.plan-card').first();
   await first.waitFor();
-  assert.match(await first.innerText(), /C · 3[\s\S]*막히는 학생\s*0명[\s\S]*공강\s*0교시/);
+  assert.match(await first.innerText(), /C · 3[\s\S]*미배정 학생\s*0명[\s\S]*공강\s*0교시/);
   for (const n of [32, 33, 34, 35]) {
     await page.selectOption('#plan-week', String(n));
     await page.getByText(`선택 수업에 ${n - 3}교시 사용 가능`).waitFor();

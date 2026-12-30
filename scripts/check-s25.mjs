@@ -24,6 +24,7 @@ try {
   await page.locator('#curriculum-table').waitFor();
   await page.click('.gyo-title a[href="#/curriculum/view"]');
   await page.locator('#view-vertical').waitFor();
+  await checkFrame(page, '#view-vertical');
   // 인쇄용 시안(161:8091): 교과(군)마다 '소계' 줄 — 학기 6칸 뒤 이수 합계
   const subs = await page.locator('#view-vertical .subtotal').allInnerTexts();
   assert.equal(subs[0].replace(/\s+/g, ' ').trim(), '소계 4 4 8', subs.join('\n')); // 국어: 1-1 4 · 1-2 4 · 이수 8
@@ -39,6 +40,7 @@ try {
 
   await page.click('#view-horizontal-tab');
   await page.locator('#view-horizontal').waitFor();
+  await checkFrame(page, '#view-horizontal');
   // 가로 시안(161:8647): 교과(군)마다 한 줄, 소계, 선택 그룹 줄, 교과 합계·창체·총계
   assert.match(await page.locator('#view-horizontal .group-row').innerText(), /A그룹 택2 · 8학점[\s\S]*화학[\s\S]*B그룹 택1 · 4학점[\s\S]*12/);
   assert.equal(await page.locator('#view-horizontal .cm-options div').count(),5);
@@ -127,4 +129,22 @@ try {
   console.log(`\nS25 완료 조건 통과. 화면 캡처: ${path.join(tmp, 's25.png')}\nPDF: ${pdf}`);
 } finally {
   await ctx.app.close();
+}
+
+async function checkFrame(page, selector) {
+  const result = await page.locator(selector).evaluate(table => {
+    const active = document.body.classList.contains('ai-meter-on');
+    document.body.classList.add('ai-meter-on');
+    const paper = table.closest('.cm-paper');
+    const rows = Array.from({length: 60}, () => table.tBodies[0].appendChild(table.tBodies[0].rows[0].cloneNode(true)));
+    const bottom = () => table.tFoot.getBoundingClientRect().bottom;
+    const before = bottom();
+    paper.scrollTop = 300;
+    const fixed = paper.scrollTop > 0 && Math.abs(before - bottom()) < 1 && bottom() <= innerHeight - 36 && document.documentElement.scrollHeight <= innerHeight;
+    paper.scrollTop = 0;
+    rows.forEach(row => row.remove());
+    document.body.classList.toggle('ai-meter-on', active);
+    return fixed;
+  });
+  assert.ok(result, selector + ' 고정 합계와 사용량 영역');
 }

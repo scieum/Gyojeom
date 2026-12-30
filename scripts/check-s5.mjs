@@ -34,10 +34,10 @@ try {
   assert.equal(cells, 48);
   const doc = JSON.parse(fs.readFileSync(workFile, 'utf8'));
   assert.ok(doc.section.every((x) => x.block >= 1));
-  assert.match(await page.locator('#blocks-result').innerText(), /1학기 \[택6\] 시간이 겹쳐 막히는 학생 0명/);
+  assert.match(await page.locator('#blocks-result').innerText(), /1학기 \[택6\] 시간이 겹쳐 미배정 학생 0명/);
   assert.equal(await page.locator('#blocks-result h2').count(), 2);
   await page.screenshot({ path: path.join(tmp, 's5.png'), fullPage: true });
-  ok('2: 분반 48개가 모두 시간 묶음 표에 들어감 (1학기 A~G, 2학기 A~F), 막히는 학생 0명');
+  ok('2: 분반 48개가 모두 시간 묶음 표에 들어감 (1학기 A~G, 2학기 A~F), 미배정 학생 0명');
 
   await page.selectOption('#moving-term','1');
   await page.locator('#blocks-result h2').first().waitFor();

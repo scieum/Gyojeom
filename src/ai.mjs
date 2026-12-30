@@ -304,7 +304,7 @@ export function plansText(r, weekly, semName) {
     let n = 0;
     const blocks = x.groups.map((g, i) => `${r.names[i]}: ${g.blocks.map((b) => `${letter(n++)}${b.width}${b.split ? `(${b.width / 2}+${b.width / 2})` : ''}`).join(' ')}`).join(' / ');
     const gap = x.gap.min === x.gap.max ? `${x.gap.min}교시` : `${x.gap.min}~${x.gap.max}교시, 평균 ${Number(x.gap.avg.toFixed(1))}`;
-    return `[${x.rank}안] ${x.method} · ${blocks}${r.students ? ` · 막히는 학생 ${x.students}명` : ''} · 학생 공강 ${gap} · 고정 시간 ${x.periods}교시 · 가장 빠듯한 과목 ${x.tight?.name ?? '없음'} · ${x.reason}`;
+    return `[${x.rank}안] ${x.method} · ${blocks}${r.students ? ` · 미배정 학생 ${x.students}명` : ''} · 학생 공강 ${gap} · 고정 시간 ${x.periods}교시 · 가장 빠듯한 과목 ${x.tight?.name ?? '없음'} · ${x.reason}`;
   };
   return [
     '고등학교 선택 과목 시간표의 타임(동시에 열리는 수업 묶음) 구성안을 비교했어요. 어느 안이 왜 나은지 교사에게 쉬운 말(-해요체) 3문장으로 알려 주세요. 문장마다 줄을 바꿔 주세요. 고르는 것은 교사가 해요.',

@@ -1,0 +1,36 @@
+/* Keep the status bar outside every workspace scroll area. */
+@media screen {
+  body { --meter-gap: 0px; }
+  body.ai-meter-on { --meter-gap: 28px; }
+  body > div.min-h-screen { height: 100dvh; min-height: 0; overflow: hidden; }
+  #app, body.ai-meter-on #app {
+    height: calc(100dvh - 16px - var(--meter-gap));
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding-top: 48px;
+  }
+  body.ai-meter-on #side[hidden] + #app { margin-bottom: 36px; }
+  #app > section:not(.gyo-full) > .gyo-title {
+    position: sticky; top: -16px; z-index: 6; background: white;
+  }
+  #app > section:has(> .gyo-panel > .cm-paper),
+  #app .gyo-panel:has(> .cm-paper) { display: flex; flex-direction: column; height: 100%; }
+  #app .gyo-panel:has(> .cm-paper), #app .gyo-panel > .cm-paper {
+    min-height: 0; flex: 1;
+  }
+  #app .gyo-panel > .cm-paper { overflow: auto; padding-bottom: 0; }
+  #app .cm-paper > .wide-table-scroll { overflow: visible; max-height: none; }
+  #app #headcount-scroll div:has(> .gyo-hc) { overflow: clip; }
+  #app :is(#view-vertical, #view-horizontal, #headcount-scroll, #tt-hours) tfoot {
+    position: sticky; bottom: 0; background: white; z-index: 2; box-shadow: 0 -1px #ddd;
+  }
+  #app #tt-hours .tt-total { position: sticky; bottom: 40px; background: white; z-index: 2; }
+  #app :is(#view-vertical, #view-horizontal) thead {
+    position: sticky; top: -20px; z-index: 1; background: white;
+  }
+  #app :is(.ex-roster:not([hidden]), .ex-absent:not([hidden]), #ex-clash-panel) {
+    height: calc(100dvh - 66px - var(--meter-gap));
+  }
+  #app .book-list { height: calc(100dvh - 125px - var(--meter-gap)); }
+}

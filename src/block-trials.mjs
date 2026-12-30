@@ -1,6 +1,6 @@
 export function trials(root){
  const panel=document.createElement('div');panel.className='trial-controls';
- panel.innerHTML='<label>자동 편성 <input type="number" required min="1" max="10000" id="blocks-trials"> 회</label><button>500회</button><small>막히는 학생이 가장 적은 결과를 저장해요.</small>';
+ panel.innerHTML='<label>자동 편성 <input type="number" required min="1" max="10000" id="blocks-trials"> 회</label><button>500회</button><small>미배정 학생이 가장 적은 결과를 저장해요.</small>';
  const n=panel.querySelector('input');
  n.value=localStorage.getItem('moving.trials')||1;
  panel.querySelector('button').onclick=()=>{n.value=500};

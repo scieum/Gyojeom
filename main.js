@@ -53,7 +53,7 @@ const transfers = new WeakMap();
 handle('transfer', (event, action, input) => {
   const sender = event.sender;
   if (!transfers.has(sender)) transfers.set(sender, require('./lib/transfer-controller')({
-    home: app.getPath('userData'), folder: process.env.GYOJEOM_WORK_DIR || path.join(app.getPath('documents'), 'Gyojeom'),
+    home: app.getPath('userData'), folder: workDir(),
     dialog, win: BrowserWindow.fromWebContents(sender),
   }));
   return transfers.get(sender)(action, input);
@@ -83,8 +83,29 @@ handle('school:save', (event, input) => {
   return { ok: true, school: syncSchoolKind(schoolInfo.writeSchool(schoolPath(), input)) };
 });
 
-// 작업 파일은 폴더를 묻지 않고 문서\Gyojeom에 둔다(사용자 결정). 확인 장치는 GYOJEOM_WORK_DIR로 바꾼다.
-const workDir = () => process.env.GYOJEOM_WORK_DIR || path.join(app.getPath('documents'), 'Gyojeom');
+const folderSetting=()=>path.join(app.getPath('userData'),'work-folder.json');
+function workDir(){
+  if(fs.existsSync(folderSetting()))return JSON.parse(fs.readFileSync(folderSetting(),'utf8')).folder;
+  return process.env.GYOJEOM_WORK_DIR || path.join(app.getPath('documents'),'Gyojeom');
+}
+handle('work:folder',async(event,file)=>{
+  const win=BrowserWindow.fromWebContents(event.sender),from=path.dirname(file);
+  const selected=await dialog.showOpenDialog(win,{title:'작업을 저장할 폴더 지정',defaultPath:from,properties:['openDirectory','createDirectory']});
+  if(selected.canceled||!selected.filePaths[0])return {canceled:true};
+  const folder=selected.filePaths[0],work=w.readWork(file),target=path.join(folder,path.basename(file));
+  if(path.relative(from,folder)!==''){
+    const files=[curriculum.curriculumPath(file,work),path.join(from,work.school_year+'학년도_시간표.gyojeom'),file].filter(f=>fs.existsSync(f));
+    const conflict=files.find(f=>fs.existsSync(path.join(folder,path.basename(f))));
+    if(conflict)return {error:path.basename(conflict)+' 파일이 이미 있어요. 다른 폴더를 선택하세요.'};
+    const answer=await dialog.showMessageBox(win,{type:'question',message:'이 폴더에서 계속 작업할까요?',detail:folder+'\n\n현재 작업과 연결된 편제표·시간표 파일을 복사하고 새 작업의 기본 폴더로 지정해요. 원본과 다른 학년 파일은 기존 폴더에 남아요.',buttons:['복사하고 지정','취소'],cancelId:1});
+    if(answer.response!==0)return {canceled:true};
+    for(const f of files)fs.copyFileSync(f,path.join(folder,path.basename(f)),fs.constants.COPYFILE_EXCL);
+  }
+  fs.writeFileSync(folderSetting(),JSON.stringify({folder}));
+  transfers.delete(event.sender);
+  w.addRecent(recentPath(),target);
+  return {filePath:target,title:w.workTitle(work),work};
+});
 
 // 홈에 표시한 파일만 삭제한다. 확인 창이 열린 사이 파일이 바뀌면 다시 선택하도록 한다.
 const homeFiles = new WeakMap();
