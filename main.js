@@ -882,7 +882,9 @@ handle('work:open', (event, filePath) => {
 
 // S20 편제표: 입학년도마다 작업 파일과 같은 폴더에 하나 (decisions 18)
 // edited: S56 학기 집중이수 비교처럼 저장하지 않은 편제표 사본으로 계산할 때
-function semesterPlans(doc, workFile, sem, weekly, enforceBase, annual=false, edited=null) {
+// extra: S57 { together: 체육 동시 수업 반 수, options: 2+2 학교의 여러 안 비교, quick: 시험 배정 없이 (적용할 때),
+//   swap: false면 과목명이 다른 두 학기 음악·미술을 꼭 바꿔 듣지 않아도 됨 }
+function semesterPlans(doc, workFile, sem, weekly, enforceBase, annual=false, edited=null, extra={}) {
   const cur = edited ?? curriculum.readCurriculum(curriculum.curriculumPath(workFile, doc.work));
   if (!cur) return { empty: true };
   const s = curriculum.curriculumSummary(cur);
@@ -894,22 +896,31 @@ function semesterPlans(doc, workFile, sem, weekly, enforceBase, annual=false, ed
   const fixed = s.school.filter((x) => x.sems[sem] > 0).map((x) => ({
     name: x.name, classes: curriculum.autoClasses(x, classes), teachers: x.teachers, credit: x.sems[sem],
     periods: x.sems[sem] / (x.note.includes('교차') ? 2 : 1), cross: x.note.includes('교차'), explicit: x.classes,
+    ...(Number.isInteger(extra.together) && extra.together > 0 && /체육|운동|스포츠/.test(x.name) ? { together: extra.together } : {}),
   }));
   const cca = s.ccaTotals[sem];
   const required = fixed.reduce((sum, x) => sum + x.periods, 0);
   const budget = weekly - cca - required;
-  const info = { sem, classes, cca, required, budget, names: groups.map((g) => g.name) };
+  const info = { sem, classes, cca, required, budget, names: groups.map((g) => g.name), ...(extra.swap === false ? { swap: false } : {}) };
   if (!groups.length) return { ...info, message: '이 학기에 배정된 선택 그룹이 없어요.' };
   if (enforceBase && !classes) return { ...info, message: '기준반 규칙을 확인하려면 선택 그룹에서 학급 수를 입력해 주세요.' };
   const { links, size, note } = planEnrollment.connect(doc, s, sem, groups);
   const shared = mobile.recommend(groups, fixed, links, info, weekly, enforceBase, doc.student);
   if (shared) {
     if (note) shared.notes.push(note);
-    if (!annual && links && shared.update && !shared.blocked) {
+    const first = shared.update && mobile.view.partner(doc, shared.update.mobile);
+    // 다른 학기 음악·미술도 학생별(2+2)이어야 반드시 바꿔 들을 수 있다
+    const other = sem ^ 1, cross = (k) => s.school.filter((x) => x.sems[k] > 0 && x.note.includes('교차')).map((x) => mobile.norm(x.name)).sort().join();
+    if (shared.update && cross(other) && !doc.block_group.some((g) => g.mobile?.sem === other) && (cross(other) === cross(sem) || extra.swap !== false))
+      shared.notes.push((other % 2 + 1) + '학기 음악·미술도 통합 이동반(2+2)으로 적용해야 학생마다 반드시 바꿔 들어요.');
+    if (first && mobile.view.pairing(first, shared.update.mobile).guessed) shared.notes.push('두 학기 음악·미술 과목을 이름으로 짝지을 수 없어 과목 순서대로 바꿔 듣게 했어요. 과목명에 음악·미술을 넣으면 정확히 맞춰요.');
+    if (!annual && !extra.quick && links && shared.update && !shared.blocked) {
       shared.trial = planEnrollment.previewMobile(doc, shared.update);
       if (shared.trial.note) shared.notes.push(shared.trial.note);
       if (shared.trial.missingCaps) shared.notes.push('정원이 없는 ' + shared.trial.missingCaps + '개 분반은 인원 제한 없이 시험했어요.');
     }
+    if (!annual && extra.options && links && shared.update && mobile.twoPlusTwo(shared.update.mobile))
+      return require('./lib/plan-options').options(doc, shared, { groups, fixed, links, info, weekly, enforceBase, quick: extra.quick });
     return shared;
   }
   if (budget < 0) return { ...info, message: '창체와 학교 지정 수업만으로 주 교시를 초과해요.' };
@@ -969,9 +980,9 @@ handle('curriculum:annual', (event,file,opts={})=>{
   }catch(e){return {error:e.code?fileMessage(e):e.message}}
 });
 
-handle('curriculum:plans', (event, file, ...args) => {
+handle('curriculum:plans', (event, file, sem, weekly, base, extra) => {
   const doc = w.readDoc(file);
-  const { links, update, ...view } = semesterPlans(doc, file, ...args);
+  const { links, update, ...view } = semesterPlans(doc, file, sem, weekly, base, false, null, extra);
   const week = require('./lib/week');
   const fixed = doc.weekFixed?.[view.sem];
   view.weekFixed = week.validFixed(fixed) ? fixed : {};
@@ -982,7 +993,10 @@ handle('curriculum:plans', (event, file, ...args) => {
     view.weekSubjects = [...summary.school.filter(x=>x.sems[view.sem]>0), ...groups.flatMap(g=>g.subjects)]
       .map(({id,name,teachers})=>({id,name,teachers:teachers??null}))
       .sort((a,b)=>Number(/음악|미술|체육/.test(b.name))-Number(/음악|미술|체육/.test(a.name)));
-    for (const plan of view.picks ?? []) plan.week = view.trial || week.preview(doc,groups,plan,links,update);
+    for (const plan of view.picks ?? []) {
+      plan.week = view.options ? plan.trial?.lessons ? plan.trial : week.preview(doc,groups,plan,links,plan.update) : view.trial || week.preview(doc,groups,plan,links,update);
+      delete plan.update;
+    }
   }
   return view;
 });
@@ -1058,17 +1072,19 @@ handle('curriculum:release-plan', async (event, file, sem) => {
   return { ok: true };
 });
 
-handle('curriculum:apply-plan', async (event, file, sem, weekly, base, rank, labels) => {
+handle('curriculum:apply-plan', async (event, file, sem, weekly, base, rank, labels, extra = {}) => {
   const doc = w.readDoc(file);
   w.assertEditable(doc);
-  const result = semesterPlans(doc, file, sem, weekly, base);
-  const plan = result.picks?.find((p) => p.rank === rank);
+  // S57 여러 안 비교는 시험 배정 없이 다시 계산하므로 순위 대신 구성(label)으로 찾는다
+  const result = semesterPlans(doc, file, sem, weekly, base, false, null, extra.options ? { ...extra, quick: true } : {});
+  const plan = result.picks?.find((p) => result.options ? JSON.stringify(p.groups.map((g) => g.label)) === JSON.stringify(labels) : p.rank === rank);
   if (!result.links || !plan || plan.students || JSON.stringify(plan.groups.map((g) => g.label)) !== JSON.stringify(labels))
     return { error: '신청이나 추천 결과가 달라졌어요. 다시 계산한 뒤 골라 주세요.' };
   const existing = doc.block_group.find((g) => g.mobile?.sem === sem);
-  if (existing && !result.update) return { error: '이미 통합 이동반을 적용한 학기예요. 먼저 분반 화면에서 통합을 해제해 주세요.' };
-  if (existing && JSON.stringify(existing.mobile) === JSON.stringify(result.update.mobile)) return { ok: true };
-  const updates = result.update ? [result.update] : planEnrollment.changes(doc, result.links, plan);
+  const chosen = result.options ? plan.update : result.update;
+  if (existing && !chosen) return { error: '이미 통합 이동반을 적용한 학기예요. 먼저 분반 화면에서 통합을 해제해 주세요.' };
+  if (existing && JSON.stringify(existing.mobile) === JSON.stringify(chosen.mobile)) return { ok: true };
+  const updates = chosen ? [chosen] : planEnrollment.changes(doc, result.links, plan);
   if (!updates.length) return { ok: true };
   const ids = new Set(mobile.view(doc).subject.filter((s) => updates.some((g) => g.group === s.group || g.mobile?.sources.includes(s.group))).map((s) => s.id));
   if (doc.section.some((x) => ids.has(x.subject_id) && x.block != null) || doc.assignment.some((a) => ids.has(a.subject_id))) {
