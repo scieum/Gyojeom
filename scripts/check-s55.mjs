@@ -52,7 +52,7 @@ try {
   await page.locator('#sections-saved').waitFor();
   await go(page, '#/work/blocks');
   await page.click('#blocks-run');
-  await page.getByText(/C타임 · 3교시/).first().waitFor();
+  await page.getByText(/C타임 · 3학점/).first().waitFor();
   const saved = w.readDoc(work);
   assert.deepEqual(saved.block_group[0].layout.map((x) => x.width), [5, 4, 3]);
   assert.equal(saved.section.find((x) => x.subject_id === 1).block, 1);

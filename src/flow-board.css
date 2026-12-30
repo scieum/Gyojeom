@@ -25,6 +25,8 @@
 .flow th:first-child{position:sticky;left:0;z-index:1;text-align:left;background:white}
 .flow thead th,.flow thead th:first-child{position:sticky;top:0;z-index:2;background:#f4f6f9}
 .flow thead th:first-child{z-index:3}
+.flow tfoot th,.flow tfoot td{position:sticky;bottom:0;z-index:2;background:#f4f6f9;font-weight:600;border-top:1px solid #e4e8ef}
+#app .flow tfoot th:first-child{z-index:3;background:#f4f6f9;font-size:14px;color:inherit}
 .flow .flow-selected th{background:#edf2ff}
 .flow details{white-space:normal;max-width:240px}
 .flow .flow-bad,.flow-bad{color:#c63431}
