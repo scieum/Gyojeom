@@ -1,4 +1,4 @@
 {
-  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.6.9\",\"bytes\":120485134,\"sha256\":\"b7dd40272eebe632f9bb0da78d1ef03105c109ed333190eda17af0419a6927af\",\"notes\":\"학급수 저장, 학기별 분반과 이수학점, 공동교육과정 엑셀 양식, 반별 시수 분담과 자료집, 학생별 PDF 저장을 추가했습니다.\"}",
-  "signature": "y4hEYEi3pFDfDhIqV6GeNL/ksOhvFg851tEuquMkgYm7O261aUpBa5Malob23y3e+vduAoGIv+bWtpO0VRoNAQ=="
+  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.7.0\",\"bytes\":120571037,\"sha256\":\"4c9d260292c86eb418fa90ca49425b30b1dcee2cb8622bdaa7ea9cfd400d1023\",\"notes\":\"이동반 편성에서 학기별로 저장하고 자동 편성을 여러 번 실행할 수 있어요.\\n작업 폴더 지정과 미배정 학생 표시, 편제표 고정 합계를 개선했어요.\\n교과서 확인서 인쇄, 학기별 평균 시수와 두 단 고사실 출석부를 추가했어요.\"}",
+  "signature": "z3WnnoWLcc0e0ik5b+9hkCUoc59j2kDovCLKcLEZK1sf43swLc5m+5pFJ4NTSqXelanF75wVA09qcI+XJUdeAw=="
 }
