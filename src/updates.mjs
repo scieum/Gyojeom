@@ -1,5 +1,7 @@
 ﻿// Public releases, newest first. Dates use Korea Standard Time. Keep history available offline.
 export const releases = [
+  { version: '0.8.1', date: '2026-12-31', title: '두 줄 분반 배치와 책걸상 필요 수',
+    detail: '두 줄로 나눈 분반을 줄마다 한 타임에 놓고, 2+2 이동반 미배정을 줄였어요. 학년별 책걸상 필요 수로 고사실 정원을 채워요.' },
   { version: '0.8.0', date: '2026-12-31', title: '운영 관리와 학적 변동 자동 반영',
     detail: '운영 관리에서 종합 점검부터 인수인계까지 9개 업무를 해요. 전출·위탁 기간의 시험은 응시 대상에서 빠지고, 학급 변경은 명단에 반영돼요.' },
   { version: '0.7.4', date: '2026-12-31', title: '이동반 모의 편성과 전입생 이수학점 검토',
