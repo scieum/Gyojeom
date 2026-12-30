@@ -1,0 +1,33 @@
+#app #operations:has(.ops-head){box-shadow:none;margin:0;padding:0 4px 12px;border-radius:0}
+#operations .ops-head{height:60px;padding-bottom:14px}
+#operations:not(.comparing) .tools{display:grid;gap:14px;padding:16px 18px;background:var(--op-soft);border-radius:12px;margin-bottom:16px}
+#operations .ops-row,#operations #op-options{display:flex;align-items:end;gap:14px;flex-wrap:wrap}
+#op-options{flex:1 1 68%}
+#operations .ops-row label{display:flex;flex:1 1 100px;min-width:0;flex-direction:column;gap:6px;font-size:13px;color:var(--op-muted);font-weight:600}
+#operations .ops-row label:has(#op-only){flex-direction:row;align-items:center;justify-content:center;height:40px}
+#operations .ops-row :is(select,input:not([type=checkbox]),textarea){width:100%;max-width:none;min-width:0;height:40px;background:#fff!important;border:1px solid #d9dfe8!important;border-radius:8px;color:#192334;font-weight:450;padding:0 12px;font-size:14px}
+#operations .ops-row select{padding-right:32px}
+#operations .ops-row textarea{flex:auto;height:86px;resize:vertical;padding:12px;line-height:1.5}
+#operations .ops-row :is(input,select,textarea):focus-visible{outline:2px solid #4c6ef5;outline-offset:1px}
+#operations .ops-row button{min-width:124px;min-height:40px;font-size:14px;padding:0 16px;border-radius:8px;color:white;background:var(--op-blue);text-decoration:none}
+#operations .ops-row button:hover{background:#2947bc}
+#operations .ops-row :is(#op-undo,#op-compare){color:#334566;border:1px solid #d9dfe8;background:white}
+#operations #op-tools p{font-size:13px;line-height:1.65;color:var(--op-muted);margin:10px 0 18px;word-break:keep-all}
+#operations:not(.comparing) #op-list{overflow:auto;max-height:none}
+#operations .ops-data{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;font-size:14px;font-variant-numeric:tabular-nums;color:#192334}
+#operations .ops-data :is(td,th){height:46px;text-align:left;padding:9px 13px;line-height:1.55;border-bottom:1px solid var(--op-line);word-break:keep-all;overflow-wrap:anywhere;font-weight:400;white-space:pre-line}
+#operations .ops-data thead th{height:36px;padding-block:7px;background:var(--op-soft);color:var(--op-muted);font-size:13px;font-weight:500;border:0}
+#operations .ops-data tbody th[scope]{font-size:14px;color:#192334;font-weight:600}
+#operations .ops-data :is(td,th):last-child{text-align:right}
+#operations .ops-data:not(.ops-faculty) th:first-child{width:29%}
+#operations .ops-data:not(.ops-faculty) th:last-child{width:28%}
+#operations .ops-data :is(button,a){font-size:14px;color:#365be2}
+#operations .ops-data tr:has(button,a):hover{background:#fafbfe}
+#operations .ops-faculty{min-width:660px}
+#operations .ops-faculty :is(th,td):not(:first-child){text-align:right;padding-inline:5px}
+#operations .ops-faculty th:first-child{width:20%}
+#operations .ops-faculty th:last-child{width:18%}
+#operations .ops-faculty td:last-child{font-size:12px}
+#operations .ops-head>button:is(#op-handoff,#op-result,#op-pdf,#op-report){color:#192334;font-weight:600}
+#operations .ops-popup{opacity:1;animation:none}
+@container(max-width:540px){#operations .ops-row label{flex-basis:140px}#operations .ops-row button{flex-grow:1}}

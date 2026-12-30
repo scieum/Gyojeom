@@ -219,10 +219,11 @@ const MENU = [
   { key: 'timetable', name: '시간표', tabs: [['#/timetable', '교과 담당'], ['#/timetable/teachers', '교사·시수'], ['#/timetable/rules', '조건'], ['#/timetable/classes', '학급별'], ['#/timetable/teacher', '교사별'], ['#/timetable/student', '학생별'], ['#/timetable/rooms', '교실별']] },
   { key: 'exam', name: '고사', tabs: [['#/exam', '기간'], ['#/exam/rooms', '고사실'], ['#/exam/schedule', '시간표'], ['#/exam/assign', '고사실 배정'], ['#/exam/roster', '출석부']] },
   { key: 'textbooks', name: '교과서', tabs: [['#/work/textbooks', '수령 안내'], ['#/work/textbooks/list', '수령 목록'], ['#/work/textbooks/student','학생별'], ['#/work/textbooks/changed', '주문 뒤 바뀐 학생']] },
+  { key:'operations',name:'운영 관리',href:'#/work/ops/0' },
   { key: 'export', name: '내보내기', href: '#/work/export' },
 ];
 const MORE = [{ key: 'versions', name: '버전', href: '#/work/versions' }, { key: 'backup', name: '백업', href: '#/work/backup' }, { key: 'ai', name: 'AI 연결', href: '#/settings/ai' }, { key: 'profile', name: '프로필', href: '#/settings/profile' }];
-const SOON = Object.fromEntries([...MENU, ...MORE].filter((m) => m.href && !['#/work/export', '#/settings/profile'].includes(m.href)).map((m) => [m.href, m.name]));
+const SOON = Object.fromEntries([...MENU, ...MORE].filter((m) => m.href && !['#/work/export', '#/work/ops/0', '#/settings/profile'].includes(m.href)).map((m) => [m.href, m.name]));
 const menuOf = (hash) => [...MENU, ...MORE].find((m) => m.href === hash || m.tabs?.some(([h]) => h === hash));
 const flowMenu=MENU.find(m=>m.key==='sections');
 const semesterTabs=[['#/work/sections','편성 조건'],['#/work/flow','편성 작업표'],['#/work/semester-hours','시수표'],['#/work/semester-confirm','확정']];
@@ -244,7 +245,7 @@ function nextStep(d) {
   if (!d.promote.file) return ['진급반 자료 올리기', '#/work/upload/promote'];
   if (miss) return [`진급반 짝 안 맞음 ${miss}명 확인`, '#/work/upload/promote'];
   if (!d.work.confirmed_at) return ['편성안 확정', '#/work/confirm'];
-  if (d.work.neis_export?.stale && d.work.confirmed_at) return ['변경 자료 확인', '#/work/export'];
+  if (d.work.neis_export?.stale && d.work.confirmed_at) return ['변경 자료 확인', '#/work/ops/1'];
   if (d.work.neis_export?.files?.length && d.work.neis_export.done.length < d.work.neis_export.files.length) return ['나이스에 올리기', '#/work/export'];
   return ['자료 내보내기', '#/work/export'];
 }
@@ -268,7 +269,7 @@ async function renderSide(snapshot) {
     sections: d.blocks.groups.reduce((a, g) => a + (g.blocked ?? 0), 0) ? [d.blocks.groups.reduce((a, g) => a + (g.blocked ?? 0), 0), 'text-[#e03131]'] : null, // 피그마: 미배정 학생 수
     assign: d.assign.done && d.assign.unassigned ? [d.assign.unassigned, 'text-[#e03131]'] : null,
   };
-  const active = menuOf(hash)?.key ?? (hash.startsWith('#/promote/') ? 'promote' : undefined); // 진급반 학생별 화면
+  const active = (hash.startsWith('#/work/ops/')?'operations':menuOf(hash)?.key) ?? (hash.startsWith('#/promote/') ? 'promote' : undefined); // 진급반 학생별 화면
   const item = (m) => `<a href="${m.href ?? m.tabs[0][0]}" id="nav-${m.key}" ${m.key === active ? 'aria-current="page"' : ''} class="relative flex h-8 items-center justify-between rounded-lg px-2 ${m.key === active ? 'bg-white font-semibold' : 'hover:bg-white/60'}">
       <span class="gyo-nav-label">${navIcon(m.key)}${m.name}</span>${workDot(count[m.key])}</a>`;
   const [nextText, nextHref] = nextStep(d);
@@ -375,6 +376,7 @@ document.addEventListener('click', (e) => { // 작업 고르기 목록 밖을 �
 // D1 제목 줄: 화면 제목 + 화면 안 탭 + 상태 글(예: 미배정 3명) + 오른쪽 주요 버튼 (피그마 2차 시안)
 function workHeader(sub, { data, status = '', action = '', tabs: showTabs = true } = {}) {
   const menu=menuOf(location.hash), moving=["sections","assign"].includes(menu?.key);
+  const shortcuts={students:[[2,'학생 조회'],[3,'수강 변경'],[4,'학적 변동']],sections:[[6,'폐강·증설']],timetable:[[7,'교사 부담']]}[menu?.key]??[];
   if(moving)sub=menu.name;
   let tabs = showTabs && menuOf(location.hash)?.tabs;
   if(tabs&&semesterTabs.some(([url])=>url===location.hash))tabs=semesterTabs;
@@ -386,7 +388,8 @@ function workHeader(sub, { data, status = '', action = '', tabs: showTabs = true
       `<a href="${h}" class="rounded-md px-3 py-1 ${h === location.hash ? 'bg-white font-semibold' : 'text-[#707070]'}">${n}</a>`).join('')}</div>` : ''}
     ${moving?sectionHeadline(data):""}
     ${status ? `<span id="title-status" class="font-semibold">${status}</span>` : ''}
-    ${action ? `<div class="ml-auto flex items-center gap-2">${action}</div>` : ''}</div>`;
+    ${action ? `<div class="ml-auto flex items-center gap-2">${action}</div>` : ''}</div>
+    ${shortcuts.length?`<nav class="op-shortcuts" aria-label="관련 업무">${shortcuts.map(([i,t])=>`<a href="#/work/ops/${i}">${t}</a>`).join('')}</nav>`:''}`;
 }
 
 // S15 시간 묶음별·과목별 인원표 — 상태: 시간 묶음 배치 전 / 예상 인원(배정 전) / 실제 인원(배정 뒤)
@@ -2407,6 +2410,22 @@ function neisChecklist(ex) {
         <td>${esc(f.no)}</td><td>${esc(f.name)}${f.folder&&f.folder!==ex.folder?'<br>'+esc(f.folder):''}</td><td class="text-right">${f.count}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
+async function showOperations(initial){
+  if(!current){location.hash='#/';return}
+  const file=current.filePath, route=location.hash;
+  const [d,m]=await Promise.all([window.gyojeom.getWork(file),import('./operations.mjs')]);
+  if(current?.filePath!==file||location.hash!==route||readFailed(d))return;
+  const host=el('<section id="operations"></section>');
+  app.replaceChildren(host);
+  const refresh=(result,next)=>{
+    if(!host.isConnected)return;
+    if(next)return showOperations(next);
+    history.replaceState(null,'','#/work/export');
+    renderSide();
+    return showExport(result);
+  };
+  await m.mount(host,d,esc,refresh,confirmBox,initial);
+}
 async function showExport(result) {
   if (!current) { location.hash = '#/'; return; }
   const d = await window.gyojeom.getWork(current.filePath);
@@ -2450,7 +2469,6 @@ async function showExport(result) {
     : !on ? `<div id="export-locked" class="xh-banner xh-hold"><div><b>편성안을 확정해야 나이스 학생편성 자료를 저장할 수 있어요</b><p>배정의 확정 탭에서 확정하면 바로 열려요</p></div><a href="#/work/confirm" class="${btnGhost}">확정하러 가기</a></div>` : '';
   app.replaceChildren(el(`<section>${workHeader('내보내기', { status: `<span class="xh-count">저장할 수 있는 것 ${all.filter(usable).length}개</span>`, action: result?.ok ? '' : `<button type="button" id="export-folder-top" class="${btnGhost}">폴더 열기</button>` })}<div class="gyo-panel">
     ${banner}
-    <div id="operations"></div>
     <div class="xh-cols"><div>${group('이동반 편성', rows.move)}${group('진급반', rows.promote)}${group('고사', rows.exam)}</div><div>${group('편제표', rows.curriculum)}</div></div>
     <dialog id="neis-dialog" class="xh-dialog" aria-labelledby="neis-dialog-title"><h2 id="neis-dialog-title" class="gyo-nav-label mb-2 font-semibold"><img src="brand/files/neis.svg" width="30" height="30" alt="">나이스 학생편성 자료 저장</h2>
     <p class="mb-3 text-sm text-gray-500">이동반(과목·분반)마다 엑셀 파일이 하나씩 한 폴더에 생겨요. 파일 이름 앞 번호 순서대로 나이스 '학생편성 파일 올리기'에 한 파일씩 올리고, 아래 체크리스트에 표시해요.<br>과정·계열·학과는 나이스 '학생명렬(양식파일)'에 적힌 값과 똑같이 넣어 주세요.</p>
@@ -2462,8 +2480,6 @@ async function showExport(result) {
     </form></dialog>
     ${neisChecklist(d.work.neis_export)}
   </div></section>`));
-  const host=document.getElementById('operations');
-  import('./operations.mjs').then(m=>m.mount(host,d,esc,showExport));
   const openFolder = async () => { const res = await window.gyojeom.openNeisFolder(current.filePath); if (res.error) ui.saved(res.error); };
   document.getElementById('export-folder')?.addEventListener('click', openFolder);
   document.getElementById('export-folder-top')?.addEventListener('click', openFolder);
@@ -2480,7 +2496,7 @@ async function showExport(result) {
   const saveFiles = async (kind) => {
     const work = current.filePath;
     const result = await (await import('./curriculum-save.mjs')).save(work, kind);
-    if (current?.filePath !== work || location.hash !== '#/work/export') return;
+    if (current?.filePath !== work || !/^#\/work\/(export|ops\/[0-8])$/.test(location.hash)) return;
     if (result.files?.length > 1) result.file = result.files.length + '개 파일 · ' + result.folder;
     await saved(result);
   };
@@ -2569,6 +2585,7 @@ function route() {
   else if (h === '#/work/assign') showAssign(null, pendingStudent);
   else if (h === '#/work/unassigned') showUnassigned();
   else if (h === '#/work/confirm') showConfirm();
+  else if (/^#\/work\/ops\/[0-8]$/.test(h)) showOperations({tab:Number(h.at(-1))});
   else if (h === '#/work/export') showExport();
   else if (h === '#/work/headcount') showHeadcount();
   else if (h === '#/settings/profile') showProfile();

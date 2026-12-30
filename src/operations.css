@@ -1,3 +1,7 @@
+@import "./operations-comparison.css";
+@import "./operations-layout.css";
+.op-shortcuts{display:flex;gap:20px;align-items:center;flex-wrap:wrap;padding:6px 24px;font-size:14px;color:#385acb;background:#f3f6ff;border-radius:8px;margin:0 24px 8px;flex-shrink:0}
+.op-shortcuts a:hover{text-decoration:underline}
 #operations{background:white;border-radius:12px;padding:18px 24px 26px;margin-bottom:20px;color:#292929;font-size:15px;min-width:0;box-shadow:0 0 0 1px #ededed}
 #operations header{display:flex;align-items:center;justify-content:space-between;color:#707070}
 #operations h2{font-size:20px;font-weight:600;color:#202020}

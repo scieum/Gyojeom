@@ -19,12 +19,27 @@ const operations = require('./lib/operations');
 handle('work:operations',async(event,file,op={})=>{
   const doc=w.readDoc(file);
   try {
-    if(op.kind==='simulate')return {plans:operations.simulation(doc,op)};
+    if(op.kind==='simulate'){
+      if(op.revision!==operations.revision(doc))throw Error('작업 자료가 바뀌었어요. 화면을 다시 열어 주세요.');
+      return {plans:operations.simulation(doc,op)};
+    }
+    if(['applyCourse','undoCourse'].includes(op.kind)){
+      operations.editCourse(doc,op);
+      w.writeDoc(file,doc);
+      return {ok:true};
+    }
+    if(op.kind==='batch'){
+      const pick=await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender),{title:'재조회한 분반별 명단 선택',properties:['openFile','multiSelections'],filters:[{name:'엑셀',extensions:['xlsx']}]});
+      if(pick.canceled)return {canceled:true};
+      const rows=await operations.batch(doc,pick.filePaths);
+      if(op.revision!==operations.revision(doc)||op.revision!==operations.revision(w.readDoc(file)))throw Error('명단이 바뀌었어요. 화면을 다시 열어 주세요.');
+      return {rows};
+    }
     if(op.kind==='compare'){
       const pick=await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender),{title:'선택한 분반의 나이스 재조회 명단',properties:['openFile'],filters:[{name:'엑셀',extensions:['xlsx']}]});
       if(pick.canceled)return {canceled:true};
       const rows=await operations.readRoster(pick.filePaths[0],doc.work.grade);
-      if(flowStore.signature(doc)!==flowStore.signature(w.readDoc(file)))return {error:'편성이 바뀌었어요. 다시 열어 주세요.'};
+      if(op.revision!==operations.revision(doc)||op.revision!==operations.revision(w.readDoc(file)))return {error:'편성이 바뀌었어요. 다시 열어 주세요.'};
       return {rows:operations.compare(doc,op.section,rows),count:rows.length};
     }
     if(['record','toggle'].includes(op.kind)){
@@ -41,7 +56,8 @@ handle('work:operations',async(event,file,op={})=>{
       exams.push({term,round,stale:result.stale,schedules:result.schedules,staff:result.stale?[]:p.staff?.rows??[]});
     }
     const jointSet=joint.jointKeys(doc),names=new Map(d.subject.map(s=>[s.id,s.name]));
-    return {subjects:d.subject.map(s=>({...s,required:!doc.subject.some(z=>z.id===s.id),credit:subjects.find(x=>x.name===s.name)?.credit??s.credit})),
+    const revision=operations.revision(doc);
+    return {revision,last:doc.courseChange&&{...doc.courseChange,undo:doc.courseChange.after===revision},subjects:d.subject.map(s=>({...s,required:!doc.subject.some(z=>z.id===s.id),credit:subjects.find(x=>x.name===s.name)?.credit??s.credit})),
       sections:d.section,assign:d.assignment,enrollment:d.enrollment.map(e=>({...e,joint:jointSet.has(joint.keyOf(e.student_no,names.get(e.subject_id)))})),changes:operations.changes(doc),
       records:doc.operations??[],log:doc.move_log??[],books:require('./lib/textbook').textbookView(doc,cur),exams};
   }catch(e){return {error:e.message}}

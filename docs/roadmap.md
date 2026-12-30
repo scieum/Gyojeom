@@ -39,3 +39,14 @@
 - `node --test test/*.test.js` 309개 통과. 이 중 `test/operations.test.js` 6개가 신규 검사다.
 - `node scripts/check-operations.mjs` 통과. Electron에서 가상 자료로 9개 탭 진입, 학생 검색, 수강 변경안과 원본 보존, 학적 기록·완료, 분반 대조, 증설 비교, 인수인계 엑셀 재열기, 48개 중 2개 변경분 저장과 46개 완료 이력 유지 확인. 종합 점검과 폐강·증설은 시안과 앱 캡처를 육안 대조했다. 전 화면 픽셀 검사는 하지 않았다.
 - `node scripts/check-s11.mjs` 통과. 나이스용 파일 생성·체크리스트·덮어쓰기 취소·쓰기 오류 안내 확인.
+
+### 2026-12-31 2차 점검과 고도화 · 미출시
+
+1차 작업은 로컬 커밋 `6755f23`이다. **왼쪽 전교 업무 → 운영 관리**에서 종합 점검을 열고 제목의 업무 선택 메뉴로 전환한다. 내보내기는 파일 저장과 업로드 체크리스트를 담당한다. 학생 자료, 이동반 편성, 시간표에 관련 업무 바로가기를 두었다.
+
+- [적용과 대조 시안](https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/Gyojeom?node-id=550-22816) · [폐강·증설](https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/Gyojeom?node-id=551-22816) · [나머지 화면](https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/Gyojeom?node-id=556-22816) · [독립 메뉴](https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/Gyojeom?node-id=559-22818)
+- [시안 조사](design/operations-audit.md) · [유아이볼 15개 사례](design/operations-references.md)
+- v0.7.5 및 v0.8.0 범위에서 같은 학번의 성명 변경을 추적한다. 검토한 수강 변경안을 재계산한 뒤 적용하고 직전 버전을 보존한다. 다른 배정 편집이 있으면 즉시 복원을 막는다. 학적 변동은 여전히 후속 업무 기록 방식이다.
+- v0.8.5 범위에서 현재 분반 출력 파일명으로 재조회 엑셀 여러 개를 연결한다. 누락·중복 파일과 연결 실패를 구분하고 결과를 엑셀로 저장한다. 실제 나이스 등록 여부를 자동으로 판정하지 않는다.
+- v0.9.0 범위에서 여러 증설안의 평균 인원·총정원·시수·필요 교실을 나란히 표시한다. 실제 시간표 재편성은 별도 검토한다. 교사 부담 기준은 학교명과 학년도 기준으로 현재 PC에 저장한다.
+- 전체 단위 테스트 313개 통과. `node scripts/check-s14.mjs`, `node scripts/check-operations.mjs`, `node scripts/audit-operations.mjs` 통과. 가상 201명으로 수강 변경 취소·적용·복원, 48개 파일 재대조, 변경분 2개 저장과 비교 PDF 생성을 확인했다. 9개 운영 화면의 731~746px 패널에서 가로 넘침이 없었다. 실제 학교 파일과 PDF 인쇄 품질, 전체 기존 화면의 픽셀 일치는 미확인이다.

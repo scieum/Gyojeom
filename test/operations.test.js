@@ -49,8 +49,50 @@ test('교사별 연속 수업, 공강, 감독과 폐강·증설 비교',async()=
   const v={data:{teachers:[{name:'가상',id:'t'}]},lessons:[{id:1,name:'수학 1-1',teachers:['t']}],periods:[4,4],result:{placed:[0,1,3].map(period=>({day:0,period,lesson:1}))}};
   assert.deepEqual(workload(v,[{teacher:'t'}])[0],{name:'가상',hours:3,subjects:1,run:1,first:1,last:1,gaps:1,days:[3,0],staff:1});
   v.result.stale=true;assert.deepEqual(workload(v,[]),[]);
-  const d=doc(),rows=scenario({sections:d.section,enrollment:d.enrollment,assign:d.assignment},1,2,20,3);
-  assert.match(rows[1][2],/1명/);assert.match(rows[2][1],/41석 · 9시수/);
+  const d=doc(),rows=scenario({sections:d.section,enrollment:d.enrollment,assign:d.assignment},1).rows(3,[{extra:2,cap:20,label:'증설안 1'}]);
+  assert.match(rows[1][5],/1명/);assert.deepEqual(rows[2],['증설안 1','3개','41명','9시간','3실','0.3명']);
+});
+test('수강 변경은 검토 당시 배정에서만 적용하며 원본 학적 기록은 보존한다',()=>{
+  const d=doc();d.work.confirmed_at=null;
+  const original=structuredClone(d);
+  const change={kind:'applyCourse',no:'10101',from:1,to:2,mode:'extra',section:2,revision:op.revision(d)};
+  op.editCourse(d,change);
+  assert.equal(d.enrollment[0].subject_id,2);
+  assert.equal(d.section[1].max_size,2);
+  assert.equal(d.versions[0].auto,false);
+  assert.throws(()=>op.editCourse(d,change),/바뀌/);
+  const undo={kind:'undoCourse',revision:op.revision(d),id:d.courseChange.id};
+  d.operations=[{type:'학급 변경'}];
+  op.editCourse(d,undo);
+  assert.deepEqual(d.assignment,original.assignment);
+  assert.deepEqual(d.enrollment,original.enrollment);
+  assert.deepEqual(d.section,original.section);
+  assert.equal(d.operations.length,1);
+  assert.throws(()=>op.editCourse(d,undo));
+});
+test('확정 상태, 잠긴 모의안과 후속 편집 보호',()=>{
+  const d=doc();
+  const apply=()=>op.editCourse(d,{kind:'applyCourse',no:'10101',from:1,to:2,mode:'extra',section:2,revision:op.revision(d)});
+  assert.throws(apply,/확정/);
+  d.work.confirmed_at=null;
+  d.flowDraft={sealedAt:1,sig:require('../lib/flow-store').signature(d)};
+  assert.throws(apply,/확정/);
+  delete d.flowDraft;apply();
+  d.section[0].max_size=10;
+  assert.throws(()=>op.editCourse(d,{kind:'undoCourse',id:d.courseChange.id,revision:op.revision(d)}),/후속/);
+});
+test('학번이 같은 학생의 이름 정정도 영향 명단에 포함한다',()=>{
+  const d=doc();d.work.neis_export={files:op.snapshot(d),done:[]};
+  d.student[0].name='가상 수정';
+  assert.deepEqual(op.changes(d)[0].affected,['20101']);
+});
+test('여러 분반 대조에서 누락 파일과 중복 선택은 일치로 세지 않는다',async()=>{
+  const d=doc(),names=op.snapshot(d).map(f=>f.name);
+  const rows=await op.batch(d,[names[0],names[0],'다른 이름.xlsx']);
+  assert.match(rows[0][1],/미확인 2개/);
+  assert.ok(rows.some(r=>r.includes('중복 선택')));
+  assert.ok(rows.some(r=>r.includes('대조 파일 없음')));
+  assert.ok(rows.some(r=>r.includes('미연결 파일')));
 });
 test('학기 앞 공백을 중복 표기하지 않음',()=>{
   const data={students:[],subjects:[{id:1,group:'1 학기 A'}],enrollments:[]};
