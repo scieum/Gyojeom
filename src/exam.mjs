@@ -156,7 +156,12 @@ function initPlanner({data,$,esc,button,readRooms,addDate,refresh,dayList,times,
     }
     $('ex-matrix').innerHTML=sorted.length?`<table><thead><tr><th></th>${sorted.map(d=>`<th>${md(d)}</th>`).join('')}</tr></thead><tbody>${Array.from({length:count},(_,i)=>`<tr><th><b>${i+1}교시</b><span>${timeOf(times,i+1)[0]}</span></th>${sorted.map(d=>cell(d,i+1)).join('')}</tr>`).join('')}</tbody></table>`:'';
     $('ex-empty').hidden=!!sorted.length;
-    $('ex-choice').textContent=selected?byKey.get(selected)?.name+' — 놓을 칸을 눌러요':'과목을 칸으로 끌어 놓아요';
+    let hint='';
+    if(!locked && sorted.length){
+      if(selected)hint=byKey.get(selected)?.name+' — 놓을 칸을 눌러요';
+      else if(left.length)hint='과목을 칸으로 끌어 놓아요';
+    }
+    $('ex-choice').textContent=hint;
     if($('ex-clashes'))$('ex-clashes').textContent=clashes?'겹침 '+clashes:'';
     // 겹침 자세히: 겹치는 학생 명단과, 겹친 과목 하나를 겹치지 않는 시간(빈 시간 먼저)으로 옮기는 방법
     const panel=$('ex-clash-panel');
@@ -342,7 +347,8 @@ export function renderExam(data,opts) {
       <aside id="ex-clash-panel" hidden></aside>
       <div id="ex-matrix"></div>
       <p id="ex-empty" class="ex-note">${subjects.length?'<a href="#/exam">기간</a>에서 시험 날짜를 더한 뒤 과목을 칸에 놓아요.':'응시 과목을 먼저 확인해 주세요.'}</p>
-      <div class="ex-bankrow"><span class="ex-gray">아직 안 넣은 과목</span><div id="ex-bank"></div><span id="ex-choice" class="ex-gray" aria-live="polite"></span></div>
+      <div class="ex-bankrow"><strong>아직 안 넣은 과목</strong><span id="ex-choice" class="ex-gray" aria-live="polite"></span></div>
+      <div id="ex-bank"></div>
       <footer class="ex-foot"><details id="ex-lines"><summary>목록으로 고치기</summary><div id="dates"></div>${button('add-date','＋ 시험 추가')}</details>
         <span id="ex-state" class="ex-gray">${slots.length?'고사실 배정 완료 · '+slots.length+'개 교시':entries.length?'일정 저장됨':''}</span><span id="ex-undo-dates">${button('undo-dates','변경 취소')}</span>${button('save-dates','일정 저장')}</footer>
     </div>

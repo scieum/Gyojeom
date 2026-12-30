@@ -6,7 +6,7 @@ import { launch, newWork, go } from './check-helpers.mjs';
 import art from '../src/brand/characters.js';
 import fixtures from './fixtures.js';
 
-const ctx = await launch('character');
+const ctx = await launch('character', { classes: [8, 8, 3] });
 const { page, app, tmp } = ctx;
 const shots = process.env.GYOJEOM_PREVIEWS;
 const capture = async name => {

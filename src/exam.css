@@ -136,7 +136,8 @@
 #ex-matrix tbody th span { font-weight:400; color:#707070; margin-top:4px; }
 #ex-matrix :is(th,td) + :is(th,td) { border-left:1px solid #e0e0e0; }
 #ex-matrix tbody tr + tr > * { border-top:1px solid #e0e0e0; }
-#app #ex-matrix td { height:164px; padding:12px; vertical-align:top; cursor:pointer; }
+/* 낮은 창에서도 세 교시와 과목 목록 첫 줄을 함께 보며 끌어 놓을 수 있게 한다. */
+#app #ex-matrix td { height:clamp(100px, (100vh - 280px) / 3, 164px); padding:12px; vertical-align:top; cursor:pointer; }
 #ex-matrix td:hover, #ex-matrix .ex-over { box-shadow:inset 0 0 0 2px #4c6ef5; }
 #ex-matrix .ex-clash { background:#fff8e6; }
 #ex-matrix .ex-none { background:#f3f3f3; color:#adadad; cursor:default; box-shadow:none; }
@@ -151,11 +152,12 @@
 .ex-course:hover .ex-x, .ex-course .ex-x:focus { opacity:1; }
 #ex-matrix small { display:block; margin-top:6px; color:#e03131; font-size:12px; }
 .ex-drop { display:block; margin-top:8px; width:100%; height:28px; border:1px dashed #4c6ef5; border-radius:8px; color:#4c6ef5; font-size:12px; }
-.ex-bankrow { display:flex; align-items:center; gap:8px; margin-top:16px; font-size:12px; }
+.ex-bankrow { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; margin:16px 0 8px; }
+.ex-bankrow strong { font-size:13px; font-weight:600; white-space:nowrap; }
 #ex-bank { display:flex; flex-wrap:wrap; gap:8px; }
 #ex-bank .ex-chip { height:28px; padding:0 12px; border:1px solid #e0e0e0; border-radius:8px; background:#fff; font-size:13px; font-weight:700; cursor:grab; }
 #ex-bank .ex-chip[aria-pressed=true] { border-color:#4c6ef5; color:#4c6ef5; }
-#ex-choice { margin-left:auto; }
+#ex-choice { font-size:12px; word-break:keep-all; overflow-wrap:anywhere; }
 .ex-foot { display:flex; align-items:center; gap:8px; margin-top:12px; font-size:12px; }
 .ex-foot details { margin-right:auto; }
 .ex-foot summary { color:#707070; cursor:pointer; }

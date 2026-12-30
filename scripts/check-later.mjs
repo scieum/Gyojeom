@@ -21,7 +21,7 @@ try {
   const promoteFile = path.join(tmp, '진급자료.xlsx');
   await makeEnrollXlsx(enrollFile);
   await makePromoteXlsx(promoteFile);
-  const workFile = await prepare(ctx, 'assign', { enrollFile, promoteFile, blocks: ['7', '7'] }); // 빈 시간이 하나씩 있어야 다른 시간의 분반으로 옮길 수 있다
+  const workFile = await prepare(ctx, 'assign', { sections: '5', enrollFile, promoteFile, blocks: ['7', '7'] }); // 빈 시간이 하나씩 있어야 다른 시간의 분반으로 옮길 수 있다
 
   // L2 분반 수 추천: 학교 정보 학급 8개 → 평균 반 인원 기준, 분반 수가 다르면 '추천 N반 … 추천대로'
   await go(page, '#/work/sections');

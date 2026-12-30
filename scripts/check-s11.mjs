@@ -11,7 +11,7 @@ const { makeEnrollXlsx, makePromoteXlsx } = require('./fixtures.js');
 const ExcelJS = require('exceljs');
 const { NEIS_HEADER } = require('../lib/export.js');
 
-const ctx = await launch('s11');
+const ctx = await launch('s11', { classes: [8, 8, 3] });
 const { page, tmp, queue, asked } = ctx;
 try {
   const enrollFile = path.join(tmp, '수강신청.xlsx');

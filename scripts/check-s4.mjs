@@ -29,16 +29,16 @@ try {
   assert.equal(await page.locator('#exp-1').innerText(), `약 ${Math.ceil(count / 2)}명`);
   ok(`2: 역학과 에너지(신청 ${count}명) 분반 2 → "약 ${Math.ceil(count / 2)}명"이 바로 보임`);
 
-  await page.click('.term-buttons [data-term="1"]');
+  await page.selectOption('#moving-term','1');
   assert.equal(await page.locator('#sec-24').isVisible(),false);
   await page.click('[data-divide="1"]');
   assert.equal(await page.inputValue('#partN-1'),'1');
   await page.click('[data-balance="1"]');
   assert.equal(+await page.inputValue('#max-1') + +await page.inputValue('#partQ-1'),count);
   await page.fill('#partQ-1','35');
-  await page.click('.term-buttons [data-term="2"]');
+  await page.selectOption('#moving-term','2');
   assert.equal(await page.locator('#partN-1').isVisible(),false);
-  await page.click('.term-buttons [data-term="all"]');
+  await page.selectOption('#moving-term','all');
   assert.equal(await page.inputValue('#partQ-1'),'35');
   await page.screenshot({path:path.join(tmp,'split.png')});
   await page.click('[data-divide="1"]');
@@ -68,9 +68,9 @@ try {
   let doc = JSON.parse(fs.readFileSync(workFile, 'utf8'));
   assert.equal(doc.section.length, 48);
   assert.equal(await page.innerText('#section-total'),'총 48분반');
-  await page.click('.term-buttons [data-term="1"]');
+  await page.selectOption('#moving-term','1');
   assert.equal(await page.innerText('#section-total'),'총 24분반');
-  await page.click('.term-buttons [data-term="all"]');
+  await page.selectOption('#moving-term','all');
   assert.deepEqual(doc.block_group.map((g) => g.blocks), [7, 6]);
   await page.screenshot({ path: path.join(tmp, 's4.png'), fullPage: true });
   ok('6: 저장 → 분반 48개, 시간 묶음 7·6개가 작업 파일에');

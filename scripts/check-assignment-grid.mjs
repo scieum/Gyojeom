@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { launch, prepare, go } from './check-helpers.mjs';
 const { makeEnrollXlsx } = createRequire(import.meta.url)('./fixtures.js');
-const ctx = await launch('grid');
+const ctx = await launch('grid', { classes: [8, 8, 3] });
 const {page, tmp} = ctx;
 console.log(tmp);
 page.on('pageerror', e=>console.error(e));

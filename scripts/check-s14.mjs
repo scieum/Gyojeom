@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { launch, prepare, go, ok } from './check-helpers.mjs';
 
 const { makeEnrollXlsx, makePromoteXlsx } = createRequire(import.meta.url)('./fixtures.js');
-const ctx = await launch('s14');
+const ctx = await launch('s14', { classes: [8, 8, 3] });
 const { page, tmp } = ctx;
 const MENU = ['편제표','학생 자료','이동반 편성','진급반','시간표','교과서','내보내기','고사'];
 const navNames = () => page.locator('#side a[id^="nav-"]:not(#nav-work):not(#nav-next) > span:first-child').allInnerTexts();

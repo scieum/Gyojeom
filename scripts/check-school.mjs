@@ -221,7 +221,7 @@ try {
   assert.match(await page.innerText('#ex-clashes'),/겹침 1/);
   assert.ok(await page.isDisabled('#allocate'));
   // 겹친 칸을 누르면 겹치는 학생 명단과 고치는 방법이 열린다 (피그마 164:12210)
-  await page.click(first,{position:{x:40,y:150}});
+  await page.click(first+' .ex-cellhead strong');
   await page.waitForSelector('#ex-clash-panel h2');
   assert.match(await page.innerText('#ex-clash-panel'),/겹치는 학생 1명[\s\S]*20101/);
   await page.click('#ex-keep');
@@ -232,7 +232,7 @@ try {
   assert.match(await page.innerText('#ex-away'),/20101.*화학.*생명과학/);
   await tab('#/exam/schedule','#ex-matrix table');
   assert.match(await page.innerText(first),/따로 시험 1명/);
-  await page.click(first,{position:{x:40,y:150}});
+  await page.click(first+' .ex-cellhead strong');
   await page.click('#ex-keep');
   assert.ok(await page.isDisabled('#allocate'));
   assert.ok(await page.isHidden('#ex-clash-panel'));

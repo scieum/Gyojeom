@@ -6,7 +6,7 @@ import { launch } from './check-helpers.mjs';
 import fixtures from './fixtures.js';
 import schedule from '../lib/schedule.js';
 
-const ctx = await launch('interactions');
+const ctx = await launch('interactions', { classes: [8, 8, 3] });
 const {page, tmp, app, queue} = ctx;
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));

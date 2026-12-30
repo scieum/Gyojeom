@@ -5,7 +5,7 @@ import { launch, newWork, go } from './check-helpers.mjs';
 import c from '../lib/curriculum.js';
 import w from '../lib/work.js';
 
-const ctx = await launch('s55');
+const ctx = await launch('s55', { classes: [8, 8, 1] });
 const { page, tmp, queue } = ctx;
 page.setDefaultTimeout(9000);
 try {

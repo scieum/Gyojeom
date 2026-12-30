@@ -2023,7 +2023,11 @@ async function showBlocks(error, pin = false, stats) {
   const key = (grp, name) => `${grp}|${name.replace(/ \([^)]*\)$/, '')}`;
   const load = new Map(d.headcount.flatMap((h) => h.rows.flatMap((r) => r.cells.flat().map((c) => [key(h.group, `${r.subject} ${c.index}반`), c.n]))));
   const cap = new Map(d.assign.sections.map((x) => [key(x.group, `${x.subject} ${x.index}반`), x.max]));
-  const count = (grp, name) => (load.has(key(grp, name)) ? `${load.get(key(grp, name))}명${cap.get(key(grp,name))!=null?' / '+cap.get(key(grp,name))+'명':''}` : '');
+  const count = (grp, name, showCap = false) => {
+    const id = key(grp, name);
+    if (!load.has(id)) return '';
+    return `${load.get(id)}명` + (showCap && cap.get(id) != null ? ` / ${cap.get(id)}명` : '');
+  };
   const over = (grp, name) => cap.get(key(grp, name)) != null && load.get(key(grp, name)) > cap.get(key(grp, name));
   const label = (g) => groupLabel(g.group, d.sections.groups.find((x) => x.group === g.group)?.pick);
   const card = (g, blk) => `<div class="rounded-xl border border-[#e0e0e0]"><div class="flex h-[46px] items-center justify-between gap-2 border-b border-[#e0e0e0] px-4"><h3 class="shrink-0 text-[15px] font-bold">${esc(blk.name)}</h3><span class="truncate text-[12px] text-[#707070]">${esc(label(g))} · 분반 ${blk.sections.length}개</span></div>
@@ -2040,7 +2044,7 @@ async function showBlocks(error, pin = false, stats) {
         <td><select id="pin-${x.id}" data-id="${x.id}" class="w-[160px] ${x.pinned ? 'font-semibold' : 'text-[#707070]'}" aria-label="${esc(x.name)} 시간 묶음">
           <option value="">자동${!x.pinned && x.block ? ` (${g0.blocks[x.block - 1].name})` : ''}</option>
           ${g0.blocks.map((blk, i) => `<option value="${i + 1}" ${x.pinned && x.block === i + 1 ? 'selected' : ''}>${blk.name}</option>`).join('')}</select></td>
-        <td class="pr-4 text-right">${count(g0.group, x.name)}</td></tr>`).join('')}</tbody></table></div>`;
+        <td class="pr-4 text-right">${count(g0.group, x.name, true)}</td></tr>`).join('')}</tbody></table></div>`;
   const panels = b.groups.map((g, i) => `<section class="blk-group" ${i === sectionTab ? '' : 'hidden'}><h2 class="sr-only">${esc(g.group)} 시간이 겹쳐 미배정 학생 ${g.blocked ?? 0}명</h2>
       ${pin ? '' : `<div class="grid grid-cols-3 items-start gap-3">${g.blocks.map((blk) => card(g, blk)).join('')}</div>`}</section>`).join('');
   // 점은 글자(●) 대신 동그라미로 그린다 (글꼴에 따라 제목 줄이 높아짐)
@@ -2067,8 +2071,11 @@ async function showBlocks(error, pin = false, stats) {
   const root=document.getElementById('blocks-result');
   const {trials,runTrials}=await import('./block-trials.mjs');
   if(!root?.isConnected)return;
-  if(ready&&g0)(await import('./block-allowance.mjs')).allowance(root,current.filePath,g0,d.work,()=>{renderSide();showBlocks(undefined,pin)});
-  const attempts=trials(root);
+  const settings=document.createElement('div');
+  settings.className='block-settings';
+  root.prepend(settings);
+  if(ready&&g0)(await import('./block-allowance.mjs')).allowance(settings,current.filePath,g0,d.work,()=>{renderSide();showBlocks(undefined,pin)});
+  const attempts=trials(settings);
   if(stats){const note=document.createElement('p');note.setAttribute('role','status');note.textContent=stats.total+'회 완료 · 서로 다른 배치 '+stats.distinct+'개 · 미배정 학생 최소 '+stats.best+'명 · 저장됨';root.prepend(note)}
   document.getElementById('blocks-run').addEventListener('click', async (e) => {
     const n=attempts();if(!n)return;

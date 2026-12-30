@@ -8,7 +8,7 @@ const { makeEnrollXlsx } = createRequire(import.meta.url)('./fixtures.js');
 
 // 1) 미배정이 없는 경우
 {
-  const ctx = await launch('s7a');
+  const ctx = await launch('s7a', { classes: [8, 8, 3] });
   try {
     const enrollFile = path.join(ctx.tmp, '수강신청.xlsx');
     await makeEnrollXlsx(enrollFile);
@@ -23,7 +23,7 @@ const { makeEnrollXlsx } = createRequire(import.meta.url)('./fixtures.js');
 }
 
 // 2) 완료 조건: 미배정이 생기는 시험 파일 → 학생 이름과 막힌 과목 조합
-const ctx = await launch('s7');
+const ctx = await launch('s7', { classes: [8, 8, 3] });
 const { page, tmp } = ctx;
 try {
   const enrollFile = path.join(tmp, '수강신청-미배정.xlsx');

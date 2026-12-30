@@ -1,11 +1,11 @@
 export function trials(root){
  const panel=document.createElement('div');panel.className='trial-controls';
- panel.innerHTML='<label>자동 편성 <input type="number" required min="1" max="10000" id="blocks-trials"> 회</label><button>500회</button><small>미배정 학생이 가장 적은 결과를 저장해요.</small>';
+ panel.innerHTML='<label>횟수 지정 <input type="number" required min="1" max="10000" id="blocks-trials" title="미배정 학생이 가장 적은 결과를 저장해요."> 회</label>';
  const n=panel.querySelector('input');
- n.value=localStorage.getItem('moving.trials')||1;
- panel.querySelector('button').onclick=()=>{n.value=500};
+ n.value=sessionStorage.getItem('moving.trials')||1;
+ n.oninput=()=>{if(n.validity.valid)sessionStorage.setItem('moving.trials',n.value)};
  root.prepend(panel);
- return ()=>{if(!n.reportValidity())return;localStorage.setItem('moving.trials',n.value);return Number(n.value)};
+ return ()=>{if(n.reportValidity())return Number(n.value)};
 }
 export async function runTrials(file,n,term){
  const api=window.gyojeom;

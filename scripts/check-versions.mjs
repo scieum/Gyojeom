@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const work = require('../lib/work.js');
 const fx = require('./fixtures.js');
-const ctx = await launch('versions');
+const ctx = await launch('versions', { classes: [8, 8, 3] });
 const { page, tmp } = ctx;
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));

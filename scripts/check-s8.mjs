@@ -20,7 +20,7 @@ function findCase(doc, want) {
   throw new Error(`경우를 못 찾음: ${want}`);
 }
 
-const ctx = await launch('s8');
+const ctx = await launch('s8', { classes: [8, 8, 3] });
 const { page, tmp } = ctx;
 const load = async (id) => Number(await page.locator(`#assign-table tr`).nth(id).getAttribute('data-load'));
 try {

@@ -1,6 +1,6 @@
 export function allowance(root,file,g,work,refresh){
  const box=document.createElement('div');box.className='trial-controls';
- box.innerHTML='<label>분반별 추가 허용 <input id="blocks-extra" type="number" min="0" max="50" required> 명</label><button>저장</button><small>기본 정원에 더해요. 같은 시간 수업은 중복 배정하지 않아요.</small><output role="status"></output>';
+ box.innerHTML='<label>분반별 추가 허용 <input id="blocks-extra" type="number" min="0" max="50" required title="기본 정원에 더해요. 같은 시간 수업은 중복 배정하지 않아요."> 명</label><button>저장</button><output role="status"></output>';
  root.prepend(box);
  const input=box.querySelector('input');
  input.value=work.section_allowance?.[g.group]??0;

@@ -7,7 +7,7 @@ import { launch, prepare, go, ok } from './check-helpers.mjs';
 
 const require = createRequire(import.meta.url);
 const { makeEnrollXlsx, makePromoteXlsx } = require('./fixtures.js');
-const ctx = await launch('s29');
+const ctx = await launch('s29', { classes: [8, 8, 3] });
 const { page, tmp, queue } = ctx;
 const read = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 try {

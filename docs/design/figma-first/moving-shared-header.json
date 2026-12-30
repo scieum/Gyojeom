@@ -1,0 +1,9 @@
+{
+  "url": "https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/?node-id=474-22052",
+  "before": {
+    "src/moving-flow.js": "b139b46a9f0ce7fadf76ecc71af8440911053cab",
+    "src/moving-flow.css": "3e6586304e370feb0a2b9a2cdfcec4f1915c38dc",
+    "src/sections.css": "ef0c8b3e59284a0b6f0e540978d92beb8bead251",
+    "src/section-terms.mjs": "4d3c2900602dfcd718096a69c84d3ee0d46e711d"
+  }
+}

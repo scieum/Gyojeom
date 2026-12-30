@@ -273,7 +273,7 @@ const CASES = [
       await fx.makeEnrollXlsx(enrollFile);
       await fx.makePromoteXlsx(promoteFile);
       await go(ctx.page, '#/');
-      const work = await prepare(ctx, 'assign', { enrollFile, promoteFile });
+      const work = await prepare(ctx, 'assign', { sections: '5', enrollFile, promoteFile });
       fs.writeFileSync(path.join(path.dirname(work), '2025학년도_입학_편제표.gyojeom'), JSON.stringify({ ...checkFixture(), entry_year: 2025 }));
       await go(ctx.page, '#/curriculum/check'); // 시안은 점검을 마친 상태(검토용 편제표·점검표 '준비됨', 161:16065 잠김 아님)
       await ctx.page.locator('#check-list').waitFor();

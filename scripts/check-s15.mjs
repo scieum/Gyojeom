@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { launch, prepare, go, ok } from './check-helpers.mjs';
 
 const { makeEnrollXlsx } = createRequire(import.meta.url)('./fixtures.js');
-const ctx = await launch('s15');
+const ctx = await launch('s15', { classes: [8, 8, 3] });
 const { page, tmp } = ctx;
 try {
   const enrollFile = path.join(tmp, '수강신청.xlsx');

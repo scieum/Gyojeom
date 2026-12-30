@@ -1,6 +1,10 @@
-.trial-controls,#blocks-busy{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
-.trial-controls input[type=number]{width:84px;text-align:center}
+#blocks-busy{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.block-settings{display:flex;align-items:center;gap:24px;flex:none;margin-bottom:12px;overflow-x:auto;padding:2px;margin-inline:-2px}
+.trial-controls,.trial-controls label{display:flex;align-items:center;gap:12px;white-space:nowrap}
+.trial-controls label{gap:4px}
+.trial-controls input[type=number]{width:76px;text-align:center}
+#blocks-extra{width:64px}
 .trial-controls button,#blocks-busy button{padding:6px 12px;border-radius:8px;background:#edf1ff;color:#364fc7}
-.trial-controls small{color:#616975}
-.trial-controls output{color:#c63232}
+.trial-controls output{color:#c63232;white-space:normal;min-width:160px}
+.trial-controls output:empty{display:none}
 #blocks-busy progress{accent-color:#435de7}

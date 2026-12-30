@@ -566,10 +566,18 @@ handle('blocks:place', async (event, filePath, attempts=1, term) => {
   }
   if(!Number.isInteger(attempts)||attempts<1||attempts>10000)return {error:'편성 횟수는 1~10,000 사이로 입력하세요.'};
   let stats;
-  if(attempts===1)schedule.placeBlocks(doc);
+  const minimum=Number(schoolInfo.readSchool(schoolPath())?.classes?.[Number(doc.work.grade)-1])||0;
+  if(attempts===1){
+    try { schedule.placeBlocks(doc,false,minimum); }
+    catch(e) {
+      if(e instanceof schedule.BlockMinimumError)return {error:e.message};
+      throw e;
+    }
+  }
   else {
-    const result=await jobs.run(event.sender,doc,attempts);
+    const result=await jobs.run(event.sender,doc,attempts,minimum);
     if(!result)return {canceled:true};
+    if(result.error)return {error:result.error};
     const {section,...summary}=result;stats=summary;
     doc.section=section;doc.assignment=[];
   }

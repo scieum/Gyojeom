@@ -6,7 +6,8 @@ import { createRequire } from 'node:module';
 import { launch, newWork, ok } from './check-helpers.mjs';
 
 const { makeEnrollXlsx } = createRequire(import.meta.url)('./fixtures.js');
-const ctx = await launch('s5');
+// 한 학기에 24분반을 7타임에 나누는 가상 학교
+const ctx = await launch('s5', { classes: [8, 8, 3] });
 const { page, tmp, queue, asked } = ctx;
 try {
   const enrollFile = path.join(tmp, '수강신청.xlsx');
@@ -25,6 +26,10 @@ try {
 
   await page.goto(page.url().replace(/#.*$/, '#/work/blocks'));
   await page.locator('#blocks-empty').waitFor();
+  assert.equal(await page.inputValue('#blocks-trials'),'1');
+  assert.equal(await page.locator('.trial-controls button').count(),1);
+  assert.ok(await page.evaluate(()=>document.querySelector('#blocks-trials').getBoundingClientRect().top ===
+    document.querySelector('#blocks-extra').getBoundingClientRect().top));
   ok('1: 편성 전 상태');
 
   // 완료 조건: '자동 편성'을 누르면 모든 분반이 시간 묶음 표의 한 칸에 들어가 보인다
@@ -34,6 +39,7 @@ try {
   assert.equal(cells, 48);
   const doc = JSON.parse(fs.readFileSync(workFile, 'utf8'));
   assert.ok(doc.section.every((x) => x.block >= 1));
+  assert.ok((await page.locator('.blk-group ul').evaluateAll(rows=>rows.map(r=>r.children.length))).every(n=>n>=3));
   assert.match(await page.locator('#blocks-result').innerText(), /1학기 \[택6\] 시간이 겹쳐 미배정 학생 0명/);
   assert.equal(await page.locator('#blocks-result h2').count(), 2);
   await page.screenshot({ path: path.join(tmp, 's5.png'), fullPage: true });
@@ -41,12 +47,18 @@ try {
 
   await page.selectOption('#moving-term','1');
   await page.locator('#blocks-result h2').first().waitFor();
-  await page.locator('#blocks-extra').fill('2');
-  await page.locator('.trial-controls').filter({hasText:'추가 허용'}).locator('button').click();
   await page.locator('#blocks-trials').fill('500');
+  await page.locator('#blocks-extra').fill('2');
+  const extra=await page.waitForSelector('#blocks-extra');
+  await page.locator('.trial-controls').filter({hasText:'추가 허용'}).locator('button').click();
+  await extra.waitForElementState('hidden');
+  assert.equal(await page.inputValue('#blocks-extra'),'2');
+  assert.equal(await page.inputValue('#blocks-trials'),'500');
   await page.click('#blocks-run');
   await page.getByText(/500회 완료/).waitFor({timeout:120000});
   const updated=JSON.parse(fs.readFileSync(workFile,'utf8'));
+  assert.ok((await page.locator('.blk-group ul').evaluateAll(rows=>rows.map(r=>r.children.length))).every(n=>n>=3));
+  assert.ok((await page.locator('.blk-group li span:last-child').allTextContents()).every(s=>/^\d+명$/.test(s)));
   const other=doc.subject.filter(x=>x.group.includes('2학기')).map(x=>x.id);
   assert.ok(other.length);
   const second=x=>other.includes(x.subject_id);

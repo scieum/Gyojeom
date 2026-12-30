@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { launch, prepare, go, ok } from './check-helpers.mjs';
 
 const { makeEnrollXlsx } = createRequire(import.meta.url)('./fixtures.js');
-const ctx = await launch('s17');
+const ctx = await launch('s17', { classes: [8, 8, 3] });
 const { page, tmp } = ctx;
 try {
   const enrollFile = path.join(tmp, '수강신청.xlsx');
@@ -38,7 +38,7 @@ try {
   await go(page, '#/work');
   await go(page, '#/work/blocks');
   const why = await page.locator('#blocks-blocked').innerText();
-  assert.match(why, /이 모두 A타임이라, (둘 다|모두) 고른 \d+명이 막혀요/);
+  assert.match(why, /이 모두 A타임이라, (둘 다|모두) 고른 \d+명이 미배정 상태예요/);
   assert.ok(await page.locator('.blk-group:not([hidden]) .blk-cause').count() >= 2);
   ok('3: ' + why.trim());
 

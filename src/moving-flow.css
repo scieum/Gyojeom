@@ -5,5 +5,6 @@
 #side .work-dot.pending{background:#e99b14}
 
 #section-total,#moving-grid{color:#3854cc;font-size:13px}
+#moving-term{width:88px}
 .gyo-title:has(#section-total){flex-wrap:wrap;flex:none;height:auto;row-gap:6px}
 #moving-grid{padding:5px 8px;border-radius:6px;background:#eef3ff}

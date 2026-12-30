@@ -12,7 +12,7 @@ const today = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate()
 
 // 1) 완료 조건: 미배정 1명이 남아 있으면 확정 버튼이 꺼져 있고 "미배정 1명"이 보인다
 {
-  const ctx = await launch('s9a');
+  const ctx = await launch('s9a', { classes: [8, 8, 3] });
   try {
     const enrollFile = path.join(ctx.tmp, '수강신청-미배정.xlsx');
     const promoteFile = path.join(ctx.tmp, '진급자료.xlsx');
@@ -30,7 +30,7 @@ const today = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate()
 }
 
 // 2) 진급자료를 안 올렸으면 그것도 이유로 보인다
-const ctx = await launch('s9');
+const ctx = await launch('s9', { classes: [8, 8, 3] });
 const { page, tmp } = ctx;
 try {
   const enrollFile = path.join(tmp, '수강신청.xlsx');

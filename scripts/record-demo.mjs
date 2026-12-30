@@ -57,7 +57,7 @@ try{
   await makeEnrollXlsx(enrollFile);
   await makePromoteXlsx(promoteFile);
   await makeCurriculumXlsx(curr);
-  await prepare(ctx,'blocks',{enrollFile,promoteFile,blocks:['6','6']});
+  await prepare(ctx,'blocks',{ sections: '5', enrollFile,promoteFile,blocks:['6','6']});
   await page.evaluate(async()=>{
     await document.fonts.ready;
     if (!document.fonts.check('16px "Pretendard Variable"')) throw Error('Font not ready');

@@ -28,7 +28,7 @@ try {
     await page.waitForTimeout(420);
     await page.screenshot({path:path.join(tmp,name+'.png')});
   };
-  await prepare({page,tmp,queue},'assign',{enrollFile,promoteFile,blocks:['6','6']});
+  await prepare({page,tmp,queue},'assign',{ sections: '5', enrollFile,promoteFile,blocks:['6','6']});
   await snap('assignment');
   await go(page,'#/work/headcount');
   await page.waitForSelector('#headcount-kind');

@@ -26,9 +26,7 @@
 #app #sections-card { scrollbar-gutter: stable; }
 #sections-card table { min-width: 704px; }
 #sections-form > div:first-child { height: auto; flex-wrap: wrap; }
-.term-buttons, .sec-name { display: flex; align-items: center; gap: 5px; }
-.term-buttons button { padding: 0 12px; height: 32px; border-radius: 8px; background: #f3f4f6; white-space: nowrap; font-weight: 600; }
-.term-buttons button[aria-pressed=true] { color: white; background: #4263eb; }
+.sec-name { display: flex; align-items: center; gap: 5px; }
 .sec-name { justify-content: space-between; padding-right: 14px; }
 .sec-name span { overflow-wrap: anywhere; }
 .sec-name button, .sec-part [id^="partLabel"] { color: #3656c8; font-size: 12px; font-weight: 600; white-space: nowrap; }
