@@ -271,7 +271,9 @@ export function renderExam(data,opts) {
   const lists=kinds.map(kind=>rooms.filter(r=>r.kind===kind));
   const seats=lists.map(list=>list.reduce((n,r)=>n+r.capacity,0));
   // 고사실은 수강신청 전에도 넣어 둘 수 있어 이 탭에서는 막는 말이 아니라 안내로 (CSS로 노란 띠)
-  const warnings=issues.map(w=>tab==='rooms'&&/수강신청 결과를 올려/.test(w)?'수강신청 결과를 아직 올리지 않았어요. 고사실은 먼저 넣어 둬도 돼요.':w);
+  const showGuide=!slots.length&&(tab==='assign'||tab==='roster');
+  const warnings=issues.filter(w=>!(showGuide&&!students.length&&/수강신청 결과를 올려/.test(w)))
+    .map(w=>tab==='rooms'&&/수강신청 결과를 올려/.test(w)?'수강신청 결과를 아직 올리지 않았어요. 고사실은 먼저 넣어 둬도 돼요.':w);
   if(data.stale) warnings.push('명단이나 일정이 달라졌어요. 확인 후 실을 다시 배정해 주세요.');
   const nameOf=new Map(subjects.map(c=>[c.key,c.name]));
   const courseName=g=>g.kind==='자습실'?'시험 없는 학생':g.kind==='별도 고사실'?[...new Set(g.people.map(s=>nameOf.get(s.course)??s.course))].join('·'):nameOf.get(g.course)??g.course;
@@ -309,8 +311,10 @@ export function renderExam(data,opts) {
     `<details><summary>명단 보기</summary>${esc(c.members.map(s=>s.no+' '+s.name).join(', '))}</details>`
   ])):`<p class="ex-note">${term}학기에 표시할 과목이 없어요. 다른 학기를 선택하거나 <a href="#/work/upload/enroll">수강신청 결과</a>와 <a href="#/curriculum/plans">이동반 구성</a>을 확인해 주세요.</p>`;
   const roomLine=r=>r.name+', '+(r.rows?r.columns+' × '+r.rows:r.capacity)+(r.location?', '+r.location:'');
-  const noSlots=`<p class="ex-note">${data.stale?'명단이나 일정이 달라졌어요. ':''}아직 고사실을 나누지 않았어요. <a href="#/exam/schedule">시험 시간표</a>를 짠 뒤 ‘다음: 고사실 배정’을 눌러요.</p>`;
-  app.innerHTML=`<section class="ex-work ex-tab-${tab} ${tab==='rooms'?'gyo-full':''}">${workHeader('고사',{status:header[0],action:header[1]})}
+  const noSlots=()=>!students.length?
+    appearance.empty('','수강신청 결과를 먼저 올려 주세요','학생별 응시 과목을 확인한 뒤 고사실을 배정할 수 있어요.','#/work/upload/enroll','수강신청 결과 올리기','upload'):
+    appearance.empty('','아직 고사실을 나누지 않았어요',(data.stale?'명단이나 일정이 달라졌어요. ':'')+'시험 시간표를 확인한 뒤 고사실을 배정해 주세요.','#/exam/schedule','시험 시간표로 이동');
+  app.innerHTML=`<section class="ex-work ex-tab-${tab} ${tab==='rooms'||showGuide?'gyo-full':''} ${showGuide?'ex-no-slots':''}">${workHeader('고사',{status:header[0],action:header[1]})}
     <p role="alert" id="task-error">${esc(warnings.join(' '))}</p>
     <div class="ex-body">
     <div data-tab="period" class="ex-form">
@@ -377,12 +381,12 @@ export function renderExam(data,opts) {
       <h3>고사실</h3><div class="ex-cards" id="ex-board"></div>
       <h3>자습실</h3><div class="ex-cards" id="ex-study"></div>
       ${lists[2].length?'<h3>별도 고사실</h3><div class="ex-cards" id="ex-apart"></div>':''}
-      <div id="ex-detail"></div>`:noSlots}
+      <div id="ex-detail"></div>`:tab==='assign'?noSlots():''}
       <div id="ex-staff-box"></div>
     </div>
     <div data-tab="roster" data-mode="sheet" class="ex-roster">${slots.length?`
       <aside><select id="ex-slot" aria-label="시험 시간"></select><div id="ex-room-list"></div>${button('ex-absent-open','결시생 표시')}${button('print-slot','이 시간 출석부 모두 인쇄')}</aside>
-      <div class="ex-paperbox"><div id="ex-sheet"></div></div>`:noSlots}
+      <div class="ex-paperbox"><div id="ex-sheet"></div></div>`:tab==='roster'?noSlots():''}
     </div>${slots.length?`
     <div data-tab="roster" data-mode="print" class="ex-roster">
       <aside><div class="ex-seg">${[['slot','이 시간'],['day','하루'],['all','기간 전체']].map(([k,l])=>`<button type="button" data-scope="${k}" aria-pressed="false">${l}</button>`).join('')}</div>

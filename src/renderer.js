@@ -700,8 +700,7 @@ async function showCurriculumGroups(notice) {
   if (readFailed(c)) return;
   const s = c.summary;
   if (!s) {
-    app.replaceChildren(el(`<section>${workHeader('편제표')}<div id="groups-empty" class="gyo-panel gyo-note">${appearance.art('upload')}<div><p class="mb-1 font-semibold">${c.entryYear}학년도 입학 편제표가 아직 없어요.</p>
-      <a href="#/curriculum" class="text-[#4c6ef5] hover:underline">과목표에서 시작하기</a></div></div></section>`));
+    app.replaceChildren(el(`<section class="gyo-full">${workHeader('편제표')}${appearance.curriculumEmpty('groups-empty',c.entryYear)}</section>`));
     return;
   }
   const perSem = SEM_NAMES.map((_, i) => s.groups.filter((g) => g.sem === i).length);
@@ -1060,8 +1059,7 @@ async function showCurriculumStandards(notice) {
   const section = (title, html, note = '') => `<div class="mt-6 border-t border-[#e0e0e0] pt-6"><h2 class="mb-1">${title}</h2>${note ? `<p class="mb-3 text-[#707070]">${note}</p>` : ''}${html}</div>`;
   const semHead = (first, last = '합계') => `<thead><tr class="border-b text-left"><th class="py-1">${first}</th>${SEM_NAMES.map((n) => `<th class="px-2 text-center">${n}</th>`).join('')}<th class="px-2 text-center">${last}</th></tr></thead>`;
   const body = !s
-    ? `<div id="standards-empty" class="gyo-panel gyo-note">${appearance.art('upload')}<div><p class="mb-1 font-semibold">${c.entryYear}학년도 입학 편제표가 아직 없어요.</p>
-        <a href="#/curriculum" class="text-[#4c6ef5] hover:underline">과목표에서 시작하기</a></div></div>`
+    ? `${appearance.curriculumEmpty('standards-empty',c.entryYear)}`
     : (() => {
       const st = s.standards;
       const all = [...s.school.map((x) => [x, '학교 지정']), ...s.groups.flatMap((g) => g.subjects.map((x) => [x, g.name]))];
@@ -1091,7 +1089,7 @@ async function showCurriculumStandards(notice) {
       <div class="mt-4 flex items-center gap-3"><button id="standards-save" class="${btn}">저장</button>${notice ? `<span id="standards-saved" class="text-[#2f9e44]">${esc(notice)}</span>` : ''}</div>
     </form>`;
     })();
-  app.replaceChildren(el(`<section>${workHeader('편제표')}${body}</section>`));
+  app.replaceChildren(el(`<section class="${body.includes('gyo-empty-guide')?'gyo-full':''}">${workHeader('편제표')}${body}</section>`));
   document.getElementById('standards-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const val = (id) => document.getElementById(id).value.trim();
@@ -1124,8 +1122,7 @@ async function showCurriculumCheck() {
   const c = await window.gyojeom.getCurriculum(current.filePath);
   if (readFailed(c)) return;
   if (!c.summary) {
-    app.replaceChildren(el(`<section>${workHeader('편제표')}<div id="check-empty" class="gyo-panel gyo-note">${appearance.art('inspect')}<div><p class="mb-1 font-semibold">${c.entryYear}학년도 입학 편제표가 아직 없어요.</p>
-      <a href="#/curriculum" class="text-[#4c6ef5] hover:underline">과목표에서 시작하기</a></div></div></section>`));
+    app.replaceChildren(el(`<section class="gyo-full">${workHeader('편제표')}${appearance.curriculumEmpty('check-empty',c.entryYear)}</section>`));
     return;
   }
   const items = c.check ?? [];
@@ -1201,8 +1198,7 @@ async function showCurriculumView(notice) {
   const s = c.summary;
   const VIEWS = [['vertical', '세로'], ['horizontal', '가로'], ['student', '학생용']];
   const body = !s
-    ? `<div id="view-empty" class="gyo-panel gyo-note">${appearance.art('upload')}<div><p class="mb-1 font-semibold">${c.entryYear}학년도 입학 편제표가 아직 없어요.</p>
-        <a href="#/curriculum" class="text-[#4c6ef5] hover:underline">과목표에서 시작하기</a></div></div>`
+    ? `${appearance.curriculumEmpty('view-empty',c.entryYear)}`
     : `<div class="gyo-panel">
       <div class="no-print mb-4 flex flex-wrap items-center gap-2"><div class="inline-flex shrink-0 gap-1 rounded-lg bg-[#f3f3f3] p-1">${VIEWS.map(([k, n]) =>
         `<button type="button" id="view-${k}-tab" class="rounded-md px-3 py-1 ${curriculumView === k ? 'bg-white font-semibold' : 'text-[#707070]'}">${n}</button>`).join('')}</div>
@@ -1213,7 +1209,7 @@ async function showCurriculumView(notice) {
         <button type="button" id="view-pdf" class="${btn} shrink-0 whitespace-nowrap">PDF로 저장</button></div>
       <div class="cs-intake"><div><b>입학생 3개년 편성표</b><p>교육과정 편제 점검시스템에서 ‘NEIS 엑셀 가져오기’로 불러올 수 있어요.</p></div><button id="export-intake" type="button" class="${btn}">입학생 편성표 저장</button></div>
       ${more.printView(curriculumView, s, { school: sc.school, categories: [...c.options.category, ...c.options.specialCategory] })}</div>`;
-  app.replaceChildren(el(`<section>${workHeader('편제표')}${body}</section>`));
+  app.replaceChildren(el(`<section class="${body.includes('gyo-empty-guide')?'gyo-full':''}">${workHeader('편제표')}${body}</section>`));
   VIEWS.forEach(([k]) => document.getElementById(`view-${k}-tab`)?.addEventListener('click', () => { curriculumView = k; showCurriculumView(); }));
   const save = (id, run) => document.getElementById(id)?.addEventListener('click', async (e) => {
     e.target.disabled = true;

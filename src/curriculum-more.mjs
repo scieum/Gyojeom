@@ -111,7 +111,7 @@ export async function showRules({ app, file, el, workHeader, notice }) {
   if (!types.some(([k]) => k === ruleType)) ruleType = '전체';
   const head = workHeader('편제표', { action: r.rows ? '<button type="button" id="rules-reset" class="cm-btn-ghost">처음 값으로 되돌리기</button>' : '' });
   if (!r.rows) {
-    app.replaceChildren(el(`<section>${head}<div id="rules-empty" class="gyo-panel"><p class="mb-1 font-semibold">${r.entryYear}학년도 입학 편제표가 아직 없어요.</p><a href="#/curriculum" class="text-[#4c6ef5] hover:underline">과목표에서 시작하기</a></div></section>`));
+    app.replaceChildren(el(`<section class="gyo-full">${head}${appearance.curriculumEmpty('rules-empty',r.entryYear)}</section>`));
     return;
   }
   const st = r.standards;

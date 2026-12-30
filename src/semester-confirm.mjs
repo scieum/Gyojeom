@@ -39,6 +39,12 @@ export async function openSemesters({app,file,esc,btn,workHeader,renderSide,conf
       (hours?'<div class="sem-tools"></div>':'')+'<div class="sem-panes">'+(hours?'':d.terms.map(x=>summary(x,esc)).join(''))+'</div>'+
       '<output role="status"></output><footer>'+footer+'</footer></div>';
     root.querySelector('#moving-term')?.remove();
+    if(!d.unclassified.length&&!d.terms.some(x=>x.rows.length)&&!d.sealed&&!d.applied){
+      root.querySelector('.sem-main').outerHTML=hours?
+        appearance.empty('hours-empty','표시할 이동반 과목이 없어요','편제표를 등록하거나 수강신청 결과를 올려 주세요.','#/curriculum','편제표로 이동'):
+        appearance.empty('semester-empty','확인할 편성안이 없어요','수강신청 결과를 올리고 분반 수를 저장해 주세요.','#/work/sections','편성 조건으로 이동');
+      return;
+    }
     if(hours){renderHours(root,d,esc);return}
     for(const a of root.querySelectorAll('[data-open]'))a.onclick=()=>selectMovingTerm(Number(a.dataset.open));
     const b=root.querySelector('#sem-seal');

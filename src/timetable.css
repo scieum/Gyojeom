@@ -290,8 +290,10 @@ button.tt-line.on { background: #edf2ff; }
 #tt-rule-detail .tt-foot .tt-input { min-width: 0; }
 
 /* 짜는 중 카드 (피그마 162:12103) */
-.tt-progress { width: 520px; margin: 32px auto 0; padding: 24px; border: 1px solid #e0e0e0; border-radius: 12px; display: grid; gap: 12px; font-size: 13px; }
-.tt-progress h2 { font-size: 18px; font-weight: 700; }
+.tt-running .gyo-empty { min-height:max-content; padding:12px; }
+.tt-progress { width:min(410px,100%); margin:12px auto; text-align:left; display:grid; gap:8px; font-size:13px; }
+.tt-running .tt-progress li { height:28px; }
+.tt-running .tt-meter,.tt-running .tt-meter i { height:7px; border-radius:4px; }
 .tt-meter { height: 4px; border-radius: 2px; background: #f0f0f0; overflow: hidden; }
 .tt-meter i { display: block; height: 4px; background: #4c6ef5; transition: width .2s; }
 .tt-progress ol { border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden; }

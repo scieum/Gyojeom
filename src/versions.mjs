@@ -48,7 +48,7 @@ export function openVersions({ app, item, esc, btn, btnGhost, workHeader, banner
             <tbody>${rows.map((v) => `<tr data-id="${v.id}" aria-selected="${v.id === pick}" class="h-[52px] cursor-pointer border-b ${v.id === pick ? 'bg-[#edf2ff]' : 'hover:bg-[#f7f7f7]'}">
               <td class="pl-4"><span class="${v.named ? 'text-[16px] font-bold' : 'text-[13.3px]'}">${esc(v.name)}</span>${v.current ? '<span class="ml-2 rounded-md bg-[#f3f3f3] px-2 py-[5px] text-[13px]">지금</span>' : ''}</td>
               <td class="pl-2 text-[13.3px] text-[#707070]">${esc(v.stage)}</td><td class="pl-2 text-[14px] text-[#707070]">${time(v.at)}</td></tr>`).join('')}</tbody></table>`
-          : '<p id="versions-empty" class="p-4 text-[#707070]">아직 버전이 없어요. 작업을 고치면 그때 상태가 첫 버전으로 남아요.</p>'}
+          : appearance.empty('versions-empty','아직 버전이 없어요','작업을 고치면 그때 상태가 첫 버전으로 남아요.','version-save','이름 붙여 저장')}
         </div>
         <aside id="version-diff" class="flex w-[280px] shrink-0 flex-col border-l border-[#e0e0e0] px-4 pt-4 pb-4" ${rows.length ? '' : 'hidden'}></aside>
       </div>`;

@@ -84,5 +84,20 @@ const appearance = (() => {
       <p>${conflict ? '물리학 1반과 화학 1반은 모두 A타임이에요. B타임이 비고 화학 2반에 자리가 있다면 두 과목을 모두 들을 수 있어요.' : '같은 시간 묶음의 수업은 동시에 열려요. 물리학과 화학을 고른 학생은 A타임에 물리학, B타임에 화학을 들어요.'}</p>
     </figure>`;
   }
-  return { header, picker, bind, art, sheet, schedule };
+  // Empty pages share a centered illustration. Keep inline table and search messages small.
+  function empty(id,title,description,href,label,pose='inspect'){
+    const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+    const action=href.startsWith('#/')?'<a href="'+escape(href)+'">'+escape(label)+'</a>':
+      '<button type="button" data-empty-action="'+escape(href)+'">'+escape(label)+'</button>';
+    return '<div '+(id?'id="'+escape(id)+'"':'')+' class="gyo-empty gyo-empty-guide">'+art(pose,120)+
+      '<h2>'+escape(title)+'</h2><p>'+escape(description)+'</p><div class="gyo-empty-act">'+action+'</div></div>';
+  }
+  function curriculumEmpty(id,year){
+    return empty(id,year+'학년도 입학 편제표가 아직 없어요','과목표에서 편제표를 불러오거나 직접 작성해 주세요.','#/curriculum','과목표에서 시작하기','upload');
+  }
+  document.addEventListener('click',e=>{
+    const target=e.target.closest('.gyo-empty-guide [data-empty-action]')?.dataset.emptyAction;
+    if(target==='tt-solve'||target==='version-save')document.getElementById(target)?.click();
+  });
+  return { header, picker, bind, art, sheet, schedule, empty, curriculumEmpty };
 })();

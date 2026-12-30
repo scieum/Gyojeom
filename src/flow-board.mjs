@@ -45,7 +45,7 @@ export async function openBoard({app,file,term,esc,btn,workHeader,renderSide,con
     remember();
     const disabled=d.confirmed||!!pending||(!review&&d.sealed);
     const action=review?'<button id="flow-apply" class="'+btn+'" '+(!d.sealed||d.blockers.length||disabled?'disabled':'')+'>최종 반영</button>':
-      '<button class="'+btn+'" id="flow-run" '+(disabled||!d.sections.length?'disabled':'')+'>자동 편성</button>';
+      '<button class="'+btn+'" id="flow-run" '+(disabled||!d.sections.length||!d.group.length?'disabled':'')+'>자동 편성</button>';
     shell.innerHTML=workHeader('이동반 편성',{data:{assign:{sections:d.sections}},action})+
       '<div class="flow"><div class="flow-tools"><strong>'+ (review?'전체 학기':term==='all'?'전체 학기':term+'학기')+' · 학생 '+d.students.length+'명</strong>'+
       '<button data-missing class="'+(d.score.missing?'flow-bad':'')+'">'+(d.score.missing==null?'배정 전':'미배정 '+d.score.missing+'명')+'</button>'+
@@ -56,9 +56,15 @@ export async function openBoard({app,file,term,esc,btn,workHeader,renderSide,con
     if(review)$('#moving-term')?.remove();
     $('output').textContent=notice||(d.stale?'조건이 바뀌어 이전 모의안을 사용할 수 없어요. 다시 편성해 주세요.':d.confirmed?'확정된 작업입니다.':d.issues.join(' · '));
     const root=$('.flow-content');
+    if((review&&!d.valid)||(!review&&(!d.sections.length||!d.group.length))){
+      const guide=review?reviewBody(d,esc):d.students.length?
+        appearance.empty('flow-empty','먼저 분반 수를 저장해 주세요','편성 조건에서 과목별 분반 수를 저장하면 작업표에서 자동 편성을 시작할 수 있어요.','#/work/sections','편성 조건으로 이동'):
+        appearance.empty('flow-empty','수강신청 결과를 먼저 올려 주세요','학생별 신청 과목을 불러오면 분반 수를 정하고 편성을 시작할 수 있어요.','#/work/upload/enroll','수강신청 결과 올리기','upload');
+      $('.flow').replaceWith(document.createRange().createContextualFragment(guide));
+      return;
+    }
     if(review){root.innerHTML=reviewBody(d,esc);return}
     if(pending&&!edit){root.innerHTML=compare(d,pending.plans,esc);return}
-    if(!d.sections.length||!d.group.length){root.innerHTML='<h2>먼저 분반 수를 저장해 주세요.</h2><a href="#/work/sections">편성 조건으로 이동</a>';return}
     const slot=ui.group+'-'+ui.view;
     root.innerHTML='<div class="flow-tools">'+['시간 배치','학생별 배정','과목별 인원'].map((v,i)=>'<button data-view="'+i+'" aria-pressed="'+(ui.view===i)+'">'+v+'</button>').join('')+
       '<select aria-label="선택 묶음" id="flow-group">'+d.group.map((g,i)=>'<option value="'+i+'" '+(ui.group===i?'selected':'')+'>'+esc(g.group)+'</option>').join('')+'</select>'+

@@ -78,7 +78,9 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
     // 시안: 시간표를 짠 뒤에는 '다시 만들기'(흰 버튼)
     const action = `<select id="tt-term" class="tt-select" aria-label="학기">${[1, 2].map((t) => `<option value="${t}" ${t === state.term ? 'selected' : ''}>${v.year}학년도 ${t}학기</option>`).join('')}</select>
       <button type="button" id="tt-solve" class="${v.result || state.solving ? btnGhost : btn}">${state.solving ? '멈추기' : v.result ? '다시 만들기' : '시간표 만들기'}</button>`;
-    const body = state.solving ? `<div class="tt-main">${progressCard(state.solving)}</div>` : extra ? '<div class="tt-main"></div>' : hash === '#/timetable/teachers' ? teachersTab() : hash === '#/timetable/rules' ? rulesTab()
+    const body = state.solving ? `<div class="tt-main tt-running"><div class="gyo-empty">${appearance.art('inspect',120)}
+      <h2>시간표를 짜고 있어요</h2><p>조건을 확인하고 수업을 배치해요. 다른 메뉴를 봐도 계속 진행됩니다.</p>
+      ${progressCard(state.solving)}<button type="button" class="${btn}" id="tt-stop-center">멈추기</button></div></div>` : extra ? '<div class="tt-main"></div>' : hash === '#/timetable/teachers' ? teachersTab() : hash === '#/timetable/rules' ? rulesTab()
       : hash === '#/timetable/classes' ? gridTab('class') : hash === '#/timetable/teacher' ? gridTab('teacher') : subjectsTab();
     // 내보내기는 시안처럼 탭 없이 '← 시간표 | 시간표 내보내기' 제목 줄
     const header = hash === '#/timetable/export' ? `<div class="gyo-title"><a href="#/timetable/classes" class="tt-soft">← 시간표</a><h1>시간표 내보내기</h1></div>` : workHeader('시간표', { action });
@@ -86,6 +88,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
       <div id="tt-error" class="tt-error" role="alert" hidden></div><div class="tt-body">${body}</div></section>`;
     if ($('tt-term')) $('tt-term').onchange = async (e) => { state.term = Number(e.target.value); if (await call('get')) draw(); };
     if ($('tt-solve')) $('tt-solve').onclick = solve;
+    if ($('tt-stop-center')) $('tt-stop-center').onclick=()=>$('tt-solve').click();
     bind();
     const target=$('tt-allocation');
     if(target){
@@ -102,8 +105,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
     const blocks = v.lessons.filter((l) => l.groups.length > 1).length, rooms = Object.keys(v.data.rooms).length;
     const steps = [`교사 ${v.data.teachers.length}명 · 시수 읽기`, `선택 그룹 ${blocks}개를 같은 시간으로 묶기`, rooms ? `특별실 ${rooms}곳 맞추기` : '반 수업 놓기', '교사 겹침 확인', '원하지 않는 시간 맞추기'];
     const pct = !p.total ? 0 : p.stage < 4 ? Math.round((90 * p.done) / p.total) : Math.min(99, 90 + Math.round(10 * (p.t ?? 0)));
-    return `<div class="tt-progress" id="tt-progress" role="status"><h2>시간표를 짜고 있어요</h2>
-      <p class="tt-sub">보통 10초 안에 끝나요. 다른 메뉴를 봐도 계속 짜요.</p>
+    return `<div class="tt-progress" id="tt-progress" role="status">
       <div class="tt-meter"><i style="width:${pct}%"></i></div>
       <div class="tt-row"><span class="tt-grow">수업 ${p.done}칸 / ${p.total}칸</span><b>${pct}%</b></div>
       <ol>${steps.map((x, i) => `<li class="${i < p.stage ? 'done' : i === p.stage ? 'now' : ''}"><span class="tt-grow">${esc(x)}</span>${i < p.stage ? '끝' : i === p.stage ? '하는 중' : '기다리는 중'}</li>`).join('')}</ol></div>`;
@@ -113,7 +115,12 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
       const p = await window.gyojeom.timetableTask(path, 'progress');
       if (!state.solving || location.hash !== hash || !$('tt-progress')) return;
       if (!p.running && !mine) { state.solving = null; if (await call('get')) draw(); return; }
-      if (p.running && $('tt-progress')) { state.solving = p; $('tt-progress').outerHTML = progressCard(p); }
+      if (p.running && $('tt-progress')) {
+        state.solving = p;
+        const next=document.createElement('template');
+        next.innerHTML=progressCard(p);
+        $('tt-progress').replaceChildren(...next.content.firstElementChild.childNodes);
+      }
       await sleep(150);
     }
   }
@@ -154,7 +161,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
   function remain(s) { return count(s) - Object.values(takes()[s.key] ?? {}).reduce((a, b) => a + b, 0); }
   function ownLessons(cls, id) { return v.lessons.filter((l) => l.groups.length === 1 && l.groups[0] === cls && l.teachers.includes(id)); }
   function subjectsTab() {
-    if (!v.subjects.length) return `<div class="tt-main"><p class="tt-sub">시간표에 넣을 과목이 없어요. 편제표를 넣고, 학년마다 분반을 먼저 만들어 주세요.</p>${problems(v.problems)}</div>`;
+    if (!v.subjects.length) return `<div class="tt-main">${appearance.empty('tt-subjects-empty','시간표에 넣을 과목이 없어요','편제표를 넣고 학년마다 분반을 먼저 만들어 주세요.','#/curriculum','편제표로 이동')}${problems(v.problems)}</div>`;
     const found = [...new Set(v.subjects.map(catOf))];
     const cats = [...CATS.filter((c) => found.includes(c)), ...found.filter((c) => !CATS.includes(c))];
     if (!['담임', '전체','반별 시수','최종 자료집'].includes(state.pick) && !cats.includes(state.pick)) state.pick = '담임';
@@ -259,7 +266,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
   // ---------- 교사·시수 + 교사 조건 (S69) ----------
   function teachersTab() {
     const all = v.data.teachers;
-    if (!all.length) return `<div class="tt-main"><p class="tt-sub">교사가 아직 없어요. '교과 담당' 탭에서 교과마다 교사를 더해 주세요.</p></div>`;
+    if (!all.length) return `<div class="tt-main">${appearance.empty('tt-teachers-empty','교사가 아직 없어요','교과 담당에서 교과마다 교사를 더해 주세요.','#/timetable','교과 담당으로 이동')}</div>`;
     if (!teacher(state.teacher)) state.teacher = all[0].id;
     const over = all.filter((t) => loadOf(t.id).over > 0), none = all.filter((t) => !lessonsOf(t.id).length);
     const shown = state.filter === 'over' ? over : state.filter === 'none' ? none : all;
@@ -412,7 +419,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
     // 학급은 고르기 칸 + 앞·뒤 버튼, 교사는 시안처럼 왼쪽 명단(이름 · 주 시수)
     const pick = !list.length || kind === 'teacher' ? '' : `<select id="tt-pick" class="tt-select" aria-label="학급">${list.map((x) => `<option value="${esc(x)}" ${x === state[key] ? 'selected' : ''}>${esc(label(x))}</option>`).join('')}</select>
       <button type="button" class="tt-soft tt-step" data-step="-1" aria-label="앞 반">‹</button><button type="button" class="tt-soft tt-step" data-step="1" aria-label="다음 반">›</button>`;
-    const side = kind !== 'teacher' ? '' : `<nav class="tt-side tt-students" aria-label="교사"><input id="tt-who-find" class="tt-input" placeholder="교사 찾기" aria-label="교사 찾기">
+    const side = kind !== 'teacher'||!list.length ? '' : `<nav class="tt-side tt-students" aria-label="교사"><input id="tt-who-find" class="tt-input" placeholder="교사 찾기" aria-label="교사 찾기">
       <div>${list.map((x) => `<button type="button" class="tt-item ${x === state.who ? 'on' : ''}" data-who="${esc(x)}">${esc(label(x))}<span class="n tt-sub">${loadOf(x).total ?? loadOf(x).hours}</span></button>`).join('')}</div></nav>`;
     const who = kind === 'teacher' && state.who ? teacher(state.who) : null;
     const title = who ? `<div><h2>${esc(who.name)}</h2><p class="tt-sub">주 ${loadOf(who.id).total ?? loadOf(who.id).hours}시간${who.avoid?.length ? ` · 원하지 않는 시간 ${who.avoid.length}칸` : ''}</p></div>` : '';
@@ -425,7 +432,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
       </div>`;
     const exportBtn = `<a href="#/timetable/print${kind === 'teacher' ? '/teacher' : ''}" id="tt-print" class="${btnGhost}">인쇄</a><a href="#/timetable/export" id="tt-to-export" class="${btnGhost}">내보내기</a>` +
       (kind === 'teacher' ? `<button type="button" id="tt-export" class="${btnGhost}">교사 시간표 엑셀 저장</button>` : '');
-    if (!r) return `${side}<div class="tt-main"><div class="tt-top">${pick}${title}<span class="tt-grow"></span></div>${tools(exportBtn)}<p class="tt-sub" id="tt-empty">위의 '시간표 만들기'를 누르면 조건을 지키며 시간표를 짜요.</p></div>`;
+    if (!r) return `${side}<div class="tt-main"><div class="tt-top">${pick}${title}<span class="tt-grow"></span></div>${tools(exportBtn)}${appearance.empty('tt-empty','아직 시간표를 만들지 않았어요','과목과 교사, 조건을 확인한 뒤 시간표를 만들어 주세요.','tt-solve','시간표 만들기')}</div>`;
     if (kind === 'class' && state.issues && issuesOf(r).length) return issuesView(r);
     const byId = new Map(v.lessons.map((l) => [l.id, l]));
     const P = Math.max(...v.periods);

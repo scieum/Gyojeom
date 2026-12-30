@@ -126,6 +126,6 @@ export async function openIncoming({app,file,esc,btn,btnGhost,workHeader,confirm
     data=await call('get');if(!active())return;
     const s=data.students.find(x=>x.no===focusNo)||students()[0];focusNo=null;
     if(s)await select(s);
-    else app.innerHTML='<section>'+workHeader('학생 자료')+'<div class="gyo-panel"><a href="#/work/upload/enroll">수강신청 결과를 올려 학생 명단을 먼저 등록하세요.</a></div></section>';
+    else app.innerHTML='<section class="gyo-full">'+workHeader('학생 자료')+appearance.empty('incoming-empty','학생 명단을 먼저 등록해 주세요','수강신청 결과를 올리면 학생을 선택해 전적교 이수학점을 입력할 수 있어요.','#/work/upload/enroll','수강신청 결과 올리기','upload')+'</section>';
   }catch(err){if(active())app.textContent=err.message}
 }

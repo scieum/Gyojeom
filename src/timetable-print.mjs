@@ -111,7 +111,7 @@ export async function drawPrint({ app, path, esc, btn, btnGhost, v, state, hash 
       <button type="button" id="tt-pdf" class="${btn}" ${pages.length ? '' : 'disabled'}>PDF로 저장</button></div>
     <div class="tt-print-bar no-print">${pick}<span class="tt-grow"></span><span class="tt-sub">${size} 가로 · ${pages.length}장</span></div>
     <p id="tt-print-status" class="tt-sub no-print" role="status"></p>
-    <div class="tt-pages" id="tt-pages">${pages.length ? pages.join('') : '<p class="tt-sub no-print">먼저 \'시간표 만들기\'로 시간표를 짜 주세요.</p>'}</div></section>`;
+    <div class="tt-pages" id="tt-pages">${pages.length ? pages.join('') : appearance.empty('tt-print-empty','인쇄할 시간표가 없어요','시간표를 만든 뒤 인쇄할 대상을 선택해 주세요.','#/timetable/classes','시간표로 이동')}</div></section>`;
   const redraw = () => drawPrint({ app, path, esc, btn, btnGhost, v, state, hash });
   document.getElementById('tt-print-pick')?.addEventListener('change', (e) => { state[key] = e.target.value; redraw(); });
   document.getElementById('tt-print-sort')?.addEventListener('change', (e) => { state.printSort = e.target.value; redraw(); });

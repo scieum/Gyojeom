@@ -88,6 +88,15 @@
   .gyo-empty > :nth-child(4) { animation-delay:.14s }
 }
 @keyframes gyo-rise { from { opacity:0; transform:translateY(6px) } }
+.gyo-empty.gyo-empty-guide { min-height:min(310px,75vh); box-sizing:border-box; word-break:keep-all; overflow-wrap:anywhere }
+.gyo-empty.gyo-empty-guide h2 { font-size:17px; line-height:1.5 }
+.gyo-empty.gyo-empty-guide p { margin:0; max-width:510px; line-height:1.6 }
+.gyo-empty.gyo-empty-guide .gyo-empty-act > :is(a,button) { display:inline-flex; align-items:center; justify-content:center; min-height:37px; padding:7px 17px; background:#4c6ef5; border-radius:8px; color:white; font-size:14px; font-weight:600; text-decoration:none; cursor:pointer }
+.gyo-empty.gyo-empty-guide .gyo-empty-act > :is(a,button):hover { background:#3859df }
+.tt-pages:has(> .gyo-empty-guide), [data-tab]:has(> .gyo-empty-guide):not([hidden]), #app div:has(> #versions-empty) { display:flex; flex-direction:column; flex:1 }
+.ex-no-slots .ex-body { display:flex; flex-direction:column; flex:1; min-height:0; overflow:auto }
+.ex-no-slots .ex-body .ex-more { display:none }
+.ex-no-slots .ex-body [data-tab]:has(> .gyo-empty-guide) { height:auto; margin:0; border:0; display:flex; flex-direction:column }
 #side a[draggable=true] { cursor:grab; }
 #side a[draggable=true]:hover::after { content:'⋮⋮'; margin-left:auto; color:#868e96; font-size:11px; }
 #side .nav-before { box-shadow: inset 0 2px #4263eb; }

@@ -45,7 +45,7 @@ export async function mount({ app, path, esc, btn, btnGhost, v, state, hash, ref
   const $ = (id) => document.getElementById(id);
   const grid = (cells, cellHtml) => `<table class="tt-grid" id="tt-grid"><thead><tr><th></th>${[...DAYS].map((d) => `<th>${d}</th>`).join('')}</tr></thead><tbody>
     ${cells.map((row, p) => `<tr><th>${p + 1}</th>${row.map((c, d) => (p >= v.periods[d] ? '<td class="tt-fixed"></td>' : cellHtml(c, d, p))).join('')}</tr>`).join('')}</tbody></table>`;
-  const noResult = `<div class="tt-main"><p class="tt-sub">위의 '시간표 만들기'를 누르면 조건을 지키며 시간표를 짜요.</p></div>`;
+  const noResult = appearance.empty('tt-empty','아직 시간표를 만들지 않았어요','과목과 교사, 조건을 확인한 뒤 시간표를 만들어 주세요.','tt-solve','시간표 만들기');
 
   if (hash === '#/timetable/student') {
     const list = await loadStudents(path, v.term);
@@ -85,7 +85,7 @@ export async function mount({ app, path, esc, btn, btnGhost, v, state, hash, ref
 
   if (hash === '#/timetable/rooms') {
     const rooms = Object.entries(v.data.rooms);
-    if (!rooms.length) { box.innerHTML = `<div class="tt-main"><p class="tt-sub">특별실이 없어요. '조건' 탭에서 특별실과 쓰는 과목을 넣어 주세요.</p></div>`; return; }
+    if (!rooms.length) { box.innerHTML = `<div class="tt-main">${appearance.empty('tt-rooms-empty','등록된 특별실이 없어요','조건에서 특별실과 사용하는 과목을 등록해 주세요.','#/timetable/rules','조건으로 이동')}</div>`; return; }
     if (!rooms.some(([n]) => n === state.room)) state.room = rooms[0][0];
     const cap = v.data.rooms[state.room];
     const byId = new Map(v.lessons.map((l) => [l.id, l]));
