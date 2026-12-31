@@ -51,8 +51,8 @@ try {
   await page.click('#assign');
   await page.waitForSelector('#pc-cards button');
   await page.click('#pc-cards button');
-  await page.evaluate(()=>{window.confirm=()=>true});
   await page.click('#pc-apply');
+  await page.click('dialog.ask .ask-primary'); // 적용할까요? 교점 화면 안 알림창 (src/ask.js)
   await page.waitForSelector('#pm-board');
   await snap('rooms');
   await page.click('#nav-exam');
