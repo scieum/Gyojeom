@@ -1,4 +1,4 @@
 {
-  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.8.3\",\"bytes\":120725236,\"sha256\":\"ef55b469fcf559abd3db38ab961a2c2dae3ee73d0902ebecc09a5876b9989031\",\"notes\":\"이동반 편성: 편성 작업표를 시간 묶음으로 합쳐 자동 편성부터 배정 확정까지 한 화면에서 해요\\n학생별 배정 칸에 듣는 타임(A·B·C)을 보여 주고, 분반별 추가 허용은 편성 조건에서 넣어요\\n표 머리의 용어에 마우스를 올리면 뜻을 바로 위에 보여 줘요\\n진급반 반 배정을 엑셀로 저장해요\"}",
-  "signature": "MLS/qZXBjHj6Ea3uJoD3btUu//d6kozaZrC+0Ztq4fPTpryjyjUQJKH5rAPGweYy+QSDdkTXnsUnMn0hcLEjCA=="
+  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.9.0\",\"bytes\":120780455,\"sha256\":\"ae72b22d1850a701ec8d5a87c5e81a652dd192719558ff9bd58a0324c29c3e78\",\"notes\":\"이동반 강의실: 시간표를 만들면 분반마다 학급 교실을 정하고 같은 과목은 다른 교실에 둬요\\n이동반 강의실표 엑셀에 학년마다 타임×반 표(선택교과 수업 운영 계획)를 담아요\\n시간 묶음에서 횟수 지정, 분반별 추가 허용, 이동반 작업표를 바로 써요\\n편제표 학년도 보기 엑셀·PDF, 진급자료 신학번 5·4자리, 교과서 없는 과목 표시\"}",
+  "signature": "26h2o/zR4kcnGLlNH9APkyy5cIhdahTdwtZ0GlctvDJLnB2plc3PbPTFJqWX1PQYuSXRicqxBjnJF+Mi4GrmDA=="
 }
