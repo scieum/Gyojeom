@@ -88,3 +88,20 @@ test('분반을 아직 안 만든 학년은 편제표 선택 과목을 개설반
   assert.ok(!built.problems.some((p) => p.includes('세계사')), built.problems.join(' / '));
   assert.ok(!built.input.lessons.some((l) => l.name.includes('세계사'))); // 분반이 생기기 전에는 수업을 만들지 않는다
 });
+
+test('이동반 강의실: 같은 시간·같은 과목 분반은 다른 교실, 피할 수 없으면 경고', () => {
+  const { classrooms } = require('../lib/timetable-blocks');
+  const grade = (classes, blocks) => ({ grade: 3, classes,
+    subjects: [{ fixed: false, sections: ['3:s1', '3:s2'], labels: { '3:s1': '독서와 작문 1반 (A)', '3:s2': '독서와 작문 2반 (B)' } },
+      { fixed: false, sections: ['3:s3'], labels: { '3:s3': '경제 1반 (A)' } }], blocks });
+  const ok = classrooms([grade(['3-1', '3-2', '3-3'], [{ name: '3학년 A타임', parts: [['3:s1', '3:s3']] }, { name: '3학년 B타임', parts: [['3:s2']] }])]);
+  assert.deepEqual(ok.warnings, []);
+  assert.notEqual(ok.room.get('3:s1'), ok.room.get('3:s2')); // 같은 과목은 다른 교실
+  assert.notEqual(ok.room.get('3:s1'), ok.room.get('3:s3')); // 같은 시간은 다른 교실
+  const one = classrooms([grade(['3-1'], [{ name: '3학년 A타임', parts: [['3:s1']] }, { name: '3학년 B타임', parts: [['3:s2']] }])]);
+  assert.equal(one.room.get('3:s1'), '3-1');
+  assert.equal(one.room.get('3:s2'), '3-1');
+  assert.match(one.warnings[0], /독서와 작문 \d반이\(가\) 독서와 작문 \d반과\(와\) 같은 강의실\(3-1\)을 써요/);
+  const full = classrooms([grade(['3-1'], [{ name: '3학년 A타임', parts: [['3:s1', '3:s3']] }])]);
+  assert.match(full.warnings[0], /3학년 A타임에 분반이 교실\(1개\)보다 많아 .+의 강의실을 정하지 못했어요/);
+});

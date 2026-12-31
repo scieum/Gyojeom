@@ -460,7 +460,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
       const locked=v.locks.some(x=>x.lesson===ls[0].id&&x.day===d&&p>=x.period&&p<x.period+x.len);
       const mobile = ls.some((l) => l.sections || l.groups.length > 1);
       const description=ls.flatMap(l=>(l.sections||[]).filter(x=>kind==='class'||x.teacher===state.who)
-        .map(x=>x.name+' · '+(teacher(x.teacher)?.name||'교사 미지정'))).join('\n');
+        .map(x=>x.name+' · '+(teacher(x.teacher)?.name||'교사 미지정')+(x.room?' · 강의실 '+x.room:''))).join('\n'); // 이동반 강의실 (피그마 644:25416)
       const code=ls[0].name.match(/^\d+학년 ([A-Z])타임$/)?.[1];
       const text = ls.map((l) => {
         const second = kind === 'class' ? l.teachers.map((id) => teacher(id)?.name ?? '').join(', ') : l.groups.length === 1 ? l.groups[0] : `${l.groups[0].split('-')[0]}학년 이동반`;

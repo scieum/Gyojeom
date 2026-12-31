@@ -1,0 +1,7 @@
+{
+  "url": "https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/Gyojeom?node-id=644-25263",
+  "before": {
+    "src/timetable-extra.mjs": "b4c499e1802fd80b126ef271ced9a7c97d6b79b6",
+    "src/timetable.mjs": "8a294406168b50656dd4b64945dfec2ae8d8e5a9"
+  }
+}

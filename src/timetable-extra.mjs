@@ -165,10 +165,13 @@ export async function mount({ app, path, esc, btn, btnGhost, v, state, hash, ref
         ${row('tt-x-teacher', '교사 시간표', `엑셀 · ${v.data.teachers.length}명 · 교사별 시수표 + 전체 교사 한 장 + 교사마다 시트`, '저장')}
         ${row('tt-x-student', '학생별 시간표', 'PDF · 학생마다 1장 · 이동반 분반 포함', '미리보기')}
         ${row('tt-x-room', '특별실 시간표', `엑셀 · ${Object.keys(v.data.rooms).join('·') || '특별실 없음'}`, '저장')}
-      </div><p id="tt-x-status" class="tt-sub" role="status"></p></div>`;
+        ${row('tt-x-moving', '이동반 강의실표', '엑셀 · 학년마다 타임×반 표 + 분반·교사·시간·강의실 목록 · 나이스 입력용', '저장')}
+      </div>${v.roomWarnings?.length ? `<div class="tt-warn" id="tt-room-warn"><b>이동반 강의실 확인</b>${v.roomWarnings.map((m) => `<p>${esc(m)}</p>`).join('')}</div>` : ''}
+      <p id="tt-x-status" class="tt-sub" role="status"></p></div>`; // 이동반 강의실 (피그마 644:25263)
     const status = (res) => { if (res && !res.canceled) $('tt-x-status').textContent = res.error ?? `저장했어요: ${res.saved}`; };
     $('tt-x-class').onclick = async () => status(await window.gyojeom.timetableExtra(path, 'book', { term: v.term, kind: 'class' }));
     $('tt-x-room').onclick = async () => status(await window.gyojeom.timetableExtra(path, 'book', { term: v.term, kind: 'room' }));
+    $('tt-x-moving').onclick = async () => status(await window.gyojeom.timetableExtra(path, 'book', { term: v.term, kind: 'moving' }));
     $('tt-x-teacher').onclick = async () => status(await window.gyojeom.timetableTask(path, 'export', { term: v.term }));
     $('tt-x-student').onclick = () => { location.hash = '#/timetable/print/student'; };
     return;

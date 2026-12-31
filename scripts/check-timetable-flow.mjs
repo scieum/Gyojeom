@@ -117,6 +117,30 @@ try {
     assert.equal(fs.readFileSync(dest).subarray(0,2).toString(),ext==='pdf'?'%P':'PK');
   }
   ok('6: 학생 개인 PDF와 전체 시간표 엑셀');
+  // 이동반 강의실표 (피그마 644:25263): 분반마다 학급 교실, 같은 타임 한 교실엔 한 분반, 같은 과목 분반끼리는 다른 교실
+  await go(page, '#/timetable/export');
+  await page.locator('#tt-x-moving').waitFor();
+  const movingFile = path.join(tmp, 'moving-rooms.xlsx');
+  await ctx.app.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ filePath, canceled: false }); }, movingFile);
+  await page.click('#tt-x-moving');
+  await page.locator('#tt-x-status', { hasText: '저장했어요' }).waitFor();
+  const roomBook = new (require('exceljs').Workbook)();
+  await roomBook.xlsx.readFile(movingFile);
+  const roomRows = roomBook.getWorksheet('이동반 강의실').getSheetValues().slice(2).map((r) => r.slice(1));
+  assert.ok(roomRows.length >= 24, `분반 ${roomRows.length}줄`);
+  assert.ok(roomRows.every((r) => /^\d-\d+$/.test(r[4])), '분반마다 학급 교실');
+  const seen = new Set();
+  for (const [block, , name, , room] of roomRows) {
+    const subject = name.replace(/ \d+반$/, '');
+    for (const key of [block + '|' + room, subject + '|' + room]) { assert.ok(!seen.has(key) || roomBook.getWorksheet('확인할 것'), '겹침: ' + key); seen.add(key); }
+  }
+  // 학년마다 '타임 × 반' 표 (피그마 647:25370): 칸 과목 수 = 분반 수
+  const grids = roomBook.worksheets.filter((w) => w.name.endsWith('타임×반'));
+  assert.ok(grids.length, '타임×반 시트');
+  assert.equal(grids[0].getRow(2).getCell(2).value, '1반');
+  const filled = grids.reduce((n, w) => n + w.getSheetValues().slice(3).reduce((m, r) => m + r.slice(2).filter(Boolean).reduce((k, v) => k + String(v).split(' / ').length, 0), 0), 0);
+  assert.ok(filled >= roomRows.length / 2 && filled <= roomRows.length, `표 칸 ${filled} · 분반 ${roomRows.length}`);
+  ok(`6-1: 이동반 강의실표 ${roomRows.length}줄 — 같은 타임·같은 과목은 다른 교실${roomBook.getWorksheet('확인할 것') ? ' (확인할 것 시트 있음)' : ''}`);
 
   // 7: 2학기 시간표와 1·2학기 고사까지 있는 학생을 운영 관리에서 조회하고 개인 자료 PDF로 저장 (roadmap v0.8.0 남은 확인)
   const two = tf.gather(dir, 2027, 2, [8, 8, 8]);

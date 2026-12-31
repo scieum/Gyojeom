@@ -115,3 +115,11 @@
 - 검사: 실제 편성이 필요한 검사는 `placeReal`(scripts/check-helpers.mjs)로 실제 편성을 놓는다. `check-s5`를 새 구조(추가 허용 저장, 모의안에만 저장, A·B·C)로 다시 쓰고, 예전 손으로 놓기 화면 검사 `check-s17`은 지웠다.
 - 용어 설명 창 ([시안](https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/Gyojeom?node-id=627-24790)): `data-tip`이 있는 글자에 마우스를 올리거나 Tab으로 가면 바로 위에 작은 창(`src/term-tip.js`). 과목별 인원(신청·배정·미배정·인원 차이)과 편성안 비교 표 머리에 붙였다. 다른 화면 용어는 필요할 때 `data-tip`만 더하면 된다.
 - 검사 결과: 단위 테스트 333개 통과. check-flow·s5·s6·s16·s55·s85·mixed·mobile·empty-guides·timetable-flow·character·assignment-grid·s7·s8·s9·s11·s13·s14·s29·later·operations·versions 통과. check-interactions(진급반 자료 링크 기다리다 시간 초과)와 check-s15(인원표 제목 형식)는 이 변경 전 버전에서도 같은 이유로 실패해 그대로 두었다.
+
+### 2026-12-31 시간 묶음 조작 줄 · 이동반 강의실 · 미출시(v0.9.0 예정)
+
+- 시간 묶음 화면에 횟수 지정(기본 30회), 분반별 추가 허용(저장하면 모의안을 다시 편성), 제목 줄 이동반 작업표(새 창)를 바로 둔다 (사용자 2026-12-31, [시안](https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/Gyojeom?node-id=622-24785)). 편성 방식(빠른·추천·정밀) 드롭다운은 횟수 지정으로 바꿨다. 편성 조건에 잠깐 옮겼던 추가 허용 칸은 되돌렸다.
+- 편성 조건 맨 위 줄: 실행 취소 묶음 + 고친 과목(이름 · 예상 반 인원 · 여유/부족 표시 · 고칠 방법) ([시안](https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/Gyojeom?node-id=639-25202)).
+- 이동반 강의실 ([시안](https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/Gyojeom?node-id=644-25263)): 시간표를 만들 때 분반마다 그 학년 학급 교실 하나를 정한다(`classrooms`, lib/timetable-blocks.js). 같은 시간 한 교실엔 한 분반, 같은 과목 분반끼리는 다른 교실(나이스 입력 때 같은 과목 분반이 한 학급에 붙으면 어렵다는 현장 조언). 피할 수 없으면 내보내기 화면에 '이동반 강의실 확인'. 시간표 칸 설명에 강의실, 내보내기에 이동반 강의실표 엑셀(학년마다 타임×반 표 = 선택교과 수업 운영 계획 모양, 분반·교사·시간·강의실 목록). 강의실은 시간표 계산 입력(inputKey)에 넣지 않아 이미 만든 시간표가 '다시 만들기'가 되지 않는다.
+- 남은 일: 고정반(그 반 학생이 많이 듣는 과목을 그 반 교실에 두고 노랗게 표시), 특별실을 강의실 후보에 넣기.
+- 검사: 단위 테스트 334개, check-timetable-flow(6-1 강의실표·타임×반 표), check-s5·flow·contact·timetable·mobile 통과. check-empty-guides는 한 번 시간 초과 후 두 번 연속 통과(간헐).
