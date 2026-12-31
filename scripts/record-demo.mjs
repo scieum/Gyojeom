@@ -33,7 +33,6 @@ async function clip(name,act) {
   await wait(450);
   const folder=path.join(tmp,name);
   fs.mkdirSync(folder);
-  await page.screenshot({path:path.join(out,name+'.png')});
   let active=true, count=0;
   const capture=(async()=>{
     const start=Date.now();
@@ -45,6 +44,10 @@ async function clip(name,act) {
   })();
   try {await wait(900);await act();await wait(1900);}
   finally {active=false;}
+  // 대표 사진은 결과가 보이는 끝 화면, 영상용 화살표는 빼고
+  await page.evaluate(()=>{document.getElementById('demo-cursor').style.visibility='hidden'});
+  await page.screenshot({path:path.join(out,name+'.png')});
+  await page.evaluate(()=>{document.getElementById('demo-cursor').style.visibility=''});
   const fps=await capture;
   const result=spawnSync('ffmpeg',['-loglevel','error','-y','-framerate',String(fps),'-i',path.join(folder,'%04d.png'),
     '-vf','pad=ceil(iw/2)*2:ceil(ih/2)*2:0:0:white','-an','-c:v','libx264','-pix_fmt','yuv420p','-crf','16','-movflags','+faststart',path.join(out,name+'.mp4')],{windowsHide:true});
@@ -62,6 +65,7 @@ try{
     await document.fonts.ready;
     if (!document.fonts.check('16px "Pretendard Variable"')) throw Error('Font not ready');
     const cursor=document.createElement('div');
+    cursor.id='demo-cursor';
     document.body.append(cursor);
     cursor.innerHTML='<svg viewBox="0 0 24 28" width="22" height="26"><path fill="#142346" stroke="white" stroke-width="1.6" d="M2 2 L2 22 L8 17 L13 26 L17 24 L12 15 L21 15Z"/></svg>';
     Object.assign(cursor.style,{position:'fixed',zIndex:99999,pointerEvents:'none',left:'430px',top:'375px'});
@@ -77,15 +81,15 @@ try{
     await page.locator('#move-no').pressSequentially('2101',{delay:150});
     await click('#move-form button');
     await page.waitForSelector('#move-table');
+    await page.locator('#move-table').evaluate(el=>el.scrollIntoView({behavior:'smooth',block:'center'}));
   });
   await go(page,'#/work/headcount');
   await page.waitForSelector('#headcount-kind');
   await clip('headcount',async()=>{
     await move(page.locator('#headcount-0 tr').nth(4));
-    await page.evaluate(()=>document.querySelector('#headcount-1').scrollIntoView({behavior:'smooth',block:'center'}));
-    await wait(1800);
+    await wait(900);
+    await click('.sec-chip[data-tab="1"]'); // 묶음은 칩으로 하나씩 본다
     await move(page.locator('#headcount-1 tr').nth(5));
-    await page.evaluate(()=>window.scrollTo({top:0,behavior:'smooth'}));
   });
   await go(page,'#/curriculum');
   await queue([curr]);
@@ -111,7 +115,7 @@ try{
     await click('#assign');
     await page.waitForSelector('#pc-cards button');
     await wait(950);
-    await page.evaluate(()=>{window.confirm=()=>true;});
+    await page.evaluate(()=>{window.confirm=()=>true;window.confirmAsk=async()=>true;});
     await click('#pc-apply');
     await page.waitForSelector('#pm-board');
   });
