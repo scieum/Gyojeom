@@ -404,6 +404,7 @@ label.pm-print-foot { display: flex; align-items: center; gap: 8px; font-size: 1
 .pm-ids .pm-digits ~ button { margin-left:0; }
 #app #pm-id-query { width:242px; max-width:46%; }
 #app .pm-crosscheck [hidden], #app #pm-no-id[hidden] { display:none; }
+#app .pm-crosscheck tr.pm-group td { background:#edf2ff; } /* 반 줄 음영 (피그마 640:25163) */
 #pm-no-id { padding:16px; }
 #pm-neis { margin:auto; width:476px; max-width:94vw; padding:24px; border-radius:14px; background:white; color:#141414; font-size:13px; }
 #pm-neis::backdrop { background:#14141452; }
