@@ -15,7 +15,7 @@ export function openContact({ app, workHeader }) {
       <h2 class="text-[18px]!">교점에 문의하기</h2>
       <p class="mt-2 text-[14px] text-[#444]">기능 요청이나 쓰다가 막힌 점을 남겨 주세요. 구글 설문이 브라우저에서 열려요.</p>
       <dl class="mt-4 flex flex-col gap-2 text-[13px]">${ASK.map(([k, v]) => `<div class="flex gap-3 rounded-lg bg-[#f5f5f5] px-4 py-[11px]"><dt class="font-semibold">${k}</dt><dd class="text-[#444]">${v}</dd></div>`).join('')}</dl>
-      <p class="mt-4 flex items-center gap-3"><button type="button" id="contact-form" data-link="form" class="h-9 rounded-lg bg-[#4c6ef5] px-4 text-[13px] font-semibold text-white">문의 남기기 ↗</button><span class="text-[12px] text-[#707070]">학생 이름·학번·성적은 적지 말아 주세요.</span></p>
+      <p class="mt-4"><button type="button" id="contact-form" data-link="form" class="h-9 rounded-lg bg-[#4c6ef5] px-4 text-[13px] font-semibold text-white">문의 남기기 ↗</button></p>
       <hr class="my-7 border-[#e0e0e0]">
       <h2 class="text-[18px]!">만든이</h2>
       <p class="mt-2 flex items-baseline gap-2"><b class="text-[15px]">김하연</b><span class="text-[13px] text-[#707070]">속초고등학교 교육과정부장</span></p>
