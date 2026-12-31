@@ -581,7 +581,7 @@ async function showCurriculum(error, edit) {
       </table>
       <div class="flex items-center gap-2 px-4 py-3">
         ${edit ? '' : `<button type="button" id="subject-add" class="${btnGhost}">과목 더하기</button>`}
-        <button id="curriculum-import" class="${btnGhost}">편제표 엑셀 다시 읽기</button>
+        <button id="curriculum-import" class="${btnGhost}">편제표 다시 읽기</button>
         <button id="curriculum-ai" class="${btnGhost}">다른 양식 편제표 읽기 (AI)</button>
         <button type="button" id="curriculum-copy" class="${btnGhost}">다른 학년 편제표 불러오기</button>
         <span class="ml-auto max-w-[320px] truncate text-[12px] text-[#707070]" title="${esc(s.file)}">${esc(s.file)}</span></div>
@@ -601,7 +601,7 @@ async function showCurriculum(error, edit) {
       <div class="flex items-start"><div><h2 class="text-[16px] font-bold">어떻게 시작할까요?</h2><p class="mt-1 text-[13px] text-[#707070]">${c.entryYear}학년도 입학 편제표가 아직 없어요. 시작 방법을 하나 골라요.</p></div>
         <button id="curriculum-ai" class="${btnGhost} ml-auto">다른 양식 편제표 읽기 (AI)</button></div>
       <div class="mt-5 grid grid-cols-3 gap-4">
-        ${startCard(icon(FOLDER), '나이스에서 내려받은 편제 파일', "나이스 '입학생 학교교육과정 조회'에서 저장한 엑셀을 올려요. 학점이 애매한 과목만 물어봐요.", '입학생 학교교육과정 조회.xlsx', '과목·선택 그룹·교차 과목을 읽어요', `<button id="curriculum-import" class="${wide(btn)}">파일 고르기</button>`, '<span class="rounded-lg bg-[#edf2ff] px-2 py-0.5 text-[12px] font-semibold text-[#4c6ef5]">추천</span>')}
+        ${startCard(icon(FOLDER), '나이스에서 내려받은 편제 파일', '입학생 학교교육과정 조회 엑셀이나 3개년 교육과정 편성표를 올려요.', '엑셀(.xlsx) 또는 PDF', '글자를 선택할 수 있는 PDF만 가능', `<button id="curriculum-import" class="${wide(btn)}">파일 고르기</button>`, '<span class="rounded-lg bg-[#edf2ff] px-2 py-0.5 text-[12px] font-semibold text-[#4c6ef5]">추천</span>')}
         ${startCard(icon(COPY), '다른 학년 편제표 복사', prev[0] ? `${prev[0].year}학년도 입학 편제표를 그대로 가져와 바뀐 과목만 고쳐요.` : '같은 폴더의 다른 입학년도 편제표를 그대로 가져와 바뀐 과목만 고쳐요.',
           prev[0] ? `${prev[0].year}학년도 입학 · 과목 ${prev[0].subjects}개` : '같은 폴더의 가장 가까운 입학년도 (앞뒤 모두)', prev[0] ? `${new Date(prev[0].changed).getMonth() + 1}월 ${new Date(prev[0].changed).getDate()}일에 마지막으로 고쳤어요` : '과목·선택 그룹·창체 시수를 가져와요',
           `<button id="curriculum-copy" class="${wide(btnGhost)}">${prev[0] ? `${prev[0].year}학년도 입학 복사` : '다른 학년 편제표 복사'}</button>`)}
@@ -612,7 +612,7 @@ async function showCurriculum(error, edit) {
         `${i ? '<span class="text-[#adadad]">→</span>' : ''}<div class="flex flex-1 items-center gap-3 rounded-lg border border-[#e0e0e0] px-3 py-2"><span class="text-[12px] text-[#707070]">${i + 1}</span><div><p class="text-[13px] font-semibold">${t}</p><p class="text-[12px] text-[#707070]">${d}</p></div></div>`).join('')}</div></div>`
     : `<div id="curriculum-empty" class="overflow-y-auto border-t border-[#e0e0e0] px-6 pb-6 pt-6">
       <h2 class="text-[16px] font-bold text-[#e03131]">${startTried === 'import' ? '파일을 읽지 못했어요' : '시작하지 못했어요'}</h2>
-      <p class="mt-1 text-[13px] text-[#707070]">${startTried === 'import' ? '나이스에서 내려받은 편제 파일 모양이 아니에요. 파일을 다시 고르거나 다른 방법으로 시작해요.' : '다른 방법으로 시작해 볼 수 있어요.'}</p>
+      <p class="mt-1 text-[13px] text-[#707070]">${startTried === 'import' ? '파일과 아래 확인 사항을 살펴본 뒤 다시 골라 주세요.' : '다른 방법으로 시작해 볼 수 있어요.'}</p>
       <div class="mt-5 rounded-xl border border-[#e0e0e0] p-4">
         ${startTried === 'import' && curriculumReadFail?.steps ? more.readFailBox(curriculumReadFail) : `<div class="flex items-center gap-3"><span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#fff0f0]"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#e03131" stroke-width="1.3" aria-hidden="true">${FOLDER}</svg></span>
           <p id="curriculum-error" role="alert" class="text-[13px] font-semibold">${esc(error)}</p></div>`}
@@ -624,7 +624,20 @@ async function showCurriculum(error, edit) {
     ${s ? (edit ? `<form id="subject-form" class="flex min-h-0 flex-1 flex-col">${view}</form>` : view) : `<div class="flex h-16 shrink-0 items-center gap-6 px-4">${infoRow(c.entryYear, '')}</div>${empty}`}</section>`));
   if(s)(await import('./curriculum-classes.mjs')).bindClasses(current.filePath,s.classes??null);
   const on = (id, fn) => document.getElementById(id)?.addEventListener('click', fn);
-  on('curriculum-import', async (e) => { e.preventDefault(); e.target.disabled = true; startTried = 'import'; const res = await window.gyojeom.importCurriculum(current.filePath); curriculumReadFail = res.steps ? res : null; showCurriculum(res.error); });
+  on('curriculum-import', async (e) => {
+    e.preventDefault();
+    const button = e.currentTarget;
+    button.disabled = true;
+    startTried = 'import';
+    let res = await window.gyojeom.importCurriculum(current.filePath);
+    if (res.creditChoices) {
+      const picks = button.isConnected ? await more.chooseReportCredits(res.creditChoices) : null;
+      res = await window.gyojeom.importCurriculumCredits(res.id, picks);
+    }
+    if (!button.isConnected) return;
+    curriculumReadFail = res.steps ? res : null;
+    showCurriculum(res.error);
+  });
   on('curriculum-copy', async () => { // 다른 학년 편제표 고르기 창 (161:16719 · 370:19680)
     const file = current.filePath;
     const opts = await more.chooseCopy(file, s ? c.entryYear : null);

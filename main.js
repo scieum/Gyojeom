@@ -1325,16 +1325,38 @@ handle('curriculum:intake-preview', (_, workFile) => {
   catch (e) { if (e instanceof enroll.ParseError) return { error: e.message }; throw e; }
 });
 
+// 학점 선택 중인 인쇄용 편성표는 창별로 한 건만 보관한다. 저장 경로는 화면에서 받지 않는다.
+const reportImports = new WeakMap();
+const curriculumStamp = file => fs.existsSync(file) ? fileStamp(file) : null;
+handle('curriculum:import-credits', (event, id, picks) => {
+  const pending = reportImports.get(event.sender);
+  if (!pending || pending.id !== id) return { error: '편성표 파일을 다시 골라 주세요.' };
+  reportImports.delete(event.sender);
+  if (!picks) return { canceled: true };
+  if (curriculumStamp(pending.file) !== pending.stamp)
+    return { error: '학점을 고르는 동안 편제표가 바뀌었어요. 다시 확인하고 파일을 골라 주세요.' };
+  try {
+    const cur = require('./lib/curriculum-report').applyCredits(pending.cur, picks);
+    curriculum.writeCurriculum(pending.file, cur);
+    return { ok: true };
+  } catch (e) {
+    if (e instanceof enroll.ParseError) return { error: e.message };
+    throw e;
+  }
+});
+
 handle('curriculum:import', async (event, workFile) => {
+  reportImports.delete(event.sender);
   const win = BrowserWindow.fromWebContents(event.sender);
   const doc = w.readDoc(workFile);
   const file = curriculum.curriculumPath(workFile, doc.work);
   const pick = await dialog.showOpenDialog(win, {
     title: '나이스 또는 교육과정 편제 점검시스템에서 내려받은 입학생 3개년 편제표 고르기',
     properties: ['openFile'],
-    filters: [{ name: '엑셀', extensions: ['xlsx'] }],
+    filters: [{ name: '편제표 (엑셀·PDF)', extensions: ['xlsx', 'pdf'] }],
   });
   if (pick.canceled || !pick.filePaths[0]) return { canceled: true };
+  const stamp = curriculumStamp(file);
   if (fs.existsSync(file)) {
     const answer = await dialog.showMessageBox(win, {
       type: 'warning', buttons: ['새로 읽기', '취소'], defaultId: 1, cancelId: 1,
@@ -1346,6 +1368,11 @@ handle('curriculum:import', async (event, workFile) => {
   try {
     const parsed = await curriculum.readCurriculumFile(pick.filePaths[0]);
     const cur = curriculum.newCurriculum(curriculum.entryYearOf(doc.work), parsed, path.basename(pick.filePaths[0]));
+    if (parsed.creditChoices) {
+      const id = require('node:crypto').randomUUID();
+      reportImports.set(event.sender, { id, file, cur, stamp });
+      return { id, creditChoices: parsed.creditChoices };
+    }
     cur.ask = cur.subjects.filter((x) => curriculum.ambiguousOptions(x)).map((x) => x.id); // 학점이 애매한 과목만 묻는다 (136:2103)
     curriculum.writeCurriculum(file, cur);
     return { ok: true };

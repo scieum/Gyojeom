@@ -42,6 +42,7 @@ contextBridge.exposeInMainWorld('gyojeom', {
   releasePlan: (file, sem) => ipcRenderer.invoke('curriculum:release-plan', file, sem),
   applyPlan: (workFile, sem, weekly, base, rank, labels, extra) => ipcRenderer.invoke('curriculum:apply-plan', workFile, sem, weekly, base, rank, labels, extra),
   importCurriculum: (workFile) => ipcRenderer.invoke('curriculum:import', workFile),
+  importCurriculumCredits: (id, picks) => ipcRenderer.invoke('curriculum:import-credits', id, picks),
   startCurriculum: (workFile, how, opts) => ipcRenderer.invoke('curriculum:start', workFile, how, opts),
   saveSubject: (workFile, input) => ipcRenderer.invoke('curriculum:save-subject', workFile, input),
   removeSubject: (workFile, id) => ipcRenderer.invoke('curriculum:remove-subject', workFile, id),

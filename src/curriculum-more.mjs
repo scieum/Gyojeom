@@ -44,6 +44,37 @@ export function readFailBox(info) {
     <ol id="read-steps" class="cm-steps">${info.steps.map((x) => `<li class="cm-step-${x.state}"><span class="cm-dot"></span><div><p>${esc(x.title)}</p>${x.state === 'bad' ? `<small id="curriculum-error">${esc(info.error)}</small>` : `<small>${sub[x.state]}</small>`}</div></li>`).join('')}</ol>`;
 }
 
+// 인쇄용 편성표는 과목별 학점 대신 학기별 선택 총학점만 제공한다.
+export function chooseReportCredits(choices) {
+  return new Promise(resolve => {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'cm-dialog';
+    dialog.id = 'report-credits';
+    dialog.setAttribute('aria-labelledby', 'report-title');
+    const rows = choices.map(({ sem, credits, options }, i) => {
+      const label = SEMS[sem] + ' · ' + credits + '학점';
+      return `<div class="cm-credit-row" role="radiogroup" aria-label="${label}"><b>${label}</b>
+        ${[3, 4].map(n => `<label><input type="radio" name="group${i}" value="${n}" required ${options.includes(n) ? '' : 'disabled'}>
+          <span>${n}학점 ${options.includes(n) ? '× ' + credits / n + '과목' : '불가'}</span></label>`).join('')}</div>`;
+    });
+    dialog.innerHTML = `<form method="dialog"><h2 id="report-title">선택과목은 한 과목에 몇 학점인가요?</h2>
+      <p class="cm-muted">묶음 총학점만 있어요. 학기마다 과목당 학점을 골라 주세요.</p>
+      ${rows.join('')}<footer><button type="button" class="cm-btn-ghost">취소</button>
+      <button class="cm-btn" value="import" disabled>가져오기</button></footer></form>`;
+    document.body.append(dialog);
+    const form = dialog.querySelector('form');
+    const picks = () => choices.map((_, i) => Number(form.elements['group' + i].value));
+    form.onchange = () => { form.querySelector('.cm-btn').disabled = !picks().every(Boolean); };
+    form.querySelector('.cm-btn-ghost').onclick = () => dialog.close();
+    dialog.onclose = () => {
+      const result = dialog.returnValue === 'import' ? picks() : null;
+      dialog.remove();
+      resolve(result);
+    };
+    dialog.showModal();
+  });
+}
+
 // ── 지난해 편제표 고르기 창 (161:16719). 고르면 { year, groups, details, cca }, 취소하면 null
 export async function chooseCopy(file, target = null) {
   const result = await more('previous', file, Boolean(target));
