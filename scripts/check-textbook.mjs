@@ -44,7 +44,7 @@ try {
   // 2. 수령 목록: 반 칩, 반별 미리보기(묶음 머리 · 합계 · 학생마다 1), 반별 수령 목록과 학생별 수령 확인표 저장
   await page.click('.gyo-title a:has-text("수령 목록")');
   await page.locator('#textbook-table').waitFor();
-  assert.doesNotMatch(await page.locator('#textbook-table thead').innerText(), /스포츠 생활2/); // 교과서 없는 과목은 빠짐
+  assert.match(await page.locator('#textbook-table thead').innerText(), /스포츠 생활2\s*교과서 없음/); // 교과서 없는 과목은 열만 남김 (피그마 632:24954)
   await page.locator('#textbook-classes [data-class="1"]').click();
   await page.locator('#textbook-list-note', { hasText: '3-1' }).waitFor();
   await page.screenshot({ path: path.join(tmp, 'textbook-list.png') });

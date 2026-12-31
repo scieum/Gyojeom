@@ -413,7 +413,7 @@ async function showHeadcount() {
   const ready = groups.length > 0 && groups.every((g) => g.placed);
   if (sectionTab >= groups.length) sectionTab = 0;
   const pickOf = (g) => d.sections.groups.find((x) => x.group === g.group)?.pick;
-  const cell = (list) => list.map((c) => `<div>${c.index}반 ${c.n}</div>`).join('');
+  const cell = (list) => list.map((c) => `<div title="${c.index}반">${c.n}</div>`).join(''); // 인원수만 (피그마 633:24867)
   const body = !ready
     ? (await import('./section-empty.mjs')).sectionEmpty(emptyState, 'headcount')
     : `${groupChips(groups.map((g) => g.group), `<span id="headcount-kind" class="ml-auto text-[12px] text-[#707070]">${d.assign.done ? '배정 뒤 실제 인원' : '배정 전 예상 인원 (신청 ÷ 분반 수)'}</span>`)}

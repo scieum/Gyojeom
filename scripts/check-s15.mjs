@@ -28,7 +28,7 @@ try {
   const tables = await page.locator('table[id^="headcount-"]').count();
   assert.equal(tables, 2);
   for (let i = 0; i < tables; i++) {
-    const title = await page.locator('h2').nth(i).innerText();
+    const title = await page.locator('#headcount-scroll h2').nth(i).textContent(); // 숨긴 탭 제목도 읽게 textContent
     const asked = Number(title.match(/신청 (\d+)/)[1]);
     const total = Number(await page.locator(`#headcount-${i} [data-total]`).innerText());
     assert.equal(total, asked, title);

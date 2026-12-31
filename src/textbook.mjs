@@ -19,7 +19,7 @@ export async function openTextbook(ctx, hash) {
     const without = v.subjects.filter((x) => x.none).length;
     const groups = [...new Set(v.subjects.map((x) => x.group))];
     page(`<div class="gyo-panel">
-      <div class="mb-2 flex items-baseline gap-2"><h2 class="text-[14px]!">${v.year}학년도 ${v.grade}학년이 받는 교과서</h2><span class="text-[12px] text-[#707070]">교과서가 없는 과목은 ‘없음’으로 두면 모든 목록에서 빠져요.</span></div>
+      <div class="mb-2 flex items-baseline gap-2"><h2 class="text-[14px]!">${v.year}학년도 ${v.grade}학년이 받는 교과서</h2><span class="text-[12px] text-[#707070]">교과서가 없는 과목은 ‘없음’으로 두면 받을 교과서에서 빠지고, 목록과 확인서에는 ‘교과서 없음’으로 보여요.</span></div>
       <p id="textbook-summary" class="mb-3 flex items-baseline gap-2"><b class="text-[13px]">교과서 ${v.subjects.length - without}과목 · 없음 ${without}과목</b><span class="text-[12px] text-[#707070]">${v.hasCurriculum ? '학교 지정은 편제표, 선택 과목은 수강신청 결과에서 가져와요' : '편제표가 없어 학교 지정 과목은 빠져 있어요. 편제표를 만들면 함께 나와요'}</span></p>
       <table id="textbook-subjects" class="w-full max-w-[580px] text-[12px] [&_td]:py-0!"><thead><tr class="bg-[#f3f3f3] text-[#707070]"><th class="h-[30px] w-[120px] pl-2 text-left">구분</th><th class="pl-2 text-left">과목</th><th class="w-[100px]">받는 학생</th><th class="w-[140px]">교과서</th></tr></thead>
       <tbody>${groups.map((g) => `<tr class="border-b border-[#ececec] bg-[#fafafa]"><td colspan="4" class="h-[26px] pl-2 font-semibold">${esc(g)}</td></tr>
@@ -39,21 +39,21 @@ export async function openTextbook(ctx, hash) {
     return;
   }
   if (hash === '#/work/textbooks/list') {
-    const list = v.subjects.filter((x) => !x.none);
+    const list = v.subjects; // 교과서 없는 과목도 열은 두고 1을 넣지 않는다 (피그마 632:24954)
     const groups = [];
     for (const x of list) { if (groups.at(-1)?.name === x.group) groups.at(-1).span++; else groups.push({ name: x.group, span: 1 }); }
     if (pickedClass != null && !v.classes.includes(pickedClass)) pickedClass = null;
     const students = v.students.filter((s) => pickedClass == null || s.cls === pickedClass);
-    const has = (s, x) => s.picks.includes(x.key);
+    const has = (s, x) => !x.none && s.picks.includes(x.key);
     const chip = (cls, label) => `<button type="button" data-class="${cls ?? ''}" aria-pressed="${cls === pickedClass}" class="h-[30px] rounded-lg px-2.5 text-[12px] ${cls === pickedClass ? 'bg-[#f3f3f3] font-semibold' : 'border border-[#e0e0e0]'}">${label}</button>`;
     const td = 'h-8 border-b border-[#ececec] text-center';
     page(`<div class="gyo-panel book-list">
       <div id="textbook-classes" class="mb-4 flex flex-wrap gap-1.5">${chip(null, '전체')}${v.classes.map((c) => chip(c, `${v.grade}-${c}`)).join('')}</div>
-      <p id="textbook-list-note" class="mb-4 text-[12px] text-[#707070]">${pickedClass == null ? '전체' : `${v.grade}-${pickedClass}`} · ${students.length}명 · 신학번(진급반) 기준 · 반마다 시트를 나눠 이 모양 그대로 엑셀로 저장해요</p>
+      <p id="textbook-list-note" class="mb-4 text-[12px] text-[#707070]">${pickedClass == null ? '전체' : `${v.grade}-${pickedClass}`} · ${students.length}명 · 신학번(진급반) 기준 · 교과서 없는 과목은 열만 두고 1을 넣지 않아요 · 반마다 시트를 나눠 이 모양 그대로 엑셀로 저장해요</p>
       <div class="book-scroll" tabindex="0" aria-label="교과서 수령 목록"><table id="textbook-table" class="whitespace-nowrap text-[12px] [&_td]:py-0!">
         <thead><tr>${'<th colspan="4" class="h-[26px] border border-[#d0d0d0] bg-[#e6e6e6]"></th>'}${groups.map((g) => `<th colspan="${g.span}" class="h-[26px] border border-[#d0d0d0] bg-[#e6e6e6] font-semibold text-[#141414]">${esc(g.name)}</th>`).join('')}</tr>
-          <tr class="bg-[#f3f3f3] text-[#707070]">${['순번', '신학번', '이름', '과목수'].map((h) => `<th class="h-[30px] min-w-[56px] px-2 font-normal">${h}</th>`).join('')}${list.map((x) => `<th class="min-w-[72px] px-2 font-normal">${esc(x.name)}</th>`).join('')}</tr></thead>
-        <tbody><tr class="bg-[#f7f8fb] font-semibold"><td class="${td}" colspan="3">합계</td><td class="${td}">${students.reduce((n, s) => n + list.filter((x) => has(s, x)).length, 0)}</td>${list.map((x) => `<td class="${td}">${students.filter((s) => has(s, x)).length}</td>`).join('')}</tr>
+          <tr class="bg-[#f3f3f3] text-[#707070]">${['순번', '신학번', '이름', '과목수'].map((h) => `<th class="h-[30px] min-w-[56px] px-2 font-normal">${h}</th>`).join('')}${list.map((x) => `<th class="min-w-[72px] px-2 font-normal">${x.none ? `<span class="block leading-[13px] text-[#adadad]">${esc(x.name)}<br><span class="text-[10px]">교과서 없음</span></span>` : esc(x.name)}</th>`).join('')}</tr></thead>
+        <tbody><tr class="bg-[#f7f8fb] font-semibold"><td class="${td}" colspan="3">합계</td><td class="${td}">${students.reduce((n, s) => n + list.filter((x) => has(s, x)).length, 0)}</td>${list.map((x) => `<td class="${td}${x.none ? ' font-normal text-[#adadad]' : ''}">${x.none ? '—' : students.filter((s) => has(s, x)).length}</td>`).join('')}</tr>
           ${students.map((s, i) => `<tr><td class="${td}">${i + 1}</td><td class="${td}">${esc(s.no)}</td><td class="${td} text-left">${esc(s.name)}</td><td class="${td}">${list.filter((x) => has(s, x)).length}</td>${list.map((x) => `<td class="${td}">${has(s, x) ? 1 : ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`,
       `<button type="button" id="textbook-slips" class="${btnGhost}">학생별 수령 확인서</button><button type="button" id="textbook-classes-save" class="${btn}">반별 수령 목록 저장</button>`);
     for (const b of app.querySelectorAll('[data-class]')) b.onclick = () => { pickedClass = b.dataset.class === '' ? null : Number(b.dataset.class); openTextbook(ctx, hash); };

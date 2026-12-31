@@ -209,10 +209,12 @@ try {
   await go(page,'#/timetable');
   await page.click('[data-pick="반별 시수"]');
   await page.selectOption('#tt-allocation select','2:문학');
+  assert.match(await page.innerText('#tt-allocation .tt-scroll-hours'),/교과 선생님 \d+명만 보여요/); // 그 교과 선생님만 (피그마 634:24967)
+  await page.screenshot({path:path.join(tmp,'class-hours.png')});
   const cells=page.locator('#tt-allocation tbody tr').first().locator('input');
   await cells.nth(0).fill('2');
   assert.ok(await page.locator('#tt-allocation button').isDisabled());
-  await cells.nth(1).fill('1');await cells.nth(2).fill('1');
+  await cells.nth(1).fill('2'); // 국어 선생님 2명만 보임
   await page.click('#tt-allocation button');
   assert.ok(await until(()=>year().terms[1].allocations?.['2:문학|2-1']));
   await page.click('[data-pick="최종 자료집"]');

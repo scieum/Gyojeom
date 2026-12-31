@@ -49,7 +49,7 @@ test('주문 뒤 바뀐 학생: 기본은 주문 때 과목, 학생마다 지금
   assert.equal(v.subjects.some((x) => x.name === '정치'), false); // 받는 학생이 없으면 목록에서 빠짐
 });
 
-test('반별 수령 목록 엑셀: 전체 + 반마다 시트, 묶음 머리 칸 합침, 합계 줄, 교과서 없는 과목 뺌 · 학생별 수령 확인표', async () => {
+test('반별 수령 목록 엑셀: 전체 + 반마다 시트, 묶음 머리 칸 합침, 합계 줄, 교과서 없는 과목은 열만 남김 · 학생별 수령 확인표', async () => {
   const { cur, doc } = setup();
   tb.setNone(doc, '학교 지정|스포츠 생활1', true);
   const v = tb.textbookView(doc, cur);
@@ -58,12 +58,12 @@ test('반별 수령 목록 엑셀: 전체 + 반마다 시트, 묶음 머리 칸 
   assert.deepEqual(book.worksheets.map((w) => w.name), ['전체', '2-1', '2-2']);
   const ws = book.getWorksheet('2-1');
   assert.deepEqual(ws.getRow(1).values.slice(1, 5), ['순번', '신학번', '이름', '과목수']);
-  assert.deepEqual(ws.getRow(2).values.slice(5), ['문학', '물리학', '화학', '정치']);
+  assert.deepEqual(ws.getRow(2).values.slice(5), ['문학', '스포츠 생활1\n교과서 없음', '물리학', '화학', '정치']);
   assert.equal(ws.getCell(1, 5).value, '학교 지정');
-  assert.equal(ws.getCell(1, 6).value, '1학기 [택1]');
-  assert.equal(ws.getCell(1, 7).isMerged, true);
-  assert.deepEqual(ws.getRow(3).values.slice(4), [5, 2, 1, 1, 1]); // 합계: 과목수 합 5, 문학 2 · 물리학 1 · 화학 1 · 정치 1
-  assert.deepEqual([...ws.getRow(4).values].slice(1), [1, 20101, '학생1', 3, 1, 1, undefined, 1]);
+  assert.equal(ws.getCell(1, 7).value, '1학기 [택1]');
+  assert.equal(ws.getCell(1, 8).isMerged, true);
+  assert.deepEqual(ws.getRow(3).values.slice(4), [5, 2, '—', 1, 1, 1]); // 합계: 과목수 합 5(교과서 없음 뺌), 문학 2 · 물리학 1 · 화학 1 · 정치 1
+  assert.deepEqual([...ws.getRow(4).values].slice(1), [1, 20101, '학생1', 3, 1, undefined, 1, undefined, 1]);
   const slips = await reopen(tb.slipBook(v));
   const s = slips.getWorksheet('2-1');
   assert.equal(s.getCell('A2').value, '교과서 수령 확인서');
@@ -71,6 +71,11 @@ test('반별 수령 목록 엑셀: 전체 + 반마다 시트, 묶음 머리 칸 
   assert.equal(s.getCell('D2').value.richText[1].font.color.argb, 'FF364FC7');
   assert.deepEqual([s.getCell('A4').value, s.getCell('C4').value, s.getCell('D4').value], ['1반 1번', 20101, '학생1']);
   assert.deepEqual([7, 8, 9].map((r) => s.getCell(r, 2).value), ['문학', '물리학', '정치']);
+  // 신청했지만 교과서가 없는 과목은 받음 칸 '—'와 안내로 남긴다
+  assert.equal(s.getCell(10, 2).text, '스포츠 생활1  교과서 없음');
+  assert.equal(s.getCell(10, 5).value, '—');
+  const texts = []; s.eachRow((r) => texts.push(r.getCell(1).text));
+  assert.equal(texts.filter((t) => t.startsWith('교과서 없음 과목은 받을 책이 없어요')).length, 2); // 학생1, 학생2 모두 학교 지정 과목
 });
 
 test('학생별 수령 확인서: 주문 때 과목으로 받는 과목은 ※ 표시와 지금 과목, 아래 설명 · 학생 둘마다 쪽 나눔', async () => {
