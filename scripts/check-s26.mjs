@@ -40,7 +40,7 @@ try {
   const submit = path.join(out, '2025학년도_입학_편제표_검토용.xlsx');
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.readFile(submit);
-  assert.deepEqual(wb.worksheets.map((ws) => ws.name), ['세로 편제표', '가로 편제표', '점검표']);
+  assert.deepEqual(wb.worksheets.map((ws) => ws.name), ['교육과정편제표', '교육과정편제표(가로)', '교육과정편성점검표']);
   await go(page, '#/work/export');
   assert.match(await page.locator('#x-submit-row').innerText(), /에 저장했어요[\s\S]*저장함[\s\S]*다시 저장/); // 161:16280
   ok('1: 점검 전 잠김 → 점검 → 검토용 엑셀(세로·가로·점검표 3개 시트) 저장, 내보내기에 저장 완료');

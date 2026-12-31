@@ -70,7 +70,7 @@ async function gradeRun(grade) {
   const cf=file(c.entry_year+'학년도_입학_편제표.gyojeom');
   cur.writeCurriculum(cf,c);
   const saved=cur.readCurriculum(cf), summary=cur.curriculumSummary(saved);
-  await lib('curriculum-export').writeSubmission(saved,at('편제표.xlsx'));
+  await lib('curriculum-submit').writeSubmission(saved,at('편제표.xlsx'));
   assert.ok((await readBook(at('편제표.xlsx'))).worksheets.length);
   const hw=at('편제표.hwpx');
   fs.writeFileSync(hw,await lib('curriculum-hwpx').build(saved,'horizontal'));

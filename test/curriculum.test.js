@@ -165,19 +165,27 @@ test('S26: 교육청 제출 파일(세로·가로·점검표)과 시수취합용
   Object.assign(cur.subjects.find((s) => s.name === '화학'), { classes: 2, dept: '과학' });
 
   const out = path.join(tmp, 'submit.xlsx');
-  await x.writeSubmission(cur, out);
+  await require('../lib/curriculum-submit').writeSubmission(cur, out, new Date(), '테스트고');
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.readFile(out);
-  assert.deepEqual(wb.worksheets.map((ws) => ws.name), ['세로 편제표', '가로 편제표', '점검표']);
-  const v = wb.getWorksheet('세로 편제표');
-  const chemRow = v.getColumn(3).values.findIndex((t) => t === '기하');
-  const semCell = v.getCell(chemRow, 7 + 2); // 2-1 칸
-  assert.equal(semCell.value, '2-1 A그룹\n택2\n8');
-  assert.equal(v.getCell(chemRow + 2, 9).master.address, semCell.address); // 그룹 과목 3줄이 한 칸으로 합쳐짐
-  const last = v.getRow(v.rowCount - 2).values; // 교과 계
-  assert.deepEqual([last[1], last[6], ...last.slice(7, 13)], ['교과 계', 44, 17, 11, 12, 4, 0, 0]);
-  const check = wb.getWorksheet('점검표');
-  assert.ok(check.getColumn(1).values.includes('29a'));
+  // 학교 매크로 '교육과정 편제 및 점검 프로그램'과 같은 시트 3개 (사용자 2026-12-31)
+  assert.deepEqual(wb.worksheets.map((ws) => ws.name), ['교육과정편제표', '교육과정편제표(가로)', '교육과정편성점검표']);
+  const v = wb.getWorksheet('교육과정편제표');
+  assert.equal(v.getCell('B2').value, '테스트고 2025학년도 입학생 교육과정 편제표');
+  const geo = v.getColumn(5).values.findIndex((t) => t === '기하');
+  const semCell = v.getCell(geo, 8 + 2); // 2-1 칸
+  assert.equal(semCell.value, '택2\n8학점');
+  assert.equal(v.getCell(geo + 2, 10).master.address, semCell.address); // 그룹 과목 3줄이 한 칸으로 합쳐짐
+  const sum = v.getColumn(2).values.findIndex((t) => t === '교과 합계');
+  assert.deepEqual(v.getRow(sum).values.slice(8, 15), [17, 11, 12, 4, 0, 0, 44]);
+  assert.equal(v.getRow(v.rowCount).getCell(2).value, '총 합계');
+  const h = wb.getWorksheet('교육과정편제표(가로)');
+  assert.equal(h.getCell('B6').value, '1학년 1학기 (2025년)');
+  const check = wb.getWorksheet('교육과정편성점검표');
+  const texts = [];
+  check.eachRow((row) => row.eachCell((c) => texts.push(String(c.value))));
+  assert.ok(texts.some((t) => t.startsWith('□ 수학·영어 Ⅱ 과목은')));
+  assert.ok(texts.includes('충족') || texts.includes('미충족'));
 
   const rows = x.hoursRows(cur);
   assert.equal(rows.length, 16); // 학교 지정 과목·학기 11줄(교차 음악·미술은 두 학기) + 선택 과목 5줄
