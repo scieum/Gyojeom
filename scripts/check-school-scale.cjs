@@ -179,7 +179,8 @@ async function semester(school,term){
   for(const dept of Object.keys(pools)){
     const ids=data.teachers.filter(t=>t.dept===dept).map(t=>t.id);
     const list=subjects.filter(s=>(s.fixed?s.name:'선택'+s.grade)===dept);
-    Object.assign(data.terms[term].takes,lib('teaching').autoFill(ids,list.map(s=>({id:s.key,hours:s.hours,count:s.sections.length}))));
+    const autoFill={ids,subjects:list.map(s=>({id:s.key,hours:s.hours,count:s.sections.length}))};
+    assert.deepEqual(lib('timetable-task').applyPatch(data,term,{autoFill},()=>grades),[]);
   }
   const built=tf.buildInput(root,data,term);
   assert.deepEqual(built.problems,[]);

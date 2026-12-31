@@ -351,3 +351,15 @@ button.tt-line.on { background: #edf2ff; }
 .tt-cross { display:grid; justify-items:start; gap:12px; margin:4px 0 16px; }
 .tt-scroll-hours > p.tt-sub { margin-bottom:8px; }
 .tt-cross .tt-row { gap:12px; }
+
+/* 시간표 표와 진행률은 앱의 콘텐츠 보안 정책에 맞춰 외부 스타일에서만 지정한다. */
+.tt-bar > i, .tt-meter > i { width: attr(data-pct %, 0%); }
+#tt-issues th:first-child { width: 190px; }
+#tt-issues th:nth-child(2) { width: 80px; }
+#tt-issues th:nth-child(3), #tt-teachers th:nth-child(3) { width: 110px; }
+#tt-issues th:nth-child(5) { width: 72px; }
+#tt-homerooms th:first-child { width: 64px; }
+#tt-homerooms th:nth-child(2) { width: 200px; }
+#tt-takes th:last-child { width: 56px; }
+#tt-teachers th:first-child { width: 120px; }
+#tt-standard { width: 96px; }

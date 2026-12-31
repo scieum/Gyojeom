@@ -108,7 +108,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
     const steps = [`교사 ${v.data.teachers.length}명 · 시수 읽기`, `선택 그룹 ${blocks}개를 같은 시간으로 묶기`, rooms ? `특별실 ${rooms}곳 맞추기` : '반 수업 놓기', '교사 겹침 확인', '원하지 않는 시간 맞추기'];
     const pct = !p.total ? 0 : p.stage < 4 ? Math.round((90 * p.done) / p.total) : Math.min(99, 90 + Math.round(10 * (p.t ?? 0)));
     return `<div class="tt-progress" id="tt-progress" role="status">
-      <div class="tt-meter"><i style="width:${pct}%"></i></div>
+      <div class="tt-meter"><i data-pct="${pct}"></i></div>
       <div class="tt-row"><span class="tt-grow">수업 ${p.done}칸 / ${p.total}칸</span><b>${pct}%</b></div>
       <ol>${steps.map((x, i) => `<li class="${i < p.stage ? 'done' : i === p.stage ? 'now' : ''}"><span class="tt-grow">${esc(x)}</span>${i < p.stage ? '끝' : i === p.stage ? '하는 중' : '기다리는 중'}</li>`).join('')}</ol></div>`;
   }
@@ -142,7 +142,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
     if (location.hash === '#/timetable/classes') draw(); else location.hash = '#/timetable/classes';
   }
   function issueTable(list, withView, all = list) {
-    return `<table class="tt-table tt-issues" id="tt-issues"><thead><tr><th style="width:190px">조건</th><th style="width:80px">칸</th><th style="width:110px">누구</th><th>무엇</th>${withView ? '<th style="width:72px"></th>' : ''}</tr></thead><tbody>
+    return `<table class="tt-table tt-issues" id="tt-issues"><thead><tr><th>조건</th><th>칸</th><th>누구</th><th>무엇</th>${withView ? '<th></th>' : ''}</tr></thead><tbody>
       ${list.map((x) => `<tr><td><span class="tt-level ${x.level}">${x.level === 'hard' ? '꼭' : '되도록'}</span><b>${esc(x.rule)}</b></td><td>${slotText(x)}</td><td>${esc(x.who ?? '')}</td><td>${esc(x.what)}</td>
         ${withView ? `<td class="c">${x.teacher || x.room || x.group ? `<button type="button" class="${btnGhost}" data-issue="${all.indexOf(x)}">보기</button>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table>`;
   }
@@ -219,7 +219,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
     const opts = (cls) => `<option value="">정하지 않음</option>${v.data.teachers.map((t) => `<option value="${esc(t.id)}" ${v.data.homerooms[cls] === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}`;
     return `<div class="tt-main"><div class="tt-top"><div><h2>담임</h2><p class="tt-sub">${v.grades.map((g) => `${g.grade}학년 ${g.classes.length}학급`).join(' · ')}</p></div></div>
       ${v.data.teachers.length ? '' : '<p class="tt-sub">교과를 골라 교사를 먼저 더해 주세요.</p>'}
-      <table class="tt-table" id="tt-homerooms"><thead><tr><th style="width:64px">반</th><th style="width:200px">담임 교사</th><th>이 반 수업</th></tr></thead><tbody>
+      <table class="tt-table" id="tt-homerooms"><thead><tr><th>반</th><th>담임 교사</th><th>이 반 수업</th></tr></thead><tbody>
       ${list.map((cls) => {
         const id = v.data.homerooms[cls];
         const own = id ? ownLessons(cls, id) : [];
@@ -247,7 +247,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
         <div id="tt-name-grid"></div>
         <div class="tt-row"><button type="button" id="tt-new-cancel" class="tt-soft">취소</button><button type="button" id="tt-new-ok" class="tt-soft">이름 저장</button></div>
       </div>
-      <table class="tt-table" id="tt-takes"><thead><tr><th>과목</th>${ts.map((t) => `<th class="c">${esc(t.name.replace(cat, '').trim() || t.name)}${t.major ? `<span class="tt-major-head">${esc(t.major)}</span>` : ''}</th>`).join('')}<th class="c" style="width:56px">남음</th></tr></thead><tbody>
+      <table class="tt-table" id="tt-takes"><thead><tr><th>과목</th>${ts.map((t) => `<th class="c">${esc(t.name.replace(cat, '').trim() || t.name)}${t.major ? `<span class="tt-major-head">${esc(t.major)}</span>` : ''}</th>`).join('')}<th class="c">남음</th></tr></thead><tbody>
       ${subs.map((s) => {
         const r = remain(s);
         return `<tr><td><b>${esc(s.name)}</b> <span class="tt-sub">${s.grade}학년 · ${count(s)}반</span>${s.sections.length ? '' : ' <span class="tt-tag">분반 만들기 전</span>'}</td>
@@ -279,13 +279,13 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
       <button type="button" class="${btnGhost}" data-filter="over">넘은 교사만 보기</button></div>` : '';
     const list = `<div class="tt-main tt-list"><div class="tt-filters"><input id="tt-find" class="tt-input" placeholder="교사 찾기" aria-label="교사 찾기">${chip('all', '전체', all.length)}${chip('over', '시수 넘음', over.length)}${chip('none', '분반 없음', none.length)}
       <span class="tt-grow"></span><button type="button" id="tt-add-teacher" class="tt-soft">교사 더하기</button></div>${warn}
-      <table class="tt-table" id="tt-teachers"><thead><tr><th style="width:120px">교사</th><th>담당 분반</th><th style="width:110px">주 시수</th></tr></thead><tbody>
+      <table class="tt-table" id="tt-teachers"><thead><tr><th>교사</th><th>담당 분반</th><th>주 시수</th></tr></thead><tbody>
       ${shown.map((t) => {
         const l = loadOf(t.id), ls = lessonsOf(t.id);
         const pct = l.standard ? Math.min(100, Math.round(((l.total??l.hours) / l.standard) * 100)) : 0;
         return `<tr data-teacher="${esc(t.id)}" class="${t.id === state.teacher ? 'on' : ''}"><td><b>${esc(t.name)}</b></td>
           <td><div class="tt-ellipsis ${ls.length ? '' : 'tt-sub'}">${ls.length ? esc(ls.map((x) => x.name).join(' · ')) : '담당 분반이 없어요'}</div></td>
-          <td><span class="${l.over > 0 ? 'tt-bad' : ''}">${loadText(l)}</span><div class="tt-bar ${loadClass(l)}"><i style="width:${pct}%"></i></div></td></tr>`;
+          <td><span class="${l.over > 0 ? 'tt-bad' : ''}">${loadText(l)}</span><div class="tt-bar ${loadClass(l)}"><i data-pct="${pct}"></i></div></td></tr>`;
       }).join('')}</tbody></table></div>`;
     return list + detail(teacher(state.teacher));
   }
@@ -314,7 +314,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
     return `<aside class="tt-detail" id="tt-detail"><div><h2>${esc(t.name)}</h2><p class="tt-sub">주 ${l.total??l.hours}시간 · 기준 ${l.standard ?? '—'}시간</p></div>
       ${l.over > 0 ? `<p class="tt-error">기준보다 ${l.over}시간 많아요.</p>` : ''}
       ${v.visitWarnings.length?`<div class="tt-warn">출강 시간 확인 · 전교${v.visitWarnings.map(m=>`<p>${esc(m)}</p>`).join('')}</div>`:''}
-      <div><p class="tt-label">기준 시수</p><input id="tt-standard" class="tt-input" style="width:96px" inputmode="numeric" value="${t.standard ?? ''}" aria-label="기준 시수"></div>
+      <div><p class="tt-label">기준 시수</p><input id="tt-standard" class="tt-input" inputmode="numeric" value="${t.standard ?? ''}" aria-label="기준 시수"></div>
       <div class="tt-visit"><label class="tt-label" for="tt-visit-day">본교에 오는 강사·겸임</label>
         <select class="tt-select" id="tt-visit-day">
           <option value="">${visit===null?'요일 직접 설정':'전체 요일로 변경'}</option>

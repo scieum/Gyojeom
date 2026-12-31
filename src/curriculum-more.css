@@ -57,6 +57,7 @@
 .cm-check input { width: 16px; height: 16px; accent-color: #141414; }
 .cm-dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 #report-credits { width: 554px; }
+.cm-credit-row small { display: block; font-size: 11px; font-weight: 500; color: #626262; overflow-wrap: anywhere; }
 #report-credits .cm-muted { font-size: 13px; margin-bottom: 16px; }
 #report-credits footer button { height: 36px; padding: 0 17px; }
 #report-credits .cm-btn-ghost { background: #f3f3f3; border: 0; }

@@ -49,8 +49,8 @@ const pass='revision-2027-dummy';
     await c('back');
    }else{
     await p.check('#transfer [name=school]');
-    p.once('dialog',d=>d.accept());
     await c('restore');
+    await p.getByRole('button',{name:'바꾸기',exact:true}).click();
     await p.waitForSelector('text=복원 완료');
     await c('close');
     await p.waitForSelector('#recent');

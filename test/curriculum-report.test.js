@@ -118,5 +118,36 @@ test('인쇄용 PDF 글자에서 두 줄 과목명과 세로 병합된 선택 �
   const rows = pageRows(items, 1, () => {}, c);
   assert.deepEqual(rows.map(r => r.name), ['기후변화와 지속가능한 세계', '융합과학 탐구']);
   assert.deepEqual(rows.map(r => r.values[2]), ['택3학점', '택3학점']);
+  const named = items.flatMap(i => i.s === '2학년 1학기' ? [{ ...i, s: '선택과목군' }, { ...i, s: '1' }] : [i]);
+  assert.deepEqual(pageRows(named, 1, () => {}, c).map(r => r.label), ['선택과목군1', '선택과목군1']);
   assert.throws(() => pageRows([], 1, () => {}, c), ParseError);
+});
+
+test('같은 학기의 번호가 다른 선택과목군은 쪽을 넘겨도 각각 합산하고 별도로 선택한다', () => {
+  const ws = report();
+  for (const n of [5, 9, 10]) ws.getCell('B' + n).value = '선택 과목군 1';
+  ws.getCell('B11').value = '선택과목군2';
+  ws.getCell('D11').value = '세계사';
+  for (const n of [11, 12, 14]) {
+    ws.getCell('G' + n).value = n === 11 ? '택3학점' : n === 12 ? 15 : 18;
+    ws.getCell('H' + n).value = n === 11 ? '' : n === 12 ? 0 : 3;
+  }
+  const parsed = c.parseCurriculumSheet(ws);
+  assert.deepEqual(parsed.creditChoices, [
+    { sem: 2, label: '선택과목군1', credits: 12, options: [3, 4] },
+    { sem: 2, label: '선택과목군2', credits: 3, options: [3] },
+  ]);
+  const data = applyCredits(parsed, [4, 3]);
+  assert.deepEqual(data.groups.map(g => [g.name, g.min]), [['2-1 선택과목군1', 3], ['2-1 선택과목군2', 1]]);
+  assert.deepEqual(c.semesterTotals(data), [4, 0, 15, 0, 0, 0]);
+  assert.deepEqual(data.subjects.map(x => x.credit), [4, 4, 4, 4, 4, 3]);
+});
+
+test('학기 충돌, 두 학기의 택 표시, 누락, 합계 불일치가 있으면 학기를 짐작하지 않는다', () => {
+  for (const changes of [{ B5: '2학년 2학기' }, { H5: '택12학점' }, { G5: null }, { K5: 8 }, { B5: '잘못된 학기' }]) {
+    const ws = report();
+    ws.getCell('B5').value = '선택과목군1';
+    for (const [cell, value] of Object.entries(changes)) ws.getCell(cell).value = value;
+    assert.throws(() => c.parseCurriculumSheet(ws), /5번째 줄: 학생선택의 학기/);
+  }
 });

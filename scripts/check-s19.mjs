@@ -24,7 +24,7 @@ try {
   ok('1: 옅은 회색 바탕 위 흰 작업 판(1px 선, 모서리 12)');
 
   assert.equal((await style('#app h1', ['fontSize'])).fontSize, '18px');
-  assert.equal(await page.locator('.gyo-title a').count(), 3); // 분반 수 · 시간 묶음 · 인원표 탭이 제목 줄에
+  assert.equal(await page.locator('.gyo-title a').count(), 4); // 분반 수 · 시간 묶음 · 인원표 탭이 제목 줄에
   ok('2: 제목 18px, 제목 줄에 화면 안 탭');
 
   const b = await style('#sections-save', ['backgroundColor', 'borderTopLeftRadius', 'height']);

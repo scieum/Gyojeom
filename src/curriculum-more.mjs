@@ -51,9 +51,9 @@ export function chooseReportCredits(choices) {
     dialog.className = 'cm-dialog';
     dialog.id = 'report-credits';
     dialog.setAttribute('aria-labelledby', 'report-title');
-    const rows = choices.map(({ sem, credits, options }, i) => {
+    const rows = choices.map(({ sem, credits, options, label: group }, i) => {
       const label = SEMS[sem] + ' · ' + credits + '학점';
-      return `<div class="cm-credit-row" role="radiogroup" aria-label="${label}"><b>${label}</b>
+      return `<div class="cm-credit-row" role="radiogroup" aria-label="${label}${group ? ' ' + esc(group) : ''}"><b>${label}${group ? '<small>' + esc(group) + '</small>' : ''}</b>
         ${[2, 3, 4].map(n => `<label><input type="radio" name="group${i}" value="${n}" required ${options.includes(n) ? '' : 'disabled'}>
           <span>${n}학점 ${options.includes(n) ? '× ' + credits / n + '과목' : '불가'}</span></label>`).join('')}</div>`;
     });

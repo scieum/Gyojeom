@@ -245,7 +245,7 @@ button.ex-card:hover { border-color:#adadad; }
 .ex-work .ex-map td { padding:4px; width:1%; }
 .ex-map .ex-vacant { border:1px dashed #adadad; border-radius:8px; color:#707070; font-size:12px; padding:10px 2px; }
 /* 칸 폭은 열 수로 똑같이 (피그마 405:20898). 좁으면 배치도를 가로로 넘긴다 */
-@media screen { .ex-map table { min-width:calc(var(--cols) * 92px); } }
+@media screen { .ex-map table { min-width:calc(attr(data-cols type(<number>), 1) * 92px); } }
 #ex-reports [data-report] { border:1px solid #e0e0e0; border-radius:8px; padding:6px 12px; font-weight:600; }
 #ex-reports [aria-pressed=true] { background:#edf2ff; border-color:#4c6ef5; color:#4c6ef5; }
 #ex-saved { overflow-wrap:anywhere; }

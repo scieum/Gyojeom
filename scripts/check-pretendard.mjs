@@ -18,7 +18,7 @@ try {
   await page.reload();
   await page.waitForSelector('#side-ai');
   await page.evaluate(() => document.fonts.ready);
-  assert.ok(urls.includes(new URL('PretendardVariable.woff2', brand).href), '교점 글꼴 파일을 읽지 못했어요.');
+  assert.ok(urls.includes(new URL('./brand/PretendardVariable.woff2', page.url()).href), '교점 글꼴 파일을 읽지 못했어요.');
   await session.send('DOM.enable');
   await session.send('CSS.enable');
   const { root } = await session.send('DOM.getDocument');

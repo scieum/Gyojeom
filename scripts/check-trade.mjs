@@ -102,6 +102,7 @@ try{
   assert.deepEqual(work.readDoc(file).promotion.plan,plan);
   await page.evaluate(()=>{window.confirm=()=>true});
   await page.click('#pc-apply');
+  await page.click('dialog.ask .ask-primary');
   await page.waitForSelector('#pm-board');
   const saved=work.readDoc(file).promotion.plan;
   assert.equal(saved['20101'],2);

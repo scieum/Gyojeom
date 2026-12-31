@@ -17,7 +17,7 @@ async function makeChoiceReport(file) {
   const liberal = ['진로와 직업', '생태와 환경', '인간과 철학', '논리와 사고', '인간과 심리', '교육의 이해'];
   const offerings = [liberal.slice(0, 2), ['진로와 직업', '생태와 환경', '대수'], liberal, liberal.slice(0, 4)];
   for (const [i, credits] of [4, 6, 12, 8].entries()) {
-    const sem = (2 + Math.floor(i / 2)) + '학년 ' + (1 + i % 2) + '학기';
+    const sem = '선택과목군' + (i + 1);
     const values = Array(6).fill('');
     values[i + 2] = '택' + credits + '학점';
     for (const name of offerings[i]) {
@@ -65,12 +65,14 @@ try {
       assert.equal(await row.locator('input:checked').count(), 0);
       assert.deepEqual(await row.locator('input').evaluateAll(nodes => nodes.map(n => Number(n.value))), [2, 3, 4]);
       const options = await row.locator('input:enabled').evaluateAll(nodes => nodes.map(n => Number(n.value)));
+      if (source === sample) assert.equal(await row.locator('small').innerText(), '선택과목군' + (i + 1));
       if (source === sample) assert.deepEqual(options, [[2, 4], [3], [2, 3, 4], [2, 4]][i]);
       const pick = source === sample ? [2, 3, 2, 4][i] : options[i % options.length];
       picks.push(pick);
       await row.locator(`input[value="${pick}"]`).check();
       assert.equal(await modal.locator('.cm-btn').isDisabled(), picks.length < rows.length);
     }
+    if (source === sample) await page.screenshot({ path: path.join(ctx.tmp, 'named-groups.png') });
     await modal.locator('.cm-btn').click();
     await page.waitForSelector('#curriculum-import:enabled');
     const data = JSON.parse(saved());

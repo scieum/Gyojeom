@@ -110,7 +110,7 @@ export function setupSeats(slot,g,ctx){
   const {$,esc,button,on,run,printPages}=ctx;
   const columns=g.columns??5;
   const rows=g.rows??Math.ceil(g.people.length/columns);
-  const map=()=>`<article class="ex-map"><h2>${esc(slot.id)} · ${esc(g.name)} · ${esc(g.kind==='별도 고사실'?'별도 고사실':g.course)}</h2><div>교탁</div><table style="--cols:${columns}"><tbody>${Array.from({length:rows},(_,row)=>`<tr>${Array.from({length:columns},(_,col)=>{
+  const map=()=>`<article class="ex-map"><h2>${esc(slot.id)} · ${esc(g.name)} · ${esc(g.kind==='별도 고사실'?'별도 고사실':g.course)}</h2><div>교탁</div><table data-cols="${columns}"><tbody>${Array.from({length:rows},(_,row)=>`<tr>${Array.from({length:columns},(_,col)=>{
     const i=col*rows+row,s=g.people[i];
     return s?`<td><button type="button" data-desk="${i}" aria-pressed="false">${i+1}번 · ${esc(s.no)}<br><strong>${esc(s.name)}</strong></button></td>`:`<td><div class="ex-vacant">${i+1}번<br>빈자리</div></td>`;
   }).join('')}</tr>`).join('')}</tbody></table></article>`;

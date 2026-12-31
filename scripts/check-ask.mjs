@@ -11,10 +11,10 @@ const shot = name => page.screenshot({ path: path.join(tmp, name + '.png') });
 console.log(tmp);
 try {
   await app.evaluate(({ dialog }) => { dialog.showMessageBox = globalThis.__nativeBox; }); // 가짜 질문 창을 빼고 진짜 길로
-  // 1) 프로그램 쪽 창: 개발 환경의 [업데이트 확인] 안내가 화면 안 창으로 뜨고 Esc로 닫힌다
+  // 1) 프로그램 쪽 창: [업데이트 확인] 안내가 화면 안 창으로 뜨고 Esc로 닫힌다
   const done = page.evaluate(() => window.gyojeom.checkUpdate().then(() => 'closed'));
   await page.waitForSelector('dialog.ask[open]');
-  assert.equal(await page.textContent('dialog.ask h2'), '개발 환경에서는 업데이트를 받지 않습니다.');
+  assert.equal(await page.textContent('dialog.ask h2'), await app.evaluate(({app})=>app.isPackaged) ? '최신 버전이에요' : '개발 환경에서는 업데이트를 받지 않습니다.');
   await shot('main-side');
   await page.keyboard.press('Escape');
   assert.equal(await done, 'closed');

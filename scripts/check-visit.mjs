@@ -39,6 +39,7 @@ try{
   await page.screenshot({path:path.join(tmp,'move.png')});
   await page.evaluate(()=>{window.confirm=()=>true});
   await target.click();
+  await page.click('dialog.ask .ask-primary');
   await page.waitForSelector('#tt-grid .tt-selected',{state:'detached'});
   await page.waitForSelector('[data-slot="'+slot+'"].tt-mobile');
 

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs';
-import { launch } from './check-helpers.mjs';
+import { launch, go, placeReal } from './check-helpers.mjs';
 import fixtures from './fixtures.js';
 import schedule from '../lib/schedule.js';
 
@@ -53,7 +53,7 @@ try {
   await see('#enroll-pick');
   await width(48);
   await shot('rail');
-  await page.click('a[href="#/work/upload/promote"]');
+  await go(page, '#/work/upload/promote');
   await page.click('#promote-pick');
   await see('#promote-waiting');
   await page.click('#nav-students');
@@ -78,7 +78,8 @@ try {
   await page.click('#nav-next');
   await page.click('#blocks-run');
   await see('#blocks-result h2');
-  await page.click('.gyo-title a[href="#/work/assign"]');
+  await placeReal(page);
+  await page.click('#nav-assign');
   await page.click('#assign-run');
   await see('#assign-unassigned');
   const file = path.join(tmp,'works','2027학년도_3학년.gyojeom');

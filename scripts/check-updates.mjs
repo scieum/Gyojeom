@@ -27,7 +27,8 @@ try {
   await page.waitForSelector('#check-update:enabled');
   assert.deepEqual(await app.evaluate(()=>globalThis.urls),[address]);
   assert.equal(await page.evaluate(()=>location.hash),'#/settings/help');
-  assert.ok((await ctx.asked()).some(s=>s.includes('업데이트')));
+  const expected = await app.evaluate(({app})=>app.isPackaged) ? '최신 버전이에요' : '개발 환경에서는 업데이트를 받지 않습니다.';
+  assert.ok((await ctx.asked()).includes(expected));
   for(const width of [1000,800,680]){
     await page.setViewportSize({width,height:720});
     if(width===680){

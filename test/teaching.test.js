@@ -87,3 +87,14 @@ test('세부 전공을 아무도 안 정하면 자동 채우기 결과는 예전
   const subs = [{ id: '1:통합사회2', hours: 4, count: 8 }, { id: '1:한국사2', hours: 3, count: 8, major: '역사' }, { id: '2:세계사', hours: 4, count: 4, major: '역사' }, { id: '3:사회와 문화', hours: 4, count: 3, major: '일반사회' }];
   assert.deepEqual(autoFill(['a', 'b', 'c'], subs, {}), autoFill(['a', 'b', 'c'], subs.map(({ major, ...s }) => s)));
 });
+
+test('자동 배분은 같은 교시의 이동반 중복을 피하고 겹치지 않는 반 타임은 재사용한다', () => {
+  const { autoFill } = require('../lib/teaching');
+  const ids = ['a', 'b'];
+  const subjects = ['x', 'y', 'z', 'w'].map(id => ({ id, hours: 1, count: 1 }));
+  const g = { subjects: subjects.map(s => ({ key: s.id, sections: [s.id] })),
+    blocks: [{ parts: [['x', 'z'], ['y', 'w']] }] };
+  const takes = autoFill(ids, subjects, {}, [g]);
+  assert.deepEqual(takes, { x: { a: 1 }, y: { b: 1 }, z: { b: 1 }, w: { a: 1 } });
+  assert.deepEqual(autoFill(['a'], subjects, {}, [g]), { x: { a: 1 }, y: { a: 1 }, z: { a: 1 }, w: { a: 1 } });
+});

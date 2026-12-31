@@ -1,5 +1,7 @@
 ﻿// Public releases, newest first. Dates use Korea Standard Time. Keep history available offline.
 export const releases = [
+  { version: '1.0.2', date: '2026-12-31', title: '선택과목군 읽기와 시간표 교사 배분',
+    detail: '선택과목군별로 2·3·4학점을 확인하고 같은 타임의 교사 중복을 줄였어요. 매뉴얼도 열어 볼 수 있어요.' },
   { version: '1.0.1', date: '2026-12-31', title: '나이스 3개년 편성표 엑셀·PDF 읽기',
     detail: '나이스 인쇄용 편성표를 PC에서 바로 읽어요. 선택 묶음의 총학점만 있으면 학기별로 3학점이나 4학점을 골라요.' },
   { version: '1.0.0', date: '2026-12-31', title: '정식 버전, 세부 전공과 교차 과목 듣는 반',
