@@ -24,7 +24,7 @@ try {
   await go(page,'#/work/assign');
   let grid = await openGrid();
   assert.equal(await grid.title(), '이동반 작업표 — Gyojeom');
-  assert.equal(await grid.locator('#ag-left button').first().innerText(),'✓');
+  assert.match(await grid.locator('#ag-left button').first().innerText(),/^[A-Z]$/); // 학생 배정 전에도 시간 묶음 배치로 본 예상 타임 글자
   await Promise.all([grid.waitForEvent('close'), grid.click('#ag-close')]); // 닫기는 창을 닫는다
   await page.click('#assign-run');
   await page.waitForSelector('#assign-unassigned');

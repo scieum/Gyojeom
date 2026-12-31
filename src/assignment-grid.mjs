@@ -44,7 +44,7 @@ export async function openGrid(app, d, esc, refresh, configure, saved) {
     $('#ag-left').textContent = data?.error || '신청 내역을 읽지 못했어요.';
     return;
   }
-  const planned = new Map(); // 실제 배정 전: 시간 묶음 모의안의 타임 글자
+  const planned = new Map(); // 학생 배정 전: 시간 묶음 배치로 본 예상 타임 글자
   for (const [no, id, section, letter] of data) {
     if (!byStudent.has(no)) byStudent.set(no, new Map());
     byStudent.get(no).set(id, section);
@@ -86,7 +86,7 @@ export async function openGrid(app, d, esc, refresh, configure, saved) {
         const x = sections.get(picks.get(c.id));
         const draft = !done && planned.get(s.student_no+'|'+c.id);
         const value = !done ? draft || '✓' : x ? label(x) : '!';
-        return `<td><button data-j="${j}" class="${value==='!'?'ag-miss':''}" title="${esc(s.name+' · '+c.name+' · '+(x?x.index+'반':done?'미배정':draft?draft+'타임 (모의안)':'신청'))}">${esc(value)}</button></td>`;
+        return `<td><button data-j="${j}" class="${value==='!'?'ag-miss':''}" title="${esc(s.name+' · '+c.name+' · '+(x?x.index+'반':done?'미배정':draft?draft+'타임 (예상)':'신청'))}">${esc(value)}</button></td>`;
       }).join('')}</tr>`;
     });
     left.querySelector('tbody').innerHTML = rows || `<tr><td colspan="${cols.length+2}">해당 학생이 없어요.</td></tr>`;

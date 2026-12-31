@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs';
-import { launch, placeReal } from './check-helpers.mjs';
+import { launch } from './check-helpers.mjs';
 import fixtures from './fixtures.js';
 import schedule from '../lib/schedule.js';
 
@@ -76,8 +76,8 @@ try {
   await page.locator('#notice').waitFor({state:'hidden'});
   console.log('OK: 48/180px sidebar, reverse upload, estimated class size, auto-dismissed save notice');
   await page.click('#nav-next');
-  await see('#flow-run');
-  await placeReal(page);
+  await page.click('#blocks-run');
+  await see('#blocks-result h2');
   await page.click('.gyo-title a[href="#/work/assign"]');
   await page.click('#assign-run');
   await see('#assign-unassigned');

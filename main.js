@@ -84,7 +84,8 @@ const { fileMessage } = require('./lib/feedback');
 function handle(channel, action) {
   ipcMain.handle(channel, async (...args) => {
     try {
-      if(['sections:save','groups:save','blocks:place','blocks:set','blocks:extra','assign:run','assign:manual','assign:move','curriculum:release-plan','curriculum:apply-plan'].includes(channel)){
+      // 확정은 시간 묶음 배치만 잠근다. 학생 배정(assign:*)은 확정 뒤 진급 적용에서 한다 (사용자 2026-12-31)
+      if(['sections:save','groups:save','blocks:place','blocks:set','blocks:extra','curriculum:release-plan','curriculum:apply-plan'].includes(channel)){
         const current=w.readDoc(args[1]);
         if(current.flowDraft?.sealedAt&&current.flowDraft.sig===flowStore.signature(current)){
           const error='이동반 편성의 확정 탭에서 먼저 확정을 풀어 주세요.';
@@ -845,8 +846,8 @@ const later = require('./lib/later');
 handle('later:assignment-grid', (_, file,term) => {
   const v = mobile.view(moving.scope(w.readDoc(file),term).doc);
   if (v.assignment.length) return v.assignment.map(({ student_no, subject_id, section_id }) => [student_no, subject_id, section_id]);
-  // 실제 배정 전이면 시간 묶음 모의안의 타임 글자(A·B·C)를 넷째 값으로 (피그마 622:24869)
-  const draft = flowStore.current(file, term), letter = new Map(schedule.assignSummary(draft).sections.map((s) => [s.id, String(s.block ?? '').replace(/타임$/, '')]));
+  // 학생 배정 전이면 시간 묶음 배치로 저장하지 않는 복사본에 배정해 예상 타임 글자(A·B·C)를 넷째 값으로
+  const placed = flowStore.current(file, term), draft = schedule.blocksSummary(placed).placed ? schedule.assignStudents(structuredClone(placed)) : placed, letter = new Map(schedule.assignSummary(draft).sections.map((s) => [s.id, String(s.block ?? '').replace(/타임$/, '')]));
   const planned = new Map(draft.assignment.map((a) => [a.student_no + '|' + a.subject_id, letter.get(a.section_id)]));
   return v.enrollment.map(({ student_no, subject_id }) => [student_no, subject_id, null, planned.get(student_no + '|' + subject_id) || null]);
 });

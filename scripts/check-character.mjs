@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { _electron as electron } from 'playwright-core';
 import path from 'node:path';
-import { launch, newWork, go, placeReal } from './check-helpers.mjs';
+import { launch, newWork, go } from './check-helpers.mjs';
 import art from '../src/brand/characters.js';
 import fixtures from './fixtures.js';
 
@@ -60,9 +60,10 @@ try {
   await page.click('#sections-save');
   await page.locator('#sections-saved').waitFor();
   await go(page, '#/work/blocks');
-  await page.locator('#flow-run').waitFor();
+  await page.locator('#blocks-empty').waitFor();
   await capture('blocks');
-  await placeReal(page);
+  await page.click('#blocks-run');
+  await page.locator('#blocks-result h2').first().waitFor();
   await go(page, '#/work/assign');
   await page.click('#assign-run');
   await page.locator('#assign-unassigned').waitFor();

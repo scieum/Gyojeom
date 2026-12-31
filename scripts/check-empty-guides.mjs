@@ -11,7 +11,7 @@ const shot=name=>page.screenshot({path:path.join(tmp,name+'.png')});
 try{
   await newWork(ctx);
   const checks=[
-    ['work/blocks','flow-empty'],['work/flow-review','review-empty'],['work/incoming','incoming-empty'],
+    ['work/blocks','blocks-empty'],['work/incoming','incoming-empty'],
     ['work/semester-hours','hours-empty'],['work/semester-confirm','semester-empty'],
     ['curriculum/year','year-view'],['curriculum/hours','hours-error'],['exam/schedule','ex-empty'],
     ...['groups','standards','check','view','rules'].map(k=>['curriculum/'+k,k+'-empty']),
@@ -39,18 +39,18 @@ try{
   await fixtures.makeEnrollXlsx(file);await ctx.queue([file]);await page.click('#enroll-pick');await page.waitForSelector('#enroll-summary');
   await page.setViewportSize({width:1900,height:630});
   await go(page,'#/work/blocks');
-  await page.waitForSelector('#flow-empty');
+  await page.waitForSelector('#blocks-empty');
   await page.waitForTimeout(750);
   await shot('flow-wide');
-  assert.equal(await page.getAttribute('#flow-empty a','href'),'#/work/sections');
-  const center=await page.locator('#flow-empty').evaluate(el=>{
+  assert.equal(await page.getAttribute('#blocks-empty a','href'),'#/work/sections');
+  const center=await page.locator('#blocks-empty').evaluate(el=>{
     const rect=el.getBoundingClientRect(),art=el.querySelector('.gyo-art').getBoundingClientRect(),btn=el.querySelector('a').getBoundingClientRect();
     return [art.x+art.width/2-rect.x-rect.width/2,(art.top+btn.bottom)/2-rect.y-rect.height/2];
   });
   assert.ok(center.every(x=>Math.abs(x)<12),JSON.stringify(center));
   await page.emulateMedia({reducedMotion:'reduce'});
-  assert.equal(await page.locator('#flow-empty svg').evaluate(el=>getComputedStyle(el).animationName),'none');
-  await page.click('#flow-empty a');await page.waitForSelector('input[id^="sec-"]');
+  assert.equal(await page.locator('#blocks-empty svg').evaluate(el=>getComputedStyle(el).animationName),'none');
+  await page.click('#blocks-empty a');await page.waitForSelector('input[id^="sec-"]');
   assert.deepEqual(errors,[]);
   console.log('PASS wide, motion, reduced motion, CTA');
 }finally{await app.close()}
