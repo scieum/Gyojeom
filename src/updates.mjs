@@ -1,5 +1,7 @@
 ﻿// Public releases, newest first. Dates use Korea Standard Time. Keep history available offline.
 export const releases = [
+  { version: '0.8.2', date: '2026-12-31', title: '진급반 통반 안 찾기와 화면 안 알림창',
+    detail: '진급반 통반 안을 수강신청 결과로 찾아 줘요. 묻는 창을 교점 화면 안에 띄우고, 문의 메뉴를 더했어요.' },
   { version: '0.8.1', date: '2026-12-31', title: '두 줄 분반 배치와 책걸상 필요 수',
     detail: '두 줄로 나눈 분반을 줄마다 한 타임에 놓고, 2+2 이동반 미배정을 줄였어요. 학년별 책걸상 필요 수로 고사실 정원을 채워요.' },
   { version: '0.8.0', date: '2026-12-31', title: '운영 관리와 학적 변동 자동 반영',
