@@ -79,7 +79,7 @@ const TOPICS = [
 export function openHelp({ app, esc, btn, btnGhost, workHeader, checkUpdate }) {
   let pick = TOPICS[0].id;
   const flat = (s) => s.replace(/\s+/g, '').toLowerCase();
-  app.innerHTML = `<section class="gyo-full">${workHeader('도움말', { action: '<label class="relative ml-auto block"><svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#707070]" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M7 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10z M10.6 10.6 14 14"/></svg><input id="help-search" type="search" aria-label="도움말 찾기" placeholder="도움말 찾기" class="h-8 w-[240px] pl-8!"></label>' })}
+  app.innerHTML = `<section class="gyo-full">${workHeader('도움말', { action: '<button type="button" class="tr-trigger" data-manual aria-haspopup="dialog">매뉴얼 보기</button><label class="relative ml-auto block"><svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#707070]" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M7 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10z M10.6 10.6 14 14"/></svg><input id="help-search" type="search" aria-label="도움말 찾기" placeholder="도움말 찾기" class="h-8 w-[240px] pl-8!"></label>' })}
     <div class="help-layout grid min-h-0 flex-1 grid-cols-[220px_minmax(0,1fr)] overflow-auto"><nav id="help-topics" aria-label="도움말 주제" class="border-r border-[#e0e0e0] px-2 py-4"></nav>
     <article id="help-body" class="max-w-[590px] px-10 py-8"></article></div></section>`;
   const nav = document.getElementById('help-topics');

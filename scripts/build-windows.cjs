@@ -7,7 +7,7 @@ const os=require('node:os');
 async function build() {
   if (process.platform !== 'win32' || process.arch !== 'x64') throw Error('Use Windows x64.');
   const git = (...args) => execFileSync('git', args, {encoding:'utf8'});
-  const appFiles = ['main.js','preload.js','lib','src','package.json','package-lock.json'];
+  const appFiles = ['main.js','preload.js','lib','src','website/manual','package.json','package-lock.json'];
   const local=process.argv.includes('--local');
   if (!local && git('status','--porcelain','--',...appFiles).trim()) throw Error('Commit app changes before packaging.');
   const pkg = require('../package.json');
@@ -38,6 +38,11 @@ async function build() {
   }
   walk('node_modules/electron/dist','',n=>n==='default_app.asar');
   const base='resources/app/';
+  // Only the shared offline reader, its license and the published manual belong in the installer.
+  for (const file of ['preview.js','preview.css','vendor/pdf.min.mjs','vendor/pdf.worker.min.mjs',
+    'vendor/LICENSE.txt','Gyojeom-Teachers-Guide-v1.0.pdf']) {
+    add('website/manual/'+file,base+'website/manual/'+file);
+  }
   fs.writeFileSync(target(base+'package.json'),JSON.stringify({name:pkg.name,productName:'Gyojeom',version:pkg.version,main:pkg.main}));
   const sources=git('ls-files','-z',...(local?['--cached','--others','--exclude-standard']:[]),'--','main.js','preload.js','src','lib');
   for(const file of sources.split('\0').filter(Boolean).concat('src/app.css')) {

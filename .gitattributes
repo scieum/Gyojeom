@@ -1,0 +1,3 @@
+output/pdf/*.pdf binary
+website/manual/*.pdf binary
+website/manual/vendor/*.mjs binary

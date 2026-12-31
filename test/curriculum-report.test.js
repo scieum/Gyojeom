@@ -6,7 +6,7 @@ const os = require('node:os');
 const ExcelJS = require('exceljs');
 const c = require('../lib/curriculum');
 const { ParseError } = require('../lib/feedback');
-const { applyCredits } = require('../lib/curriculum-report');
+const { applyCredits, parseRows } = require('../lib/curriculum-report');
 const { pageRows } = require('../lib/curriculum-report-pdf');
 
 function report() {
@@ -54,6 +54,44 @@ test('인쇄용 엑셀은 쪽을 넘는 묶음을 한 번만 세고 학기별 �
   assert.deepEqual(c.curriculumSummary(b).ccaTotals, Array(6).fill(3));
   assert.equal(parsed.subjects[1].credit, null);
   assert.ok(!('creditChoices' in b));
+});
+
+// 엑셀과 PDF 공통 판정. 학교 지정 국어와 다음 학기 과학은 첫 학기 선택에 영향을 주지 않는다.
+function creditReport(names, credits) {
+  const elective = (name, sem, total) => ({
+    area: '학생선택', name, label: '2학년' + (sem - 1) + '학기',
+    typeCell: c.OPTIONS.subjects.find(s => s.name === name).type,
+    values: c.SEMS.map((_, i) => sem === i ? '택' + total + '학점' : ''), total,
+  });
+  return parseRows([
+    { area: '학교지정', name: '독서와 작문', label: '국어', typeCell: '일반선택', values: ['', '', '4', '', '', ''], total: 4 },
+    ...names.map(name => elective(name, 2, credits)),
+    elective('화학', 3, 4),
+    { area: '교과이수학점소계', values: ['', '', String(credits + 4), '4', '', ''], total: credits + 8 },
+    { area: '창의적체험활동이수학점(시수)소계', values: Array(6).fill('3(48)'), total: 18 },
+    { area: '학기별총이수학점소계', values: ['3', '3', String(credits + 7), '7', '3', '3'], total: credits + 26 },
+  ], c);
+}
+
+test('선택 묶음의 모든 과목이 허용하면 2학점을 고르고 총학점과 택 수를 보존한다', () => {
+  const parsed = creditReport(['진로와 직업', '생태와 환경', '음악', '체육1'], 8);
+  assert.deepEqual(parsed.creditChoices.map(x => x.options), [[2, 4], [4]]);
+  const result = applyCredits(parsed, [2, 4]);
+  assert.deepEqual(result.groups.map(g => [g.min, g.max, g.credits]), [[4, 4, 8], [1, 1, 4]]);
+  assert.deepEqual(result.subjects.map(s => s.credit), [4, 2, 2, 2, 2, 4]);
+  assert.deepEqual(c.semesterTotals(result), parsed.file_totals);
+  assert.deepEqual(creditReport(['진로와 직업'], 2).creditChoices[0].options, [2]);
+  assert.deepEqual(creditReport(['스포츠 문화', '음악'], 4).creditChoices[0].options, [2]);
+});
+
+test('국어·영어·수학·사회·과학 중 한 과목만 섞여도 해당 묶음에서 2학점 선택과 저장을 거부한다', () => {
+  for (const name of ['화법과 언어', '영어Ⅰ', '대수', '세계시민과 지리', '물리학']) {
+    const parsed = creditReport(['진로와 직업', name], 4);
+    assert.deepEqual(parsed.creditChoices[0].options, [4], name);
+    assert.throws(() => applyCredits(parsed, [2, 4]), ParseError, name);
+  }
+  assert.throws(() => creditReport(['화학'], 2), /나눌 수 없어요/);
+  assert.deepEqual(creditReport(['음악', '진로와 직업'], 8).creditChoices[0].options, [4]);
 });
 
 test('인쇄용 표에서 빠진 학기·다른 소계·나눌 수 없는 학점·모르는 과목을 조용히 넘기지 않는다', () => {

@@ -1,0 +1,71 @@
+검사 파일	첫 실행	최종 실행	재검사 때 반영한 조건
+scripts/check-ai-dot.mjs	완료	완료	기본 검사
+scripts/check-ai-read.mjs	완료	완료	기본 검사
+scripts/check-annual.mjs	완료	완료	기본 검사
+scripts/check-ask.mjs	실패	완료	설치본의 최신 버전 안내와 Esc 닫기 확인
+scripts/check-assignment-grid.mjs	완료	완료	기본 검사
+scripts/check-backup.mjs	완료	완료	기본 검사
+scripts/check-character.mjs	완료	완료	기본 검사
+scripts/check-contact.mjs	완료	완료	기본 검사
+scripts/check-curriculum-report.mjs	완료	완료	기본 검사
+scripts/check-empty-guides.mjs	완료	완료	기본 검사
+scripts/check-feedback.mjs	완료	완료	기본 검사
+scripts/check-folder.mjs	완료	완료	기본 검사
+scripts/check-home-delete.mjs	완료	완료	기본 검사
+scripts/check-icons.mjs	실패	완료	현재 아이콘 16개와 작업 버전의 이름 붙여 저장 확인
+scripts/check-incoming.mjs	완료	완료	기본 검사
+scripts/check-interactions.mjs	실패	완료	현재 진급자료 경로, 실제 편성 적용과 진급 적용 메뉴 사용
+scripts/check-later.mjs	완료	완료	기본 검사
+scripts/check-manual-assign.mjs	완료	완료	기본 검사
+scripts/check-mixed.mjs	완료	완료	기본 검사
+scripts/check-mobile.mjs	완료	완료	기본 검사
+scripts/check-operations.mjs	실패	완료	설치본이 사용 중인 버전 저장 모듈에 실패 주입
+scripts/check-plans.mjs	기능 완료 · 스타일 차단	기능 완료 · 스타일 차단	기본 검사
+scripts/check-pretendard.mjs	실패	완료	설치된 글꼴 파일 경로와 실제 렌더링 글꼴 확인
+scripts/check-s1.mjs	완료	완료	기본 검사
+scripts/check-s2.mjs	완료	완료	기본 검사
+scripts/check-s3.mjs	완료	완료	기본 검사
+scripts/check-s4.mjs	완료	완료	기본 검사
+scripts/check-s5.mjs	완료	완료	기본 검사
+scripts/check-s6.mjs	완료	완료	기본 검사
+scripts/check-s7.mjs	완료	완료	기본 검사
+scripts/check-s8.mjs	완료	완료	기본 검사
+scripts/check-s9.mjs	완료	완료	기본 검사
+scripts/check-s11.mjs	완료	완료	기본 검사
+scripts/check-s12.mjs	완료	완료	기본 검사
+scripts/check-s13.mjs	완료	완료	기본 검사
+scripts/check-s14.mjs	완료	완료	기본 검사
+scripts/check-s15.mjs	완료	완료	기본 검사
+scripts/check-s16.mjs	완료	완료	기본 검사
+scripts/check-s17.mjs	완료	완료	기본 검사
+scripts/check-s18.mjs	완료	완료	기본 검사
+scripts/check-s19.mjs	실패	완료	현재 편성 탭 4개와 이름 확인
+scripts/check-s20.mjs	완료	완료	기본 검사
+scripts/check-s21.mjs	완료	완료	기본 검사
+scripts/check-s22.mjs	완료	완료	기본 검사
+scripts/check-s23.mjs	완료	완료	기본 검사
+scripts/check-s24.mjs	완료	완료	기본 검사
+scripts/check-s25.mjs	완료	완료	기본 검사
+scripts/check-s26.mjs	완료	완료	기본 검사
+scripts/check-s27.mjs	완료	완료	기본 검사
+scripts/check-s28.mjs	완료	완료	기본 검사
+scripts/check-s29.mjs	기능 완료 · 스타일 차단	기능 완료 · 스타일 차단	기본 검사
+scripts/check-s50.mjs	완료	완료	기본 검사
+scripts/check-s54.mjs	완료	완료	기본 검사
+scripts/check-s55.mjs	완료	완료	기본 검사
+scripts/check-s56.mjs	완료	완료	기본 검사
+scripts/check-s84.mjs	기능 완료 · 스타일 차단	기능 완료 · 스타일 차단	기본 검사
+scripts/check-school.mjs	기능 완료 · 스타일 차단	기능 완료 · 스타일 차단	기본 검사
+scripts/check-school-info.mjs	완료	완료	기본 검사
+scripts/check-teacher-hours.mjs	기능 완료 · 스타일 차단	기능 완료 · 스타일 차단	기본 검사
+scripts/check-teaching-auto.mjs	기능 완료 · 스타일 차단	기능 완료 · 스타일 차단	기본 검사
+scripts/check-textbook.mjs	완료	완료	기본 검사
+scripts/check-timetable.mjs	기능 완료 · 스타일 차단	기능 완료 · 스타일 차단	기본 검사
+scripts/check-timetable-flow.mjs	기능 완료 · 스타일 차단	기능 완료 · 스타일 차단	기본 검사
+scripts/check-trade.mjs	실패	완료	진급안 적용 시 앱 내부 확인 창 선택
+scripts/check-transfer.cjs	실패	완료	학교 설정 교체 확인 창에서 바꾸기 선택
+scripts/check-updates.mjs	실패	완료	설치본의 최신 버전 응답 확인
+scripts/check-usage-menu.mjs	실패	완료	운영 관리가 포함된 메뉴 순서 확인
+scripts/check-versions.mjs	완료	완료	기본 검사
+scripts/check-visit.mjs	실패	기능 완료 · 스타일 차단	수업 이동 확인 창 선택
+scripts/check-windows.mjs	완료	완료	기본 검사

@@ -3,6 +3,20 @@ const { app, BrowserWindow, ipcMain, dialog: nativeDialog, shell } = require('el
 const dialog = require('./lib/ask-box').wrap(nativeDialog, ipcMain);
 const fs = require('node:fs');
 const path = require('node:path');
+const manualName = 'Gyojeom-Teachers-Guide-v1.0.pdf';
+const manualFile = path.join(__dirname, 'website', 'manual', manualName);
+handle('manual:read', () => fs.promises.readFile(manualFile));
+handle('manual:save', async event => {
+  const owner = BrowserWindow.fromWebContents(event.sender);
+  const choice = await nativeDialog.showSaveDialog(owner, {
+    title: '교점 매뉴얼 내려받기',
+    defaultPath: path.join(app.getPath('downloads'), manualName),
+    filters: [{ name: 'PDF', extensions: ['pdf'] }],
+  });
+  if (choice.canceled) return { canceled: true };
+  await fs.promises.copyFile(manualFile, choice.filePath);
+  return { saved: true };
+});
 const w = require('./lib/work');
 const enroll = require('./lib/enroll');
 const promote = require('./lib/promote');

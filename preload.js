@@ -2,6 +2,8 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 // 화면이 쓸 수 있는 기능은 이것뿐이다. 화면은 파일에 직접 손대지 못한다.
 contextBridge.exposeInMainWorld('gyojeom', {
+  readManual: () => ipcRenderer.invoke('manual:read'),
+  saveManual: () => ipcRenderer.invoke('manual:save'),
   setCharacterColor: (color) => ipcRenderer.send('character:color', color),
   openGridWindow: (file, term) => ipcRenderer.invoke('grid:open', file, term), // 이동반 작업표 새 창
   gridEvent: (message) => ipcRenderer.send('grid:event', message), // 작업표 창 → 교점 창

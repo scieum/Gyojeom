@@ -62,7 +62,9 @@ async function showHome(error, badPath) {
         <button type="button" id="check-update" class="${btnGhost}">업데이트 확인</button>
         <button type="button" id="open-other" class="${btnGhost}">다른 작업 파일 열기</button>
         <a href="#/work/new" id="new-work" class="${btn}">새 작업 만들기</a></div></div>
-      <div class="mx-auto flex max-w-[746px] justify-end pt-3"><button type="button" class="tr-trigger" data-transfer>백업과 자료 공유</button></div>
+      <div class="mx-auto flex max-w-[746px] justify-end gap-2 pt-3">
+        <button type="button" class="tr-trigger" data-manual aria-haspopup="dialog">매뉴얼 보기</button>
+        <button type="button" class="tr-trigger" data-transfer>백업과 자료 공유</button></div>
       <div id="recent" class="mx-auto max-w-[746px] pt-4">불러오는 중…</div>
     </section>`));
   document.getElementById('open-other').addEventListener('click', pickAndOpen);

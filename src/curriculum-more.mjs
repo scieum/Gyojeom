@@ -54,11 +54,11 @@ export function chooseReportCredits(choices) {
     const rows = choices.map(({ sem, credits, options }, i) => {
       const label = SEMS[sem] + ' · ' + credits + '학점';
       return `<div class="cm-credit-row" role="radiogroup" aria-label="${label}"><b>${label}</b>
-        ${[3, 4].map(n => `<label><input type="radio" name="group${i}" value="${n}" required ${options.includes(n) ? '' : 'disabled'}>
+        ${[2, 3, 4].map(n => `<label><input type="radio" name="group${i}" value="${n}" required ${options.includes(n) ? '' : 'disabled'}>
           <span>${n}학점 ${options.includes(n) ? '× ' + credits / n + '과목' : '불가'}</span></label>`).join('')}</div>`;
     });
     dialog.innerHTML = `<form method="dialog"><h2 id="report-title">선택과목은 한 과목에 몇 학점인가요?</h2>
-      <p class="cm-muted">묶음 총학점만 있어요. 학기마다 과목당 학점을 골라 주세요.</p>
+      <p class="cm-muted">묶음 총학점과 모든 선택과목의 학점 범위에 맞는 값만 고를 수 있어요.</p>
       ${rows.join('')}<footer><button type="button" class="cm-btn-ghost">취소</button>
       <button class="cm-btn" value="import" disabled>가져오기</button></footer></form>`;
     document.body.append(dialog);
