@@ -1,4 +1,4 @@
 {
-  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.8.2\",\"bytes\":120724970,\"sha256\":\"dd5ed90ecdedd80bf373254096997b1c483387026a0810e938212dd9a0e0ef4b\",\"notes\":\"진급반 통반 옵션: 수강신청 결과로 통반 안을 찾아 고르면 반 배정 조건이 채워져요\\n묻는 창을 Windows 기본 창 대신 교점 화면 안에 띄워요\\n문의 메뉴: 구글 설문으로 문의하고 만든이의 다른 웹앱을 볼 수 있어요\\n이동반 시간 배치 표 정리와 타임 구성 비교 카드 간격 넓히기\"}",
-  "signature": "28CHDhwTUzyDGuc7nu8MAjigwvY4zdIhRra52pzO0NcGf33rvNk66EiVGTAMt8SG4hL5U5VFd/nHmDicFEObCQ=="
+  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.8.3\",\"bytes\":120725236,\"sha256\":\"ef55b469fcf559abd3db38ab961a2c2dae3ee73d0902ebecc09a5876b9989031\",\"notes\":\"이동반 편성: 편성 작업표를 시간 묶음으로 합쳐 자동 편성부터 배정 확정까지 한 화면에서 해요\\n학생별 배정 칸에 듣는 타임(A·B·C)을 보여 주고, 분반별 추가 허용은 편성 조건에서 넣어요\\n표 머리의 용어에 마우스를 올리면 뜻을 바로 위에 보여 줘요\\n진급반 반 배정을 엑셀로 저장해요\"}",
+  "signature": "MLS/qZXBjHj6Ea3uJoD3btUu//d6kozaZrC+0Ztq4fPTpryjyjUQJKH5rAPGweYy+QSDdkTXnsUnMn0hcLEjCA=="
 }
