@@ -1,4 +1,4 @@
 {
-  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"1.0.0\",\"bytes\":120743584,\"sha256\":\"ea34bd83120d1ed55f296e34d313a3f146421d734a870e05b20e00b74c405b86\",\"notes\":\"정식 버전 1.0.0이에요\\n사회·과학 교사의 세부 전공을 정하면 교과 담당 자동 채우기가 전공 과목을 먼저 나눠요\\n교차 과목(음악·미술)은 그 학기에 듣는 반에만 시수를 넣고, 반별 시수에서 듣는 반을 정해요\\n시간 묶음을 맨 처음 화면으로 되돌리고 자동 편성은 횟수 지정 줄에서 해요\\n편제표 세로·가로 PDF를 학교 매크로 양식 모양으로 저장해요\"}",
-  "signature": "TR/5Jdcig7LmEc22xG32azKOUXcfGWrUbA7HjtKU6DMiIspMGXu/ygjNtoy1h3tCqp8mYu4Bt2vJWsFcoP5UCQ=="
+  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"1.0.1\",\"bytes\":121350768,\"sha256\":\"6331933ec7099716d5310f97262b6cb83111dd9330f5a757fc9c83dfb5709640\",\"notes\":\"나이스의 3개년 교육과정 편성표 엑셀과 텍스트 PDF를 PC에서 바로 읽을 수 있어요.\\n선택 묶음 총학점만 있으면 학기별로 3학점이나 4학점을 고르고 선택 과목 수를 확인할 수 있어요.\\n빈 병합 칸이 있는 엑셀을 읽다가 멈추는 문제를 고쳤어요.\"}",
+  "signature": "XUtLdPiTP45Y4DLWB0UBirBQHWmW6PNVNsCb45fEPOhRcOlqMvUVsQErvX83Skwf1mBKNxJVhfReZA++NXnaBQ=="
 }
