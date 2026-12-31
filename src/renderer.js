@@ -1494,7 +1494,7 @@ async function showCredits(priorError) {
           ${c.areas.map((a) => `<td class="px-1 text-right">${r.areas[a] || ''}</td>`).join('')}
           <td class="px-2 text-right font-semibold ${r.over ? 'text-[#e03131]' : ''}"><button class="credit-limit">${r.kme}${r.limit==null?'':' / '+r.limit}${r.over ? ' 초과' : ''}</button></td><td class="px-2 text-right">${r.total}</td><td class="px-2 text-right font-semibold text-[#364fc7]">${r.prior || ''}</td><td class="px-2 text-right">${r.joint || ''}</td>
           <td class="text-xs text-[#f59f00]" title="${esc(r.unknown.join(', '))}">${r.unknown.length ? `학점 모름 ${r.unknown.length}` : ''}</td></tr>`).join('')}</tbody></table></div>`;
-  app.replaceChildren(el(c ? `<section>${workHeader('학생별 이수학점')}<div class="gyo-panel">${body}</div></section>` : `<section class="gyo-full">${workHeader('학생별 이수학점')}${body}</section>`));
+  app.replaceChildren(el(c ? `<section>${workHeader('학생 자료')}<div class="gyo-panel">${body}</div></section>` : `<section class="gyo-full">${workHeader('학생 자료')}${body}</section>`));
   if(c)(await import('./credit-limit.mjs')).bindLimits(c,esc);
   if(c)(await import('./transfer-credits.mjs')).bindManual(c,current.filePath,esc,btn,showCredits);
   for (const b of document.querySelectorAll('[data-prior]')) b.onclick = async () => {
