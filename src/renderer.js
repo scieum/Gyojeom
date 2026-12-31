@@ -1302,9 +1302,17 @@ async function showCurriculumYear() {
   const years = [y.workYear - 1, y.workYear, y.workYear + 1, ...(y.schoolYear < y.workYear - 1 || y.schoolYear > y.workYear + 1 ? [y.schoolYear] : [])];
   const yearSelect = `<select id="year-pick" class="gyo-edit-select flex w-[120px] font-semibold" aria-label="학년도">${years.map((v) => `<option value="${v}" ${v === y.schoolYear ? 'selected' : ''}>${v}학년도</option>`).join('')}</select>`;
   app.replaceChildren(el(`<section class="gyo-full">${workHeader('편제표', { action: yearSelect })}
-    ${y.grades.some(g=>g.found)?`<div id="year-view" class="grid min-h-0 flex-1 grid-cols-3 gap-4 p-4">${y.grades.map(card).join('')}</div>`:
+    ${y.grades.some(g=>g.found)?`<div class="flex shrink-0 items-center gap-2 px-4 pt-3"><span class="flex-1 truncate text-[12px] text-[#707070]">${y.schoolYear}학년도 1·2·3학년 편제표를 이 모양 그대로 저장해요 · 엑셀은 학년마다 시트, PDF는 A4 가로 한 장</span>
+      <span id="notice" role="status" hidden></span><button type="button" id="year-xlsx" class="${btnGhost} shrink-0">엑셀로 저장</button><button type="button" id="year-pdf" class="${btn} shrink-0">PDF로 저장</button></div>
+      <div id="year-view" class="grid min-h-0 flex-1 grid-cols-3 gap-4 p-4 pt-3">${y.grades.map(card).join('')}</div>`:
       appearance.empty('year-view','아직 등록된 편제표가 없어요','학년별 편제표를 같은 작업 폴더에 저장하면 한눈에 비교할 수 있어요.','#/curriculum','과목표에서 시작하기','upload')}</section>`));
   document.getElementById('year-pick').addEventListener('change', (e) => { yearPick = Number(e.target.value); showCurriculumYear(); });
+  for (const kind of ['xlsx', 'pdf']) document.getElementById('year-' + kind)?.addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    const r = await window.gyojeom.saveCurriculumYear(current.filePath, y.schoolYear, kind);
+    e.target.disabled = false;
+    if (r.ok) ui.saved(`${r.file}을(를) 저장했어요.`); else if (r.error) ui.saved(r.error);
+  });
 }
 
 // S29·D4 공동교육과정 (피그마 '/work/upload/joint' 6가지) — 비었을 때 / 목록(종류별 걸러 보기) / 학생 고름(오른쪽 자세히) / 직접 더하기 창 / 명단 올린 직후

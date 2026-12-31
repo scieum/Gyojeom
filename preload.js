@@ -52,6 +52,7 @@ contextBridge.exposeInMainWorld('gyojeom', {
   exportCurriculum: (workFile, kind) => ipcRenderer.invoke('curriculum:export', workFile, kind),
   intakePreview: workFile => ipcRenderer.invoke('curriculum:intake-preview', workFile),
   getCurriculumYear: (workFile, year) => ipcRenderer.invoke('curriculum:year', workFile, year),
+  saveCurriculumYear: (workFile, year, kind) => ipcRenderer.invoke('curriculum:year-save', workFile, year, kind),
   // 편제표 더 보기 (src/curriculum-more.mjs): previous · resolve · cca-total · rules · rule · rules-reset · checked · hours-preview
   curriculumMore: (action, ...args) => (['previous', 'resolve', 'cca-total', 'rules', 'rule', 'rules-reset', 'checked', 'hours-preview'].includes(action)
     ? ipcRenderer.invoke(`curriculum:${action}`, ...args) : Promise.reject(new Error(action))),

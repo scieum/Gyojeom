@@ -1130,6 +1130,23 @@ handle('curriculum:year', (event, workFile, year) => {
   const schoolYear = Number(year) || doc.work.school_year; // 학년도 보기에서 다른 학년도를 고를 수 있다
   return { schoolYear, workYear: doc.work.school_year, grades: curriculum.yearView(path.dirname(workFile), schoolYear) };
 });
+// 학년도 보기 엑셀·PDF 저장 (피그마 635:24967)
+handle('curriculum:year-save', async (event, workFile, year, kind) => {
+  const doc = w.readDoc(workFile);
+  const schoolYear = Number(year) || doc.work.school_year;
+  const y = { schoolYear, grades: curriculum.yearView(path.dirname(workFile), schoolYear) };
+  if (!y.grades.some((g) => g.found)) return { error: '저장할 편제표가 없어요.' };
+  const ext = kind === 'pdf' ? 'pdf' : 'xlsx';
+  const pick = await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender), { title: '학년도 편제표 저장',
+    defaultPath: path.join(path.dirname(workFile), `${schoolYear}학년도 편제표.${ext}`), filters: [ext === 'pdf' ? { name: 'PDF', extensions: ['pdf'] } : { name: '엑셀', extensions: ['xlsx'] }] });
+  if (pick.canceled || !pick.filePath) return { canceled: true };
+  const out = require('./lib/curriculum-year-file');
+  try {
+    if (ext === 'pdf') fs.writeFileSync(pick.filePath, await out.pdf(y, schoolInfo.readSchool(schoolPath())?.name));
+    else await out.xlsx(y).xlsx.writeFile(pick.filePath);
+  } catch (e) { return { error: fileMessage(e, ext === 'pdf' ? undefined : 'excel') }; }
+  return { ok: true, file: path.basename(pick.filePath) };
+});
 
 // S21 편제표 시작: 빈 표 / 다른 학년(같은 폴더의 앞뒤 입학년도, 가까운 해부터) 편제표 복사
 handle('curriculum:start', (event, workFile, how, opts) => {

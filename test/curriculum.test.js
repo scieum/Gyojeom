@@ -198,6 +198,15 @@ test('S27: 한 학년도의 1~3학년 편제표 — 학년마다 그 입학년�
   assert.deepEqual([g2.entryYear, g2.sems, g2.totals], [2026, ['2-1', '2-2'], [12, 4]]);
   assert.deepEqual(g2.groups.map((g) => [g.name, g.half, g.credits]), [['2-1 A그룹', 0, 8], ['2-2 B그룹', 1, 4]]);
   assert.deepEqual([g3.entryYear, g3.found], [2025, false]);
+  // 학년도 보기 저장 (피그마 635:24967): 선택 그룹은 첫 과목 줄의 그 학기 칸에 '택n 학점', 편제표 없는 학년은 시트 없음
+  const yf = require('../lib/curriculum-year-file');
+  const r2 = yf.rows(g2);
+  assert.deepEqual(r2.find((r) => r[0] === '학생 선택').slice(0, 2), ['학생 선택', 'A그룹']);
+  assert.ok(r2.some((r) => /^택\d/.test(r[3]) && / 8$/.test(r[3])));
+  const wb = yf.xlsx({ schoolYear: 2027, grades: [g1, g2, g3] });
+  assert.deepEqual(wb.worksheets.map((w) => w.name), ['1학년', '2학년']);
+  assert.equal(wb.getWorksheet('1학년').getCell('A1').value, '2027학년도 1학년 (2027학년도 입학)');
+  assert.match(yf.html({ schoolYear: 2027, grades: [g1, g2, g3] }, '교점고'), /size:A4 landscape/);
 });
 
 test('S28: 수강신청 결과와 편제표 맞춰 보기 — 편제표에 없는 과목, 학기가 다른 과목, 신청 파일에 없는 선택 과목', () => {
