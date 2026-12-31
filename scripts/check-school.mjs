@@ -58,7 +58,7 @@ try {
   assert.equal(await page.locator('#pc-cards button').count(),3);
   assert.ok(!work.readDoc(file).promotion.plan);
   await page.click('[data-rank="2"]');
-  await page.evaluate(()=>{window.confirm=()=>true});
+  await page.evaluate(()=>{window.confirm=()=>true;window.confirmAsk=async()=>true});
   await page.click('#pc-apply');
   await page.waitForSelector('#pm-board');
   assert.match(await page.innerText('#pm-board'),/2\.50/);
@@ -70,6 +70,13 @@ try {
   await page.fill('#pm-id-query','10118');
   assert.match(await page.innerText('.pm-crosscheck'),/20102/);
   await page.fill('#pm-id-query','');
+  // 신학번 4자리 (피그마 636:25063): 고르면 신학번이 2101처럼, 다시 5자리로
+  await page.click('[data-digits="4"]');
+  await page.locator('[data-digits="4"][aria-pressed="true"]').waitFor();
+  assert.match(await page.innerText('.pm-crosscheck'),/\b2101\b/);
+  await page.screenshot({path:path.join(tmp,'promotion-digits4.png')});
+  await page.click('[data-digits="5"]');
+  await page.locator('[data-digits="5"][aria-pressed="true"]').waitFor();
   await page.screenshot({path:path.join(tmp,'promotion-crosscheck.png')});
   const template=path.join(tmp,'학교양식.xlsx'),copy=path.join(tmp,'채운양식.xlsx');
   const input=new Excel.Workbook();
@@ -264,10 +271,10 @@ try {
   assert.ok(await page.isDisabled('#allocate'));
   assert.ok(await page.isHidden('#ex-clash-panel'));
   // 겹침이 있으면 저장할 수 없어 옮기기 전에 묻는다 (아니요 → 시간표에 그대로 남음)
-  await page.evaluate(()=>{window.confirm=()=>false;location.hash='#/exam';});
+  await page.evaluate(()=>{window.confirm=()=>false;window.confirmAsk=async()=>false;location.hash='#/exam';});
   await page.waitForFunction(()=>location.hash==='#/exam/schedule');
   assert.match(await page.innerText(first),/겹침 1명/);
-  await page.evaluate(()=>{window.confirm=()=>true;});
+  await page.evaluate(()=>{window.confirm=()=>true;window.confirmAsk=async()=>true;});
   await page.screenshot({path:path.join(tmp,'conflict.png')});
   await page.locator('#ex-matrix').evaluate(el=>el.scrollIntoView({block:'center'}));
   await page.dragAndDrop(first+' [data-course="1"]','#ex-matrix tbody tr:nth-child(2) td:last-child');

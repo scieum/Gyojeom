@@ -478,7 +478,7 @@ export async function renderPromote(data, ctx) {
       ? `<div class="pm-empty">${appearance.art('inspect', 96)}<h2>아직 진급번호를 붙일 수 없어요</h2><p>${placed ? '반 배정에서 미배정·조건 위반 학생을 먼저 해결해 주세요' : '반 배정을 마치면 반마다 이름순으로 진급번호가 붙어요'}</p>${link('#/promote', '반 배정 보기')}</div>`
       : `<div class="pm-tools"><div class="pm-rooms"><button type="button" data-room="0" aria-pressed="${!ui.room}">전체 <span>${rows.length}</span></button>${groups.map(([n, g]) => `<button type="button" data-room="${n}" aria-pressed="${ui.room === n}">${n}반 <span>${g.length}</span></button>`).join('')}</div>
         <span class="pm-hint">${data.applied ? '학생 자료에 넘겼어요 · ' : ''}진급번호는 반마다 이름순으로 매겨요</span></div>
-        <div class="pm-ids"><b>학번 대조</b><input id="pm-id-query" type="search" class="pm-search" aria-label="이름, 구학번 또는 신학번 검색" placeholder="이름, 구학번 또는 신학번 검색">${button('pm-neis-open','나이스 양식 채우기')}</div>
+        <div class="pm-ids"><b>학번 대조</b><input id="pm-id-query" type="search" class="pm-search" aria-label="이름, 구학번 또는 신학번 검색" placeholder="이름, 구학번 또는 신학번 검색"><span class="pm-digits" role="group" aria-label="신학번 자리수"><span>신학번</span>${[5, 4].map((n) => `<button type="button" data-digits="${n}" aria-pressed="${data.digits === n}">${n}자리</button>`).join('')}</span>${button('pm-neis-open','나이스 양식 채우기')}</div>
         <table class="pm-table pm-crosscheck"><thead><tr><th>성명</th><th>구학번</th><th>신학번</th><th>진급반</th><th class="r">번호</th></tr></thead>
         ${shown.map(([n,g])=>`<tbody><tr class="pm-group"><td colspan="5"><b>${grade}학년 ${n}반</b><span>${g.length}명 · 남 ${g.filter(r=>people.get(r.prev_no)?.gender==='남').length} · 여 ${g.filter(r=>people.get(r.prev_no)?.gender==='여').length}</span></td></tr>${g.map(r=>`<tr data-student-id="${esc([r.name,r.prev_no,r.new_student_no].join(' '))}"><td><b>${esc(r.name)}</b></td><td>${esc(r.prev_no)}</td><td><b>${esc(r.new_student_no)}</b></td><td>${grade}학년 ${n}반</td><td class="r">${r.new_number}</td></tr>`).join('')}</tbody>`).join('')}</table><p id="pm-no-id" hidden>일치하는 학생이 없어요.</p>`;
     page(rows ? `${rows.length}명` : '', rows ? button('export', '진급자료 저장') + button('apply', '학생 자료로 넘기기', true) : '', body);
@@ -497,6 +497,7 @@ export async function renderPromote(data, ctx) {
       $('pm-no-id').hidden=!!count;
     });
     $('pm-neis-open')?.addEventListener('click',async()=> (await import('./promotion-neis.mjs')).openNeis({api,path,rows,esc}));
+    for (const b of app.querySelectorAll('[data-digits]')) b.addEventListener('click', () => { if (data.digits !== +b.dataset.digits) run('digits', { digits: +b.dataset.digits }); }); // 피그마 636:25063
     $('export')?.addEventListener('click', () => run('export'));
     $('apply')?.addEventListener('click', async () => { if (confirm('기존 진급자료를 현재 배정안으로 바꿀까요?')) { await run('apply'); renderSide(); } });
     return;

@@ -50,3 +50,14 @@ test('성별 가능 반 조건 때문에 못 모은 학생은 미반영으로 �
   assert.equal(r.unmet.length,1);
   assert.equal(r.summary.violations,0);
 });
+test('신학번 자리수: 안 고르면 구학번 자리수, 4자리를 고르면 반 한 자리 · 10반 이상은 막음 (피그마 636:25063)',()=>{
+  const state={};
+  let r=promotion(doc,{students:[]},state,'assign',{count:2,pairs:[]});
+  assert.equal(r.digits,5);
+  assert.match(r.numbers[0].new_student_no,/^20\d{3}$/);
+  r=promotion(doc,{students:[]},state,'digits',{digits:4});
+  assert.equal(r.digits,4);
+  assert.ok(r.numbers.every(n=>n.new_student_no===`2${n.new_class}${String(n.new_number).padStart(2,'0')}`));
+  assert.throws(()=>promotion(doc,{students:[]},{plan:{'10101':10}},'digits',{digits:4}),/9반까지/);
+  assert.equal(require('../lib/student-ids').numberFor(3,1,5,'20101'),'30105');
+});

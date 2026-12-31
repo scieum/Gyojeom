@@ -396,6 +396,12 @@ label.pm-print-foot { display: flex; align-items: center; gap: 8px; font-size: 1
 
 .pm-ids { display:flex; gap:12px; align-items:center; min-height:56px; padding:0 16px; }
 .pm-ids button { margin-left:auto; }
+/* 신학번 5자리·4자리 (피그마 636:25063) */
+.pm-digits { margin-left:auto; display:inline-flex; align-items:center; gap:2px; padding:3px; border-radius:8px; background:#f3f3f3; font-size:12px; color:#707070; }
+.pm-digits > span { padding:0 4px 0 8px; }
+.pm-ids .pm-digits button { margin-left:0; height:26px; padding:0 10px; border-radius:6px; color:#707070; }
+.pm-ids .pm-digits button[aria-pressed="true"] { background:#fff; color:#141414; font-weight:600; }
+.pm-ids .pm-digits ~ button { margin-left:0; }
 #app #pm-id-query { width:242px; max-width:46%; }
 #app .pm-crosscheck [hidden], #app #pm-no-id[hidden] { display:none; }
 #pm-no-id { padding:16px; }
