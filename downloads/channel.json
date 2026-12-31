@@ -1,4 +1,4 @@
 {
-  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.8.1\",\"bytes\":120593352,\"sha256\":\"5296a971b085e8c8ffbd4f765d2bc0774f519fd592563cdd14fa22a426a9f2b1\",\"notes\":\"두 줄로 나눈 분반(예: 5/2)을 줄마다 한 타임에 함께 배치\\n2+2 통합 이동반 미배정 줄이기와 타임 추천 여러 안 비교, 음악·미술 두 학기 바꿔 듣기\\n학생별 과목 타임표 엑셀 저장과 다른 프로그램 편성 그대로 가져오기\\n학년별 책걸상 필요 수와 고사실 정원 채우기, 진급반 운동부·같은 반 희망 표시와 진급자료 막힌 이유\"}",
-  "signature": "NcK/dJAUIrU7cc4Gj9zoCl4jLu7xL92ucQrRMX8yjt+kIFFFkcQSeQLXb4A6PB0gbf+bkWqzTvPBaHnWqsfMBA=="
+  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"0.8.2\",\"bytes\":120724970,\"sha256\":\"dd5ed90ecdedd80bf373254096997b1c483387026a0810e938212dd9a0e0ef4b\",\"notes\":\"진급반 통반 옵션: 수강신청 결과로 통반 안을 찾아 고르면 반 배정 조건이 채워져요\\n묻는 창을 Windows 기본 창 대신 교점 화면 안에 띄워요\\n문의 메뉴: 구글 설문으로 문의하고 만든이의 다른 웹앱을 볼 수 있어요\\n이동반 시간 배치 표 정리와 타임 구성 비교 카드 간격 넓히기\"}",
+  "signature": "28CHDhwTUzyDGuc7nu8MAjigwvY4zdIhRra52pzO0NcGf33rvNk66EiVGTAMt8SG4hL5U5VFd/nHmDicFEObCQ=="
 }
