@@ -12,6 +12,9 @@ export function receipt(v,s,esc){
       : esc(x.name);
     return `<tr${now?' class="ordered"':''}><td>${i+1}</td><td>${subject}</td><td>${esc(x.group)}</td><td><span class="book-check"></span></td></tr>`;
   });
+  // 신청했지만 교과서가 없는 과목도 보여 줘야 빠졌다고 오해하지 않는다 (사용자 2026-12-31, 피그마 632:25253)
+  const without=v.subjects.filter(x=>x.none && s.picks.includes(x.key));
+  for(const x of without)rows.push(`<tr class="none"><td></td><td>${esc(x.name)} <small>교과서 없음</small></td><td>${esc(x.group)}</td><td>—</td></tr>`);
   node.innerHTML=`
     <div class="book-year">${esc(v.year)}학년도 · ${esc(v.grade)}학년</div>
     <h2>교과서 수령 확인서<span>받을 교과서 <strong>${books.length}권</strong></span></h2>
@@ -20,6 +23,8 @@ export function receipt(v,s,esc){
     ${books.some(x=>ordered.has(x.key))?`<div class="book-note"><b>※ 표시 과목은 꼭 받아 가세요</b>
       교과서를 주문한 뒤에 수강신청을 바꾼 과목이에요. 교과서는 주문할 때 신청한 과목으로 나왔어요.<br>
       지금 듣는 과목이 아니어도 이 교과서를 꼭 받아 가야 해요.</div>`:''}
+    ${without.length?`<div class="book-note none"><b>교과서 없음 과목은 받을 책이 없어요</b>
+      신청한 과목이지만 학교에서 나눠 주는 교과서가 없는 과목이에요.<br>수업은 그대로 들어요.</div>`:''}
     <footer><span>받은 날</span><span>학생 서명</span></footer>`;
   return node;
 }

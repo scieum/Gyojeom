@@ -112,14 +112,19 @@ try {
   const receipt=page.locator('.student-view .book-receipt').first(); // 확인서는 학생 순서대로 이어 붙는다
   await receipt.waitFor();
   assert.deepEqual(await receipt.locator('th').allTextContents(), ['번호','과목','구분','받음']);
-  assert.equal(await receipt.locator('.book-check').count(),await receipt.locator('tbody tr').count());
+  assert.equal(await receipt.locator('.book-check').count(),await receipt.locator('tbody tr:not(.none)').count()); // 교과서 없음 줄은 받음 '—'
   assert.equal(await receipt.locator('.ordered small').innerText(),'주문 때 과목');
-  assert.equal(await receipt.locator('.book-note').count(),1);
+  assert.equal(await receipt.locator('.book-note:not(.none)').count(),1);
   const pdf=path.join(tmp,'student.pdf');
   await ctx.app.evaluate(({dialog},filePath)=>{dialog.showSaveDialog=async()=>({filePath,canceled:false})},pdf);
   await page.click('#books-print');
   await page.locator('#book-preview section').waitFor();
   assert.equal(await page.locator('#book-preview footer').count(),1);
+  // 신청했지만 교과서가 없는 과목: 회색 줄과 안내 (피그마 632:25253)
+  assert.match(await page.innerText('#book-preview tr.none'),/스포츠 생활2\s*교과서 없음/);
+  assert.match(await page.innerText('#book-preview .book-note.none'),/받을 책이 없어요/);
+  await page.locator('#book-preview .book-note.none').first().scrollIntoViewIfNeeded();
+  await page.screenshot({path:path.join(tmp,'preview-none.png')});
   await page.click('#book-preview .book-scope button:has-text("반별 전체")');
   await page.screenshot({path:path.join(tmp,'preview.png')});
   assert.ok(await page.locator('#book-preview section').count()>1);
@@ -135,7 +140,7 @@ try {
   const pair=page.locator('#book-preview .book-paper.paired').first();
   assert.equal(await pair.locator('section').count(),2);
   assert.equal(await pair.locator('.book-cut').innerText(),'자르는 선');
-  assert.equal(await page.locator('#book-preview .book-note').count(),1);
+  assert.equal(await page.locator('#book-preview .book-note:not(.none)').count(),1);
   await page.evaluate(()=>window.print=()=>document.body.dataset.printed='yes');
   await page.click('#book-preview header>button:last-child');
   assert.equal(await page.locator('body').getAttribute('data-printed'),'yes');
@@ -157,7 +162,7 @@ try {
   ok('6-1: 확인서 이어 보기(휠로 다음 학생 선택), 반 전체 인쇄');
 
   await page.locator('.student-view aside button').nth(1).click();
-  assert.equal(await page.locator(`.student-view .book-stack[data-index="${second}"] .book-note`).count(),0);
+  assert.equal(await page.locator(`.student-view .book-stack[data-index="${second}"] .book-note:not(.none)`).count(),0);
   const all=path.join(tmp,'all-slips.xlsx');
   await ctx.app.evaluate(({dialog},filePath)=>{dialog.showSaveDialog=async()=>({filePath,canceled:false})},all);
   await page.click('#books-all');

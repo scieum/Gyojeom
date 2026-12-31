@@ -20,6 +20,13 @@
 .book-note { position:relative; margin-top:12px; padding:12px 15px; color:#7a4500; font-size:12px; line-height:19px; word-break:keep-all; }
 .book-note::before { content:''; position:absolute; inset:12px auto 12px 0; width:3px; background:#f59f00; }
 .book-note b { display:block; font-size:13px; margin-bottom:3px; }
+/* 교과서 없는 과목 줄과 안내 (피그마 632:25253) */
+:is(#app,body) .book-receipt tr.none td { color:#adadad; }
+:is(#app,body) .book-receipt tr.none td:nth-child(2) { color:#707070; }
+.book-receipt tr.none small { margin-left:6px; font-size:10px; color:#adadad; }
+.book-note.none { background:#f7f8fa; color:#707070; }
+.book-note.none::before { background:#c2c7d1; }
+.book-note.none b { color:#505768; }
 .book-receipt footer { display:flex; justify-content:flex-end; gap:28px; margin-top:20px; color:#707070; font-size:12px; }
 .book-receipt footer span { display:flex; align-items:flex-end; gap:8px; }
 .book-receipt footer span::after { content:''; display:block; width:120px; border-bottom:1px solid #141414; }
