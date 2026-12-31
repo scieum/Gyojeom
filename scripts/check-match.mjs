@@ -383,6 +383,56 @@ const CASES = [
     },
   },
   {
+    // 피그마 654:25468: 사회 교사 4명에게 세부 전공을 정하고 자동 채운 뒤, 이름 칸을 다시 연 화면 (오른쪽 판만)
+    name: 'timetable-major', ref: 'timetable-major.png', max: 0.021, region: { x: 357, y: 57, width: 634, height: 654 },
+    async setup(ctx) {
+      const { teachingFixture } = await import('./check-teaching-auto.mjs');
+      await go(ctx.page, '#/');
+      const work = await newWork(ctx, '2034', '2');
+      const dir = path.dirname(work);
+      teachingFixture(dir, 2034);
+      fs.rmSync(path.join(dir, '2032학년도_입학_편제표.gyojeom')); // 3학년 사회와 문화 대신 2학년 선택 과목 4개
+      const SOC = '사회(역사/도덕 포함)', g = '2-1 A그룹';
+      fs.writeFileSync(path.join(dir, '2033학년도_입학_편제표.gyojeom'), JSON.stringify({
+        format: 'gyojeom-curriculum', version: 1, entry_year: 2033, classes: 8, cca: [], groups: [{ name: g, sem: 2, min: 1, max: 1, credits: 4 }],
+        subjects: [['세계사', 4], ['사회와 문화', 3], ['윤리와 사상', 2], ['한국지리 탐구', 2]].map(([name, classes], i) => ({ id: i + 1, area: '학생선택', group: g, category: SOC, type: '일반선택', note: '', name, credit: 4, sems: [0, 0, 0, 0, 0, 0], classes })),
+      }));
+      await go(ctx.page, '#/timetable');
+      await ctx.page.click(`[data-pick="${SOC}"]`);
+      await ctx.page.fill('#tt-count', '4');
+      for (const [i, [name, major]] of [['김민준', '일반사회'], ['이서연', '윤리'], ['박지훈', '지리'], ['최유나', '역사']].entries()) {
+        await ctx.page.fill(`[data-name-index="${i}"]`, name);
+        await ctx.page.selectOption(`[data-major-index="${i}"]`, major);
+      }
+      await ctx.page.click('#tt-auto');
+      await ctx.page.locator('#tt-takes th:has-text("최유나")').waitFor();
+      assert.equal(await ctx.page.locator('[data-take="2:세계사"]').count(), 4);
+      await ctx.page.click('#tt-count'); // 이름 칸을 다시 연다
+      await ctx.page.locator('[data-major-index="3"]').waitFor();
+      await ctx.page.locator('#tt-count').blur();
+      await ctx.page.mouse.move(5, 715);
+    },
+  },
+  {
+    // 피그마 659:25569: 반별 시수 · 1학년 미술(교차)을 듣는 반을 직접 고른 화면 (1-1·1-3·1-5·1-7). 오른쪽 판만
+    name: 'timetable-cross', ref: 'timetable-cross.png', max: 0.021, region: { x: 357, y: 57, width: 634, height: 654 },
+    async setup(ctx) {
+      await go(ctx.page, '#/');
+      const work = await newWork(ctx, '2035', '1');
+      const sub = (id, name) => ({ id, area: '학교지정', group: null, category: '예술', type: '일반선택', kind: '', name, note: '교차', credit: 3, sems: [3, 3, 0, 0, 0, 0] });
+      fs.writeFileSync(path.join(path.dirname(work), '2035학년도_입학_편제표.gyojeom'), JSON.stringify({ format: 'gyojeom-curriculum', version: 1, entry_year: 2035, classes: 8, cca: [], groups: [], subjects: [sub(1, '음악'), sub(2, '미술')] }));
+      await ctx.page.evaluate((w) => window.gyojeom.timetableTask(w, 'save', { term: 1, patch: { teachers: [{ id: 't1', name: '주리리', category: '예술', standard: null }, { id: 't2', name: '차동희', category: '예술', standard: null }] } }), work);
+      await go(ctx.page, '#/timetable');
+      await ctx.page.click('[data-pick="반별 시수"]');
+      await ctx.page.locator('.tt-scroll-hours table').waitFor();
+      await ctx.page.selectOption('#tt-allocation select', '1:미술');
+      await ctx.page.click('[data-cross="pick"]');
+      for (const c of ['1-1', '1-3', '1-6', '1-8']) { await ctx.page.click(`[data-cross-class="${c}"]`); await ctx.page.locator(`[data-cross-class="${c}"]`).waitFor(); }
+      assert.deepEqual(await ctx.page.locator('.tt-scroll-hours tbody th').allInnerTexts(), ['1-1', '1-3', '1-5', '1-7']);
+      await ctx.page.mouse.move(5, 715);
+    },
+  },
+  {
     // 피그마 294:16572: 시간표 > 전체 시수 · 교과별 교사 수와 평균 (34명, 공강 넣기 끔, 사회 > 역사 펼침). 오른쪽 판만
     name: 'timetable-hours', ref: 'timetable-hours.png', max: 0.021, region: { x: 357, y: 57, width: 634, height: 654 },
     async setup(ctx) {

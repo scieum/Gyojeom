@@ -105,3 +105,15 @@ test('이동반 강의실: 같은 시간·같은 과목 분반은 다른 교실,
   const full = classrooms([grade(['3-1'], [{ name: '3학년 A타임', parts: [['3:s1', '3:s3']] }])]);
   assert.match(full.warnings[0], /3학년 A타임에 분반이 교실\(1개\)보다 많아 .+의 강의실을 정하지 못했어요/);
 });
+
+test('교차 과목: 듣는 반에만 원래 시수. 기본은 앞반·뒷반, 2학기는 서로 바뀌고, 정한 반은 짝 과목과 다음 학기에 나머지로', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gyojeom-cross-'));
+  const sub = (id, name) => ({ id, area: '학교지정', group: null, category: '예술', type: '일반선택', kind: '', name, note: '교차', credit: 3, sems: [3, 3, 0, 0, 0, 0] });
+  fs.writeFileSync(path.join(dir, '2035학년도_입학_편제표.gyojeom'), JSON.stringify({ format: 'gyojeom-curriculum', version: 1, entry_year: 2035, classes: 5, cca: [], groups: [], subjects: [sub(1, '음악'), sub(2, '미술')] }));
+  const of = (term, cross) => Object.fromEntries(tf.gather(dir, 2035, term, [5, 0, 0], undefined, cross).grades[0].subjects.map((s) => [s.name, [s.hours, s.sections.join()]]));
+  assert.deepEqual(of(1), { 음악: [3, '1-1,1-2,1-3'], 미술: [3, '1-4,1-5'] });
+  assert.deepEqual(of(2), { 음악: [3, '1-4,1-5'], 미술: [3, '1-1,1-2,1-3'] });
+  const cross = { '1:미술': ['1-1', '1-3'] }; // 1학기 미술은 1·3반
+  assert.deepEqual(of(1, cross), { 음악: [3, '1-2,1-4,1-5'], 미술: [3, '1-1,1-3'] });
+  assert.deepEqual(of(2, cross), { 음악: [3, '1-1,1-3'], 미술: [3, '1-2,1-4,1-5'] });
+});

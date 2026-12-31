@@ -2,6 +2,8 @@
 // 계산·저장·검사는 lib/timetable-task.js가 하고, 여기는 보여 주고 고친 값을 보내기만 한다.
 const CATS = ['국어', '수학', '영어', '사회(역사/도덕 포함)', '과학', '체육', '예술', '교양', '제2외국어/한문', '기술·가정/정보'];
 const SHORT = { '사회(역사/도덕 포함)': '사회', '제2외국어/한문': '제2외국어' };
+// 세부 전공 (사용자 2026-12-31, 피그마 654:25468). lib/teacher-hours.js MAJORS와 같다
+const MAJORS = { '사회(역사/도덕 포함)': ['일반사회', '윤리', '지리', '역사'], 과학: ['물리학', '화학', '생명과학', '지구과학'] };
 const DAYS = '월화수목금';
 const FIXED_KINDS = ['창체', '동아리', '자율'];
 const state = { term: 1, pick: '담임', teacher: null, cls: null, who: null, filter: 'all', adding: false, gap: false };
@@ -240,11 +242,12 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
       <button type="button" id="tt-add" class="tt-soft">교사 더하기</button></div>
       <p class="tt-note" id="tt-count-help" ${ts.length ? 'hidden' : ''}>교사 수를 입력하면 이름 칸이 생겨요. 자동 채우기를 누르면 분반을 시수가 고르게 나눠요.</p>
       <div id="tt-add-form" hidden>
-        <p class="tt-note">교사 이름을 입력하세요. 비워 둔 칸은 ${esc(short(cat))} 1, ${esc(short(cat))} 2처럼 번호로 저장돼요.</p>
+        <p class="tt-note">${MAJORS[cat] ? `교사 이름과 세부 전공을 입력하세요. 비워 둔 이름은 ${esc(short(cat))} 1, ${esc(short(cat))} 2처럼 번호로 저장돼요.<br>자동 채우기를 누르면 전공 과목은 그 전공 교사에게 먼저 나눠요.`
+          : `교사 이름을 입력하세요. 비워 둔 칸은 ${esc(short(cat))} 1, ${esc(short(cat))} 2처럼 번호로 저장돼요.`}</p>
         <div id="tt-name-grid"></div>
         <div class="tt-row"><button type="button" id="tt-new-cancel" class="tt-soft">취소</button><button type="button" id="tt-new-ok" class="tt-soft">이름 저장</button></div>
       </div>
-      <table class="tt-table" id="tt-takes"><thead><tr><th>과목</th>${ts.map((t) => `<th class="c">${esc(t.name.replace(cat, '').trim() || t.name)}</th>`).join('')}<th class="c" style="width:56px">남음</th></tr></thead><tbody>
+      <table class="tt-table" id="tt-takes"><thead><tr><th>과목</th>${ts.map((t) => `<th class="c">${esc(t.name.replace(cat, '').trim() || t.name)}${t.major ? `<span class="tt-major-head">${esc(t.major)}</span>` : ''}</th>`).join('')}<th class="c" style="width:56px">남음</th></tr></thead><tbody>
       ${subs.map((s) => {
         const r = remain(s);
         return `<tr><td><b>${esc(s.name)}</b> <span class="tt-sub">${s.grade}학년 · ${count(s)}반</span>${s.sections.length ? '' : ' <span class="tt-tag">분반 만들기 전</span>'}</td>
@@ -630,7 +633,8 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
     const subs = v.subjects.filter(s => catOf(s) === cat);
     const depts = [...new Set(subs.map(s => s.dept).filter(Boolean))];
     const field = $('tt-count'), grid = $('tt-name-grid'), form = $('tt-add-form');
-    const draft = have.map(t => ({ name:t.name, dept:t.dept }));
+    const draft = have.map(t => ({ name:t.name, dept:t.dept, major:t.major }));
+    const majors = MAJORS[cat];
     const error = message => {
       $('tt-error').hidden = !message;
       $('tt-error').textContent = message;
@@ -646,13 +650,15 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
         const item = draft[i] ??= {name:'',dept:depts.length === 1 ? depts[0] : undefined};
         const label = esc(short(cat))+' 교사 '+(i+1);
         return `<div class="tt-name-slot"><label><span>${String(i+1).padStart(2,'0')}</span>
-          <input data-name-index="${i}" aria-label="${label} 이름" placeholder="홍길동" maxlength="30" value="${esc(item.name)}"></label>
+          <input data-name-index="${i}" aria-label="${label} 이름" placeholder="홍길동" maxlength="30" value="${esc(item.name)}">
+          ${majors ? `<select class="tt-major" required data-major-index="${i}" aria-label="${label} 세부 전공"><option value="">전공 선택</option>${majors.map(m=>`<option ${m===item.major?'selected':''}>${esc(m)}</option>`).join('')}</select>` : ''}</label>
           ${depts.length > 1 ? `<select class="tt-select" data-dept-index="${i}" aria-label="${label} 담당교과"><option value="">담당교과 선택</option>${[...new Set([...depts,item.dept].filter(Boolean))].map(d=>`<option ${d===item.dept?'selected':''}>${esc(d)}</option>`).join('')}</select>` : ''}</div>`;
       }).join('');
     }
     grid.oninput = e => {
-      const {nameIndex,deptIndex} = e.target.dataset;
+      const {nameIndex,deptIndex,majorIndex} = e.target.dataset;
       if (nameIndex != null) draft[nameIndex].name = e.target.value;
+      if (majorIndex != null) draft[majorIndex].major = e.target.value || undefined;
       if (deptIndex != null) draft[deptIndex].dept = e.target.value || undefined;
     };
     field.oninput = renderNames;
@@ -674,7 +680,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
       for (let i=0;i<n;i++) {
         const prev = have[i], item = draft[i];
         const name = item.name.trim() || prev?.name || `${short(cat)} ${i+1}`;
-        const t = { ...(prev ?? {id:newId()+i,category:cat,standard:null}), name, dept:item.dept };
+        const t = { ...(prev ?? {id:newId()+i,category:cat,standard:null}), name, dept:item.dept, major:item.major };
         if (prev) teachers[teachers.indexOf(prev)] = t;
         else teachers.push(t);
         ids.push(t.id);

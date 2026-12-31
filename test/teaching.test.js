@@ -60,3 +60,30 @@ test('교사 수로 자동 채우기: 분반 수는 그대로, 교사끼리 시�
   assert.deepEqual(load, { a: 29, b: 29, c: 26 });
   assert.deepEqual(autoFill(['a'], [{ id: 'x', hours: 2, count: 0 }]), { x: {} });
 });
+
+test('세부 전공: 전공 과목은 그 전공 교사가 먼저 맡고, 넘치면 다른 교사에게. 분반 수와 시수 균형은 그대로', () => {
+  const { autoFill } = require('../lib/teaching');
+  const { majorOf } = require('../lib/teacher-hours');
+  const cat = '사회(역사/도덕 포함)';
+  const subs = [['1:통합사회2', 4, 8], ['1:한국사2', 3, 8], ['2:세계사', 4, 4], ['2:사회와 문화', 4, 3], ['2:윤리와 사상', 4, 2], ['2:한국지리 탐구', 4, 2]]
+    .map(([id, hours, count]) => ({ id, hours, count, major: majorOf(cat, id.slice(2)) }));
+  assert.deepEqual(subs.map((s) => s.major), [null, '역사', '역사', '일반사회', '윤리', '지리']);
+  assert.equal(majorOf('과학', '역학과 에너지'), '물리학');
+  assert.equal(majorOf('국어', '문학'), null);
+  const majors = { kim: '일반사회', lee: '윤리', park: '지리', choi: '역사' };
+  const takes = autoFill(Object.keys(majors), subs, majors);
+  for (const s of subs) assert.equal(Object.values(takes[s.id]).reduce((x, y) => x + y, 0), s.count);
+  assert.deepEqual(takes['2:세계사'], { choi: 4 });
+  assert.deepEqual(takes['2:사회와 문화'], { kim: 3 });
+  assert.deepEqual(takes['2:윤리와 사상'], { lee: 2 });
+  assert.deepEqual(takes['2:한국지리 탐구'], { park: 2 });
+  assert.equal(takes['1:한국사2'].choi, 3); // 평균 시수(25)까지만 맡고 나머지 한국사는 다른 교사에게
+  const load = Object.fromEntries(Object.keys(majors).map((t) => [t, subs.reduce((a, s) => a + (takes[s.id][t] ?? 0) * s.hours, 0)]));
+  assert.ok(Math.max(...Object.values(load)) - Math.min(...Object.values(load)) <= 4, JSON.stringify(load));
+});
+
+test('세부 전공을 아무도 안 정하면 자동 채우기 결과는 예전과 같다', () => {
+  const { autoFill } = require('../lib/teaching');
+  const subs = [{ id: '1:통합사회2', hours: 4, count: 8 }, { id: '1:한국사2', hours: 3, count: 8, major: '역사' }, { id: '2:세계사', hours: 4, count: 4, major: '역사' }, { id: '3:사회와 문화', hours: 4, count: 3, major: '일반사회' }];
+  assert.deepEqual(autoFill(['a', 'b', 'c'], subs, {}), autoFill(['a', 'b', 'c'], subs.map(({ major, ...s }) => s)));
+});
