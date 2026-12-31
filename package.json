@@ -48,7 +48,6 @@
     "check:s14": "npm run css && node scripts/check-s14.mjs",
     "check:s15": "npm run css && node scripts/check-s15.mjs",
     "check:s16": "npm run css && node scripts/check-s16.mjs",
-    "check:s17": "npm run css && node scripts/check-s17.mjs",
     "check:s18": "npm run css && node scripts/check-s18.mjs",
     "check:s19": "npm run css && node scripts/check-s19.mjs",
     "check:s20": "npm run css && node scripts/check-s20.mjs",

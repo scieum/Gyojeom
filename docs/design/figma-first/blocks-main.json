@@ -1,0 +1,10 @@
+{
+  "url": "https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/Gyojeom?node-id=622-24784",
+  "before": {
+    "src/renderer.js": "86e6d6a61df2d3905728dfc57d2c63542d2feaef",
+    "src/flow-board.mjs": "dc06baf2e0d0f7b9995766e781d162745b21b1eb",
+    "src/flow-students.mjs": "9a29399fa85ca2aeb287846f326d51d4ab6d80e4",
+    "src/semester-confirm.mjs": "4996d4d71e771e0cdce217bd584970cfc7a70093",
+    "src/flow-review.mjs": "0547cc3129ae17eeb54c820cc20766d2294ce7a7"
+  }
+}

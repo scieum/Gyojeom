@@ -11,7 +11,7 @@ const shot=name=>page.screenshot({path:path.join(tmp,name+'.png')});
 try{
   await newWork(ctx);
   const checks=[
-    ['work/flow','flow-empty'],['work/flow-review','review-empty'],['work/incoming','incoming-empty'],
+    ['work/blocks','flow-empty'],['work/flow-review','review-empty'],['work/incoming','incoming-empty'],
     ['work/semester-hours','hours-empty'],['work/semester-confirm','semester-empty'],
     ['curriculum/year','year-view'],['curriculum/hours','hours-error'],['exam/schedule','ex-empty'],
     ...['groups','standards','check','view','rules'].map(k=>['curriculum/'+k,k+'-empty']),
@@ -38,7 +38,7 @@ try{
   const file=path.join(tmp,'enroll.xlsx');
   await fixtures.makeEnrollXlsx(file);await ctx.queue([file]);await page.click('#enroll-pick');await page.waitForSelector('#enroll-summary');
   await page.setViewportSize({width:1900,height:630});
-  await go(page,'#/work/flow');
+  await go(page,'#/work/blocks');
   await page.waitForSelector('#flow-empty');
   await page.waitForTimeout(750);
   await shot('flow-wide');

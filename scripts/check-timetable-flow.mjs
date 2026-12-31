@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { launch, newWork, go, ok } from './check-helpers.mjs';
+import { launch, newWork, go, ok, placeReal } from './check-helpers.mjs';
 
 const require = createRequire(import.meta.url);
 const { makeStudents, makeEnrollXlsx, makePromoteXlsx, GROUPS } = require('./fixtures.js');
@@ -52,9 +52,7 @@ try {
   for (const id of ids) await page.fill(`#sec-${id}`, '4');
   await page.click('#sections-save');
   await page.locator('#sections-saved').waitFor();
-  await go(page, '#/work/blocks');
-  await page.click('#blocks-run');
-  await page.locator('#blocks-result h2').first().waitFor();
+  await placeReal(page);
   await go(page, '#/work/assign');
   await page.click('#assign-run');
   await page.locator('#assign-unassigned').waitFor();

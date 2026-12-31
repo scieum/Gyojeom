@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import ExcelJS from 'exceljs';
-import { launch, newWork, go } from './check-helpers.mjs';
+import { launch, newWork, go, placeReal } from './check-helpers.mjs';
 import c from '../lib/curriculum.js';
 import w from '../lib/work.js';
 
@@ -50,9 +50,7 @@ try {
   for (let i = 1; i <= 5; i++) await page.fill('#sec-' + i, i === 4 ? '0' : '1');
   await page.click('#sections-save');
   await page.locator('#sections-saved').waitFor();
-  await go(page, '#/work/blocks');
-  await page.click('#blocks-run');
-  await page.getByText(/C타임 · 3학점/).first().waitFor();
+  await placeReal(page);
   const saved = w.readDoc(work);
   assert.deepEqual(saved.block_group[0].layout.map((x) => x.width), [5, 4, 3]);
   assert.equal(saved.section.find((x) => x.subject_id === 1).block, 1);

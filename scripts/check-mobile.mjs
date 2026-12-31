@@ -3,7 +3,7 @@ import path from 'node:path';
 import ExcelJS from 'exceljs';
 import c from '../lib/curriculum.js';
 import w from '../lib/work.js';
-import { launch, newWork, go } from './check-helpers.mjs';
+import { launch, newWork, go, placeReal } from './check-helpers.mjs';
 
 const ctx = await launch('mobile');
 const { page, tmp, queue } = ctx;
@@ -120,10 +120,7 @@ try {
   assert.equal(await page.inputValue('#blocks-0'), '7');
   await page.click('#sections-save');
   await page.locator('#sections-saved').waitFor();
-  await go(page, '#/work/blocks');
-  await page.click('#blocks-run');
-  await page.locator('#blocks-result h2, #blocks-error').first().waitFor();
-  assert.match(await page.innerText('#app'), /미배정 학생 0명/);
+  assert.equal((await placeReal(page)).unassigned, 0);
   await go(page, '#/work/assign');
   await page.click('#assign-run');
   await page.locator('#assign-table').waitFor();

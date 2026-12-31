@@ -52,6 +52,13 @@ export async function newWork({ page, tmp, queue }, year = '2027', grade = '3') 
 
 const go = (page, hash) => page.goto(page.url().replace(/#.*$/, hash));
 
+// 실제 편성에 분반 시간을 놓는다 (진급 적용 이후 단계 검사용). 시간 묶음 화면은 모의안만 다룬다 (2026-12-31)
+export async function placeReal(page) {
+  const r = await page.evaluate(() => window.gyojeom.placeBlocks(current.filePath, 1, movingTerm()));
+  if (r?.error) throw new Error(r.error);
+  return r;
+}
+
 // 앞 단계들을 화면으로 차례로 해 둔다. upTo: 'enroll' | 'promote' | 'sections' | 'blocks' | 'assign'
 export async function prepare(ctx, upTo, { enrollFile, promoteFile, blocks = ['7', '6'], sections = '2' } = {}) {
   const { page, queue } = ctx;
@@ -77,11 +84,7 @@ export async function prepare(ctx, upTo, { enrollFile, promoteFile, blocks = ['7
     await page.click('#sections-save');
     await page.locator('#sections-saved').waitFor();
   }
-  if (until >= 3) {
-    await go(page, '#/work/blocks');
-    await page.click('#blocks-run');
-    await page.locator('#blocks-result h2').first().waitFor();
-  }
+  if (until >= 3) await placeReal(page);
   if (until >= 4) {
     await go(page, '#/work/assign');
     await page.click('#assign-run');

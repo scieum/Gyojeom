@@ -44,9 +44,11 @@ export async function openGrid(app, d, esc, refresh, configure, saved) {
     $('#ag-left').textContent = data?.error || '신청 내역을 읽지 못했어요.';
     return;
   }
-  for (const [no, id, section] of data) {
+  const planned = new Map(); // 실제 배정 전: 시간 묶음 모의안의 타임 글자
+  for (const [no, id, section, letter] of data) {
     if (!byStudent.has(no)) byStudent.set(no, new Map());
     byStudent.get(no).set(id, section);
+    if (letter) planned.set(no + '|' + id, letter);
   }
   const sections = new Map(d.assign.sections.map(x=>[x.id,x]));
   const left = $('#ag-left'), right = $('#ag-right'), detail = $('#ag-detail');
@@ -60,7 +62,7 @@ export async function openGrid(app, d, esc, refresh, configure, saved) {
     cols = subjects.filter(x=>x.group===group);
     lists = cols.map(s=>d.assign.sections.filter(x=>x.subject_id===s.id));
     const times = [...new Set(lists.flat().map(label))].sort((a,b)=>a.localeCompare(b,'ko',{numeric:true}));
-    const totals = lists.map(xs=>xs.reduce((n,x)=>n+x.load,0));
+    const totals = done || !planned.size ? lists.map(xs=>xs.reduce((n,x)=>n+x.load,0)) : cols.map(c=>[...planned.keys()].filter(k=>k.endsWith('|'+c.id)).length);
     left.innerHTML = `<table><thead><tr>${cells([students.some(s=>s.new_student_no)?'신학번':'학번','이름',...cols.map(s=>s.name)])}</tr>
       <tr>${cells(['','신청',...cols.map(s=>s.count)])}</tr>
       <tr>${cells(['','배정',...totals])}</tr></thead><tbody></tbody></table>`;
@@ -82,8 +84,9 @@ export async function openGrid(app, d, esc, refresh, configure, saved) {
       rows += `<tr data-i="${i}">${cells([s.new_student_no || s.student_no,s.name])}${cols.map((c,j)=>{
         if (!picks.has(c.id)) return '<td></td>';
         const x = sections.get(picks.get(c.id));
-        const value = !done ? '✓' : x ? label(x) : '!';
-        return `<td><button data-j="${j}" class="${value==='!'?'ag-miss':''}" title="${esc(s.name+' · '+c.name+' · '+(x?x.index+'반':done?'미배정':'신청'))}">${esc(value)}</button></td>`;
+        const draft = !done && planned.get(s.student_no+'|'+c.id);
+        const value = !done ? draft || '✓' : x ? label(x) : '!';
+        return `<td><button data-j="${j}" class="${value==='!'?'ag-miss':''}" title="${esc(s.name+' · '+c.name+' · '+(x?x.index+'반':done?'미배정':draft?draft+'타임 (모의안)':'신청'))}">${esc(value)}</button></td>`;
       }).join('')}</tr>`;
     });
     left.querySelector('tbody').innerHTML = rows || `<tr><td colspan="${cols.length+2}">해당 학생이 없어요.</td></tr>`;

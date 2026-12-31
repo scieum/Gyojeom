@@ -227,8 +227,9 @@ const MORE = [{ key: 'versions', name: '버전', href: '#/work/versions' }, { ke
 const SOON = Object.fromEntries([...MENU, ...MORE].filter((m) => m.href && !['#/work/export', '#/work/ops/0', '#/settings/profile'].includes(m.href)).map((m) => [m.href, m.name]));
 const menuOf = (hash) => [...MENU, ...MORE].find((m) => m.href === hash || m.tabs?.some(([h]) => h === hash));
 const flowMenu=MENU.find(m=>m.key==='sections');
-const semesterTabs=[['#/work/sections','편성 조건'],['#/work/flow','편성 작업표'],['#/work/semester-hours','시수표'],['#/work/semester-confirm','확정']];
-flowMenu.tabs.splice(0,1,...semesterTabs);
+// 사용자 결정 2026-12-31: 편성 작업표를 없애고 시간 묶음이 메인 (피그마 622:24784). 예전 #/work/flow는 시간 묶음으로 보낸다
+const semesterTabs=[['#/work/sections','편성 조건'],['#/work/blocks','시간 묶음'],['#/work/semester-hours','시수표'],['#/work/semester-confirm','확정']];
+flowMenu.tabs=semesterTabs;
 const applyMenu=MENU.find(m=>m.key==='assign')||flowMenu;
 applyMenu.tabs.unshift(['#/work/flow-review','모의안 검토']);
 if(applyMenu===flowMenu)flowMenu.href='#/work/sections';
@@ -240,7 +241,7 @@ function nextStep(d) {
   if (!d.sections.subjects.some(x=>x.sections) || d.sections.subjects.some(x=>x.count&&!x.sections)) return ['분반 수 넣기', '#/work/sections'];
   if (d.hasDraft&&!d.draftSealed) return ['두 학기 편성안 확인','#/work/semester-confirm'];
   if (d.hasDraft&&!d.work.confirmed_at) return d.promote.file?['모의안 검토 및 반영','#/work/flow-review']:['진급반 자료 올리기','#/work/upload/promote'];
-  if (!d.blocks.placed) return ['모의 편성하기', '#/work/flow'];
+  if (!d.blocks.placed) return ['모의 편성하기', '#/work/blocks'];
   if (!d.assign.done) return ['학생 배정', '#/work/assign'];
   if (d.assign.unassigned) return [`미배정 ${d.assign.unassigned}명 배정`, '#/work/unassigned'];
   if (!d.promote.file) return ['진급반 자료 올리기', '#/work/upload/promote'];
@@ -1590,7 +1591,7 @@ async function showWork() {
   const steps = [
     { id: 'go-enroll', href: '#/work/upload/enroll', name: '수강신청 결과 올리기', done: d.enroll.students > 0, note: `학생 ${d.enroll.students}명` },
     { id: 'go-sections', href: '#/work/sections', name: '시간 묶음과 분반 수 넣기', done: d.sections.subjects.some((x) => x.sections), note: `분반 ${d.sections.subjects.reduce((a, x) => a + (x.sections ?? 0), 0)}개` },
-    { id: 'go-blocks', href: '#/work/blocks', name: '분반을 시간 묶음에 놓기', done: d.blocks.placed, note: '배치 완료' },
+    { id: 'go-blocks', href: '#/work/blocks', name: '분반을 시간 묶음에 놓기', done: d.blocks.placed || d.hasDraft, note: '배치 완료' },
     { id: 'go-assign', href: '#/work/assign', name: '학생 배정', done: d.assign.done, note: `미배정 ${d.assign.unassigned}명` },
     { id: 'go-unassigned', href: '#/work/unassigned', name: '미배정 학생과 이유 보기', done: d.assign.done, note: d.assign.unassigned ? `${d.assign.unassigned}명 확인 필요` : '없음' },
     { id:'go-headcount',href:'#/work/headcount',name:'분반별 인원표 확인',done:d.assign.done,note:'분반별 인원 보기' },
@@ -1873,11 +1874,13 @@ async function showSections(saved = false, term = current?movingTerm():'all') {
       <td><input id="max-${x.id}" class="w-[176px]" value="${esc(x.max ?? (x.sections > 1 ? split(x.count, x.sections) : ''))}" placeholder="예: 15, 15" aria-label="${esc(x.name)} 분반별 정원"></td>
       <td id="exp-${x.id}" class="pr-4 text-right"></td></tr>
     <tr class="ow-row" hidden><td colspan="3"></td><td colspan="3" id="ow-${x.id}" tabindex="-1" class="pb-2 text-[12px]"></td></tr></tbody>`).join('');
-  const groupHead = (g, i) => `<tr class="gyo-sec-group border-t border-[#e0e0e0]"><td colspan="4" class="pl-4"><span class="grp-name text-[12px] font-bold">${esc(groupLabel(g.group, g.pick))}</span>
+  const groupHead = (g, i) => `<tr class="gyo-sec-group border-t border-[#e0e0e0]"><td colspan="3" class="pl-4"><span class="grp-name text-[12px] font-bold">${esc(groupLabel(g.group, g.pick))}</span>
       ${g.layout ? `<span class="plan-widths ml-2 text-[12px] text-[#4c6ef5]">${g.mobile ? esc(g.mobile.studentLoad ?? '통합 이동반') : g.layout.map((b, j) => `${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[j] ?? j + 1} ${b.width}교시${b.split ? ' (' + b.width / 2 + '+' + b.width / 2 + ')' : ''}`).join(' · ')}</span>` : ''}
       ${g.mobile ? `<button type="button" class="ml-2 text-[12px] text-[#4c6ef5]" data-release="${g.mobile.sem}">통합 해제</button>` : ''}</td>
-    <td colspan="2" class="pr-4 text-right"><span id="bw-${i}" class="mr-2 text-[12px] text-[#e03131]"></span><label class="text-[12px] text-[#707070]">시간 묶음
-      <input id="blocks-${i}" ${g.mobile ? 'readonly' : ''} data-pick="${g.pick ?? ''}" class="gyo-sec-blocks ml-2" value="${esc(g.blocks ?? '')}"></label></td></tr>`;
+    <td colspan="3" class="pr-4 text-right whitespace-nowrap"><span id="bw-${i}" class="mr-2 text-[12px] text-[#e03131]"></span><label class="text-[12px] text-[#707070]">시간 묶음
+      <input id="blocks-${i}" ${g.mobile ? 'readonly' : ''} data-pick="${g.pick ?? ''}" class="gyo-sec-blocks ml-2" value="${esc(g.blocks ?? '')}"></label>
+      <label class="ml-3 text-[12px] text-[#707070]" title="기본 정원에 더해요. 같은 시간 수업은 중복 배정하지 않아요.">분반별 추가 허용
+      <input id="extra-${i}" type="number" min="0" max="50" class="gyo-sec-blocks ml-2" value="${esc(d.work.section_allowance?.[g.group] ?? 0)}"> 명</label></td></tr>`;
   app.replaceChildren(el(`
     <section class="gyo-full">
       ${workHeader('분반', { data:d, status: '<span id="sections-status"></span>', action: `<span id="notice" role="status" hidden></span>
@@ -2049,7 +2052,7 @@ async function showSections(saved = false, term = current?movingTerm():'all') {
     e.preventDefault();
     const input = {
       term:terms.active(), classSize: terms.common(), termSizes: terms.sizes,
-      groups: s.groups.map((g, i) => ({ group: g.group, blocks: document.getElementById(`blocks-${i}`).value.trim() })),
+      groups: s.groups.map((g, i) => ({ group: g.group, blocks: document.getElementById(`blocks-${i}`).value.trim(), extra: document.getElementById(`extra-${i}`).value.trim() })),
       subjects: s.subjects.map(x => {
         const v = parts.read(x);
         const sections = v.splitAt != null ? String(v.n) : document.getElementById('sec-'+x.id).value.trim();
@@ -2059,92 +2062,6 @@ async function showSections(saved = false, term = current?movingTerm():'all') {
     const res = await window.gyojeom.saveSections(current.filePath, input);
     if (res.errors) showErrors(document.getElementById('sections-card'), 'sections-errors', res.errors); // 넣은 값은 그대로 둔다
     else if (res.ok) {renderSide();showSections(true,terms.active())}
-  });
-}
-
-// S5 분반을 시간 묶음에 놓기 — 상태: 편성 전 / 계산 중 / 결과 있음 / 미배정 학생 있음 / 손으로 놓기(S17)
-// 피그마 '/work/blocks'(136:3268, 160:8191·8305·8537): 위 칩으로 선택 묶음을 고르고, 시간 묶음마다 카드 하나
-async function showBlocks(error, pin = false, stats) {
-  if (!current) { location.hash = '#/'; return; }
-  const d = await window.gyojeom.getWork(current.filePath,movingTerm());
-  if (readFailed(d)) return;
-  const b = d.blocks;
-  const ready = d.sections.subjects.some(x=>x.sections) && d.sections.subjects.every(x=>!x.count || x.sections);
-  if (sectionTab >= b.groups.length) sectionTab = 0;
-  const g0 = b.groups[sectionTab];
-  const blocked = b.groups.reduce((a, g) => a + (g.blocked ?? 0), 0);
-  // 분반 이름(예: '경제 1반 (1~2교시)')으로 인원·정원 찾기
-  const key = (grp, name) => `${grp}|${name.replace(/ \([^)]*\)$/, '')}`;
-  const load = new Map(d.headcount.flatMap((h) => h.rows.flatMap((r) => r.cells.flat().map((c) => [key(h.group, `${r.subject} ${c.index}반`), c.n]))));
-  const cap = new Map(d.assign.sections.map((x) => [key(x.group, `${x.subject} ${x.index}반`), x.max]));
-  const count = (grp, name, showCap = false) => {
-    const id = key(grp, name);
-    if (!load.has(id)) return '';
-    return `${load.get(id)}명` + (showCap && cap.get(id) != null ? ` / ${cap.get(id)}명` : '');
-  };
-  const over = (grp, name) => cap.get(key(grp, name)) != null && load.get(key(grp, name)) > cap.get(key(grp, name));
-  const label = (g) => groupLabel(g.group, d.sections.groups.find((x) => x.group === g.group)?.pick);
-  const card = (g, blk) => `<div class="rounded-xl border border-[#e0e0e0]"><div class="flex h-[46px] items-center justify-between gap-2 border-b border-[#e0e0e0] px-4"><h3 class="shrink-0 text-[15px] font-bold">${esc(blk.name)}</h3><span class="truncate text-[12px] text-[#707070]">${esc(label(g))} · 분반 ${blk.sections.length}개</span></div>
-    <ul class="flex flex-col gap-2 p-3">${blk.sections.map((x) => `<li class="flex h-9 items-center justify-between gap-2 rounded-lg px-3 ${g.cause?.sections.includes(x) ? 'blk-cause border border-[#e03131] bg-[#fff0f0]' : 'bg-[#f3f3f3]'}"><span>${esc(x)}</span><span class="text-[12px] ${over(g.group, x) ? 'text-[#e03131]' : 'text-[#707070]'}">${count(g.group, x)}</span></li>`).join('')}</ul></div>`;
-  // 막힘의 원인 분반을 짚는다 (160:8537). 원인을 못 찾으면(통합 이동반 등) 묶음 이름과 수만
-  const c = g0?.cause, why = c && `${c.sections.length === 2 ? c.sections.join('과 ') : c.sections.join('·')}이 모두 ${c.blocks.join('·')}${c.blocks.length > 1 ? ' 안에만 있어' : '이라'}, ${c.kinds === 2 ? '둘 다' : '모두'} 고른 ${c.students}명이 미배정 상태예요`;
-  const warn = b.placed && g0?.blocked ? banner('bad', 'blocks-blocked', `<p>${esc(why || `${g0.group}: 시간이 겹쳐 미배정 학생이 ${g0.blocked}명 있어요`)}</p>`, '', pin ? '' : '<button type="button" class="pin-open shrink-0 font-semibold">손으로 놓기</button>') : '';
-  const right = !ready || !g0 || g0.mobile ? ''
-    : pin ? '<span class="ml-auto text-[12px] text-[#707070]">자동 편성은 손으로 놓은 분반을 그대로 둬요</span><button type="button" id="pin-close" class="text-[12px] font-semibold">카드로 보기</button>'
-    : warn ? '' : '<button type="button" id="pin-open" class="pin-open ml-auto font-semibold">손으로 놓기</button>';
-  const pinTable = !g0 || g0.mobile ? '<p class="text-[#707070]">통합 이동반은 타임 추천에서 바꿔요.</p>'
-    : `<div id="pin-box" class="min-h-0 flex-1 overflow-y-auto rounded-xl border border-[#e0e0e0]"><table class="gyo-sec-table w-full table-fixed"><thead><tr><th class="pl-4 text-left">분반</th><th class="w-32 text-left">선택 묶음</th><th class="w-[176px] text-left">시간 묶음</th><th class="w-20 pr-4 text-right">인원</th></tr></thead>
-      <tbody>${g0.list.map((x) => `<tr class="border-t border-[#e0e0e0]"><td class="pl-4 ${x.pinned ? 'font-bold' : ''}">${esc(x.name)}</td><td class="text-[#707070]">${esc(g0.group)}</td>
-        <td><select id="pin-${x.id}" data-id="${x.id}" class="w-[160px] ${x.pinned ? 'font-semibold' : 'text-[#707070]'}" aria-label="${esc(x.name)} 시간 묶음">
-          <option value="">자동${!x.pinned && x.block ? ` (${g0.blocks[x.block - 1].name})` : ''}</option>
-          ${g0.blocks.map((blk, i) => `<option value="${i + 1}" ${x.pinned && x.block === i + 1 ? 'selected' : ''}>${blk.name}</option>`).join('')}</select></td>
-        <td class="pr-4 text-right">${count(g0.group, x.name, true)}</td></tr>`).join('')}</tbody></table></div>`;
-  const panels = b.groups.map((g, i) => `<section class="blk-group" ${i === sectionTab ? '' : 'hidden'}><h2 class="sr-only">${esc(g.group)} 시간이 겹쳐 미배정 학생 ${g.blocked ?? 0}명</h2>
-      ${pin ? '' : `<div class="grid grid-cols-3 items-start gap-3">${g.blocks.map((blk) => card(g, blk)).join('')}</div>`}</section>`).join('');
-  // 점은 글자(●) 대신 동그라미로 그린다 (글꼴에 따라 제목 줄이 높아짐)
-  const status = b.placed ? `<span class="inline-flex items-center gap-1.5 ${blocked ? 'text-[#e03131]' : 'text-[#2f9e44]'}"><span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"></span>미배정 학생 ${blocked}명</span>` : '';
-  app.replaceChildren(el(`
-    <section class="gyo-full">
-      ${workHeader('분반', { data:d, status, action: `<button id="blocks-run" class="${btnGhost} disabled:border-transparent disabled:bg-[#f0f0f0] disabled:text-[#adadad]" ${ready ? '' : 'disabled'}>${b.placed && !pin ? '다시 자동 편성' : '자동 편성'}</button>` })}
-      <div id="blocks-result" class="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-4">
-        ${error ? `<p id="blocks-error" class="mb-4 rounded-lg bg-[#fff0f0] p-3 text-[#e03131]" role="alert">${esc(error)}</p>` : ''}
-        ${ready && b.groups.length ? groupChips(b.groups.map((g) => g.group), right) : ''}
-        ${warn}
-        ${b.placed ? panels : ''}
-        ${pin && ready ? pinTable : b.placed ? '' : (await import('./section-empty.mjs')).sectionEmpty(emptyState, 'blocks', ready)}
-      </div>
-    </section>`));
-  app.querySelectorAll('.sec-chip').forEach((c) => c.addEventListener('click', () => { sectionTab = Number(c.dataset.tab); showBlocks(undefined, pin); }));
-  app.querySelectorAll('.pin-open').forEach((c) => c.addEventListener('click', () => showBlocks(undefined, true)));
-  document.getElementById('pin-close')?.addEventListener('click', () => showBlocks());
-  document.getElementById('pin-box')?.addEventListener('change', async (e) => {
-    const res = await window.gyojeom.setBlock(current.filePath, Number(e.target.dataset.id), e.target.value ? Number(e.target.value) : null,d.movingTerm);
-    if (res.ok) renderSide();
-    showBlocks(res.error, true);
-  });
-  const root=document.getElementById('blocks-result');
-  const {trials,runTrials}=await import('./block-trials.mjs');
-  if(!root?.isConnected)return;
-  const settings=document.createElement('div');
-  settings.className='block-settings';
-  root.prepend(settings);
-  if(ready&&g0)(await import('./block-allowance.mjs')).allowance(settings,current.filePath,g0,d.work,()=>{renderSide();showBlocks(undefined,pin)});
-  const attempts=trials(settings);
-  // 결과 상태는 설정 줄 오른쪽에 음영으로 (피그마 483:22368)
-  if(stats){const note=document.createElement('p');note.setAttribute('role','status');note.className='trial-note'+(stats.best?' bad':'');note.textContent=stats.total+'회 완료 · 서로 다른 배치 '+stats.distinct+'개 · 미배정 학생 최소 '+stats.best+'명 · 저장됨';settings.append(note)}
-  document.getElementById('blocks-run').addEventListener('click', async (e) => {
-    const n=attempts();if(!n)return;
-    // 피그마 '계산 중'(160:8191): 가운데 글 두 줄과 막대, 단추는 잠깐 회색
-    e.target.disabled = true;
-    e.target.textContent = '자동 편성';
-    document.getElementById('title-status')?.remove();
-    document.getElementById('blocks-result').innerHTML = `<div id="blocks-busy" role="status" class="flex flex-1 flex-col items-center justify-center"><p class="text-[17px] font-bold">계산 중…</p>
-      <p class="mt-2 text-[#707070]">분반 ${b.groups.reduce((a, g) => a + g.list.length, 0)}개를 시간 묶음에 놓고 있어요</p>
-      <div class="mt-4 h-1 w-[400px] overflow-hidden rounded bg-[#f0f0f0]"><div class="gyo-progress h-1 w-2/5 bg-[#4c6ef5]"></div></div></div>`;
-    const res = await runTrials(current.filePath,n,d.movingTerm);
-    if(!root.isConnected||d.movingTerm!==movingTerm())return;
-    if (res.ok) renderSide();
-    showBlocks(res.error, pin,res.stats);
   });
 }
 
@@ -2188,7 +2105,7 @@ async function showAssign(error, move) {
       <tbody id="assign-list">${u.map((x, i) => `<tr data-i="${i}" class="${x === pick ? 'as-on' : ''}"><td><b>${esc(x.name)}</b><small>${esc(idsFor(x.student_no))}</small></td><td>${esc(x.subject)}</td><td><span class="as-tag ${unassignedWhy(x).tone}">${unassignedWhy(x).tag}</span></td></tr>`).join('')}</tbody></table>` : '';
   const rest = !a.done
     ? (d.blocks.placed ? emptyState('assign-empty', '아직 학생을 배정하지 않았어요', '‘학생 배정’을 누르면 시간이 겹치지 않게 학생을 분반에 나눠 넣어요.')
-      : emptyState('assign-empty', '분반을 시간 묶음에 먼저 놓아 주세요', '분반이 어느 시간에 열리는지 정해야 학생을 겹치지 않게 넣을 수 있어요.', [['#/work/blocks', '시간 묶음 놓기']]))
+      : emptyState('assign-empty', '모의안을 먼저 반영해 주세요', '시간 묶음에서 편성한 모의안을 확정한 뒤 모의안 검토에서 반영하면 학생 배정을 볼 수 있어요.', [['#/work/flow-review', '모의안 검토']]))
     : pick ? '' : `${(a.coverage||[]).map(r=>`<p class="mt-2 text-sm" data-mixed-audit>${esc(r.group)} · ${r.times}교시 이수 ${r.complete}/${r.total}명 · 빈 교시 발생 ${r.gaps}명 · 중복 ${r.overlaps}명 · 정원 초과 ${r.over}분반${r.missingCaps?' · 정원 미입력 '+r.missingCaps+'분반':''}</p>`).join('')}
         <div id="later-assign"></div>
         <form id="move-form" class="mt-4 rounded border p-4">
@@ -2612,13 +2529,13 @@ function route() {
       if(location.hash===h&&current?.filePath===file)m.openSemesters({app,file,esc,btn,workHeader,renderSide,confirmBox,selectMovingTerm,hours:h.endsWith('hours')});
     });
   }
-  else if ((h==='#/work/flow'||h==='#/work/flow-review')&&current) {
+  else if (h==='#/work/flow') location.replace('#/work/blocks');
+  else if ((h==='#/work/blocks'||h==='#/work/flow-review')&&current) {
     const file=current.filePath, term=h.endsWith('review')?'all':movingTerm();
     import('./flow-board.mjs').then(m=>{
       if(location.hash===h&&current?.filePath===file)m.openBoard({app,file,term,esc,btn,workHeader,renderSide,confirmBox,review:h.endsWith('review')});
     });
   }
-  else if (h === '#/work/blocks') showBlocks();
   else if (h === '#/work/assign') showAssign(null, pendingStudent);
   else if (h === '#/work/unassigned') showUnassigned();
   else if (h === '#/work/confirm') showConfirm();

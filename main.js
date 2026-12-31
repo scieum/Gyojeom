@@ -844,8 +844,11 @@ handle('assign:move', (event, filePath, no, subjectId, sectionId) => {
 const later = require('./lib/later');
 handle('later:assignment-grid', (_, file,term) => {
   const v = mobile.view(moving.scope(w.readDoc(file),term).doc);
-  return (v.assignment.length ? v.assignment : v.enrollment)
-    .map(({ student_no, subject_id, section_id }) => [student_no, subject_id, section_id]);
+  if (v.assignment.length) return v.assignment.map(({ student_no, subject_id, section_id }) => [student_no, subject_id, section_id]);
+  // 실제 배정 전이면 시간 묶음 모의안의 타임 글자(A·B·C)를 넷째 값으로 (피그마 622:24869)
+  const draft = flowStore.current(file, term), letter = new Map(schedule.assignSummary(draft).sections.map((s) => [s.id, String(s.block ?? '').replace(/타임$/, '')]));
+  const planned = new Map(draft.assignment.map((a) => [a.student_no + '|' + a.subject_id, letter.get(a.section_id)]));
+  return v.enrollment.map(({ student_no, subject_id }) => [student_no, subject_id, null, planned.get(student_no + '|' + subject_id) || null]);
 });
 handle('later:assign-view', (event, filePath,term) => later.assignView(moving.scope(w.readDoc(filePath),term).doc));
 handle('later:move-many', (event, filePath, nos, subjectId, sectionId) => {

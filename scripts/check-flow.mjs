@@ -48,7 +48,7 @@ try{
   await page.click('a[href="#/work/semester-confirm"]');
   await page.waitForSelector('#sem-seal:disabled');
   await shot('before-seal');
-  await page.click('a[href="#/work/flow"]');
+  await page.click('a[href="#/work/blocks"]');
   await page.click('#flow-run');
   await page.waitForSelector('.flow-wait .gj-block');
   assert.equal(await page.locator('.flow-wait .gj-block').evaluate(x=>getComputedStyle(x).animationIterationCount),'infinite');
@@ -92,7 +92,7 @@ try{
     assert.equal(read().assignment.length,0);
   }
   await shot('sealed');
-  await page.click('a[href="#/work/flow"]');
+  await page.click('a[href="#/work/blocks"]');
   await page.waitForSelector('#flow-run:disabled');
   await go(page,'#/work/flow-review');
   await page.waitForSelector('#flow-apply:disabled');
@@ -107,7 +107,7 @@ try{
   await page.click('#flow-final-ok');
   await page.waitForSelector('#confirm-ready');
   assert.ok(read().assignment.length);assert.ok(!read().flowDraft);
-  await go(page,'#/work/flow');
+  await go(page,'#/work/blocks');
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.selectOption('#flow-mode','custom');
   await page.fill('#flow-count','10000');
@@ -122,7 +122,7 @@ try{
   fs.writeFileSync(file,JSON.stringify(fixture));
   await go(page,'#/work/sections');
   await page.waitForSelector('.flow-impact');
-  await go(page,'#/work/flow');
+  await go(page,'#/work/blocks');
   await page.click('[data-missing]');
   await page.click('[data-suggest]');
   await page.waitForSelector('aside [data-save]');

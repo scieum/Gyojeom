@@ -5,7 +5,7 @@ function summary(x,esc){
     '<table><thead><tr><th>과목</th><th>신청</th><th>분반</th><th>타임별 배정 인원</th></tr></thead><tbody>'+
     x.rows.map(r=>'<tr><th title="'+esc(r.group)+'">'+esc(r.name)+'</th><td>'+r.asked+'</td><td>'+r.slots.length+'</td><td>'+
       (x.students&&r.slots.length?r.slots.map(s=>'<span title="'+s.index+'반">'+esc((s.block||'미배치').replace('타임',''))+' '+s.load+'</span>').join(' · '):'배정 전')+'</td></tr>').join('')+
-    '</tbody></table>'+(x.rows.length?'<a data-open="'+x.term+'" href="#/work/flow">편성 작업표'+(x.students?' 보기':'에서 배정하기')+'</a>':'<p>이 학기에 등록된 이동반 과목이 없어요.</p>')+'</section>';
+    '</tbody></table>'+(x.rows.length?'<a data-open="'+x.term+'" href="#/work/blocks">시간 묶음'+(x.students?' 보기':'에서 배정하기')+'</a>':'<p>이 학기에 등록된 이동반 과목이 없어요.</p>')+'</section>';
 }
 export async function openSemesters({app,file,esc,btn,workHeader,renderSide,confirmBox,selectMovingTerm,hours}){
   if(!document.getElementById('semester-style')){
@@ -27,9 +27,9 @@ export async function openSemesters({app,file,esc,btn,workHeader,renderSide,conf
     const disabled=!d.valid||(!d.sealed&&d.errors.length);
     const action=hours||d.confirmed||d.applied?'':'<button id="sem-seal" class="'+btn+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
     const source=d.sealed?'확정안':d.valid?'저장한 모의안':d.applied?'실제 배정':d.terms.some(x=>x.rows.some(r=>r.estimate))?'편제표·편성 조건':'편성 조건';
-    const hint=d.stale?'학생 자료나 편성 조건이 바뀌었어요. 편성 작업표에서 다시 계산해 주세요.':
+    const hint=d.stale?'학생 자료나 편성 조건이 바뀌었어요. 시간 묶음에서 다시 계산해 주세요.':
       d.sealed?'편성안을 확정했어요. 실제 학생 배정은 진급 적용에서 반영해요.':d.applied?'진급 적용에 반영된 실제 배정입니다.':
-      !d.valid?'편성 작업표에서 모의안을 먼저 저장해 주세요.':d.errors.join(' · ')||'두 학기의 시간 배치와 인원을 확인하세요. 실제 학생 배정은 바뀌지 않아요.';
+      !d.valid?'시간 묶음에서 모의안을 먼저 저장해 주세요.':d.errors.join(' · ')||'두 학기의 시간 배치와 인원을 확인하세요. 실제 학생 배정은 바뀌지 않아요.';
     const footer=hours?'분반 수나 시수가 확인되지 않은 과목은 합계에서 제외해요. 예정 분반은 편제표 기준이에요.':
       d.sealed?'<a href="#/work/flow-review">진급 적용에서 모의안 검토</a>':d.applied?'<a href="#/work/confirm">실제 배정 확인</a>':'확정 후 수정하려면 먼저 확정을 풀어 주세요.';
     root.innerHTML=workHeader('이동반 편성',{data:{assign:{sections:{length:total}}},action})+

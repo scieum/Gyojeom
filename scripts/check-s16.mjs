@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { launch, prepare, go, ok } from './check-helpers.mjs';
+import { launch, prepare, go, ok, placeReal } from './check-helpers.mjs';
 
 const { makeEnrollXlsx } = createRequire(import.meta.url)('./fixtures.js');
 const ctx = await launch('s16', { classes: [8, 8, 3] });
@@ -36,9 +36,7 @@ try {
   await page.fill('#blocks-0', '7');
   await page.click('#sections-save');
   await page.locator('#sections-saved').waitFor();
-  await go(page, '#/work/blocks');
-  await page.click('#blocks-run');
-  await page.locator('#blocks-result h2').first().waitFor();
+  await placeReal(page);
   await go(page, '#/work/assign');
   await page.click('#assign-run');
   await page.locator('#assign-unassigned').waitFor();

@@ -30,7 +30,7 @@ try {
   await wb.xlsx.writeFile(enrollFile);
   const file = await prepare(ctx, 'sections', { enrollFile, blocks: ['3'], sections: '2' });
 
-  await go(page, '#/work/flow');
+  await go(page, '#/work/blocks');
   const band = page.locator('.flow-import');
   await band.waitFor();
   assert.match(await band.innerText(), /타임\(A~C\)/);
