@@ -8,7 +8,7 @@ import {reviewBody} from './flow-review.mjs';
 const states=new Map();
 export async function openBoard({app,file,term,esc,btn,workHeader,renderSide,confirmBox,review}){
   const api=window.gyojeom,key=JSON.stringify([file,term]);
-  const ui=states.get(key)||{view:0,group:0,mode:'normal',only:false,query:'',count:100,scroll:{}};
+  const ui=states.get(key)||{view:0,group:0,only:false,query:'',count:30,scroll:{}};
   states.set(key,ui);
   const shell=document.createElement('section');
   shell.className='gyo-full';
@@ -54,7 +54,7 @@ export async function openBoard({app,file,term,esc,btn,workHeader,renderSide,con
       '<button data-sheet class="flow-sheet" '+(d.rows.length?'':'disabled')+'>엑셀로 저장</button>'+
       '<button class="flow-sheet" '+(canImport?'data-import="'+esc(imp.group)+'"':'disabled title="타임이 적힌 학생과목선택내역을 학생 자료에서 올리면 그 타임대로 가져올 수 있어요"')+'>가져오기</button>'+
       '<button id="flow-seal" class="'+btn+'" '+(d.confirmed||pending?'disabled':'')+'>'+(d.sealed?'확정 풀기':'배정 확정')+'</button>';
-    shell.innerHTML=workHeader('이동반 편성',{data:{assign:{sections:d.sections}},action})+
+    shell.innerHTML=workHeader('이동반 편성',{data:{assign:{sections:d.sections},sections:{groups:d.group}},action})+ // groups가 있으면 제목 줄에 이동반 작업표(새 창)
       '<div class="flow"><div class="flow-tools"><strong>'+ (review?'전체 학기':term==='all'?'전체 학기':term+'학기')+' · 학생 '+d.students.length+'명</strong>'+
       '<button data-missing class="'+(d.score.missing?'flow-bad':'')+'">'+(d.score.missing==null?'배정 전':'미배정 '+d.score.missing+'명')+'</button>'+
       '<span>정원 초과 '+d.score.over+'개</span>'+
@@ -81,8 +81,10 @@ export async function openBoard({app,file,term,esc,btn,workHeader,renderSide,con
     root.innerHTML='<div class="flow-tools">'+['시간 배치','학생별 배정','과목별 인원'].map((v,i)=>'<button data-view="'+i+'" aria-pressed="'+(ui.view===i)+'">'+v+'</button>').join('')+
       '<select aria-label="선택 묶음" id="flow-group">'+d.group.map((g,i)=>'<option value="'+i+'" '+(ui.group===i?'selected':'')+'>'+esc(g.group)+'</option>').join('')+'</select>'+
       (ui.view===1?'<input type="search" placeholder="이름 또는 학번" aria-label="학생 찾기" value="'+esc(ui.query)+'">':'')+
-      '<select class="push" id="flow-mode" aria-label="편성 방식">'+Object.entries({fast:'빠른 편성',normal:'추천 편성',deep:'정밀 편성',custom:'횟수 지정'}).map(([v,t])=>'<option value="'+v+'" '+(ui.mode===v?'selected':'')+'>'+t+'</option>').join('')+'</select>'+
-      (ui.mode==='custom'?'<input id="flow-count" type="number" aria-label="편성 횟수" min="1" max="10000" value="'+ui.count+'">':'')+
+      // 횟수 지정 · 분반별 추가 허용 (예전 시간 묶음 화면 위쪽, 사용자 2026-12-31 · 피그마 622:24785)
+      '<label class="push">횟수 지정 <input id="flow-count" type="number" min="1" max="10000" value="'+ui.count+'"> 회</label>'+
+      '<label>분반별 추가 허용 <input id="flow-extra" type="number" min="0" max="50" value="'+(d.allowance[groupName]??0)+'" '+(d.sealed||d.confirmed?'disabled':'')+'> 명</label>'+
+      '<button data-allow '+(d.sealed||d.confirmed?'disabled':'')+'>저장</button>'+
       '<label><input type="checkbox" id="flow-only" '+(ui.only?'checked':'')+'> 문제만 보기</label>'+
       '</div>'+
       '<div class="flow-panes">'+band+'<div class="flow-grid flow-scroll" tabindex="0" data-slot="'+slot+'">'+
@@ -102,9 +104,17 @@ export async function openBoard({app,file,term,esc,btn,workHeader,renderSide,con
     notice='';
     if(b.id==='flow-run'){
       b.disabled=true;
-      const r=await progress($('.flow-content'),()=>call('search',{mode:ui.mode,count:ui.count}),api);
+      const r=await progress($('.flow-content'),()=>call('search',{mode:'custom',count:ui.count}),api);
       if(r.error||r.canceled)notice=r.error||'계산을 중단했어요.';
       else {pending=r;edit=null}
+    }else if('allow' in a){
+      // 정원에 더할 인원은 실제 편성 조건이라 저장하면 모의안은 다시 편성해야 한다
+      const input=$('#flow-extra');
+      if(!input.reportValidity())return;
+      const r=await api.setExtra(file,d.group[ui.group].group,Number(input.value));
+      if(r.error){notice=r.error;draw();return}
+      notice='분반별 추가 허용을 '+input.value+'명으로 저장했어요. 자동 편성을 다시 눌러 주세요.';
+      await read();renderSide();return;
     }else if(b.id==='flow-seal'){
       // 확정 탭과 같은 두 학기 확정 (lib/flow-store.js seal은 전체 학기 기준)
       const all=await api.flow(file,'all',{kind:'semesters'});
@@ -178,8 +188,7 @@ export async function openBoard({app,file,term,esc,btn,workHeader,renderSide,con
   };
   shell.onchange=e=>{
     const t=e.target;
-    if(t.id==='flow-mode')ui.mode=t.value;
-    else if(t.id==='flow-only')ui.only=t.checked;
+    if(t.id==='flow-only')ui.only=t.checked;
     else if(t.id==='flow-group'){ui.group=Number(t.value);select(problems()[0])}
     else return;
     draw();

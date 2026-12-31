@@ -2,8 +2,18 @@
 .flow{padding:20px 26px;color:#202834;font-size:14px;overflow:auto}
 .flow-content{overflow:auto}
 .flow-tools,.flow-impact{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.flow-impact{font-size:13px;color:#3854cc;margin:0 0 10px}
-.flow-impact span{flex:1;overflow-wrap:anywhere}
+.flow-impact{font-size:13px;color:#141414;margin:0 0 10px}
+/* 편성 조건 맨 위 줄 (피그마 639:25202): 실행 취소 묶음은 탭처럼 회색, 고친 과목은 이름 · 예상 반 인원 · 여유/부족 */
+.flow-undo{display:inline-flex;gap:2px;padding:4px;border-radius:8px;background:#f3f3f3}
+.flow-impact .flow-undo button{padding:4px 10px;border-radius:6px;font-size:13px;color:#141414}
+.flow-impact .flow-undo button:not(:disabled){background:#fff}
+.flow-impact .flow-undo button:disabled{opacity:1;color:#adadad}
+.flow-impact-card{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-height:36px;padding:6px 12px;border-radius:8px;background:#f5f8ff}
+.flow-impact-card.bad{background:#fff5f5}
+.flow-impact-hint{color:#707070;font-size:12px}
+.flow-impact-tag{padding:2px 8px;border-radius:999px;background:#ebfbee;color:#2b8a3e;font-size:12px;font-weight:600;white-space:nowrap}
+.flow-impact-tag.bad{background:#ffe3e3;color:#e03131}
+.flow-impact-tag.open{background:#f3f3f3;color:#707070}
 .flow .push{margin-left:auto}
 .flow a,.flow footer,.flow-full{color:#3854cc;font-weight:600}
 .flow button,.flow-impact button{padding:7px 10px;border-radius:7px;font-size:14px;font-weight:600}
@@ -15,7 +25,11 @@
 .flow h3{font-size:16px;font-weight:700;margin-top:16px}
 .flow p{line-height:1.7;overflow-wrap:anywhere}
 .flow select,.flow input:not([type=checkbox]){max-width:155px;padding:6px 9px;border:1px solid #dce1e9;border-radius:7px}
-#flow-count{width:88px}
+/* 횟수 지정 · 분반별 추가 허용 (피그마 622:24785) */
+#app #flow-count{width:64px;text-align:center}
+#app #flow-extra{width:52px;text-align:center}
+.flow-tools label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.flow button[data-allow]:not(:disabled){background:#edf1ff;color:#364fc7}
 .flow-panes{display:grid;grid-template-columns:minmax(0,1fr) minmax(235px,29%);gap:20px;min-height:0;flex:1}
 .flow-panes aside{border-left:1px solid #e3e7ee;padding:2px 0 12px 20px;overflow:auto;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
 .flow-panes aside button{text-align:left}

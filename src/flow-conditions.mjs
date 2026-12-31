@@ -18,19 +18,27 @@ export function conditions(form,s,parts){
       const group=s.groups.find(g=>g.group===x.group);
       const credits=new Map(group?.credits||[]).get(x.name);
       const extra=Math.ceil(x.count/(total/n))-n;
-      const text=x.name+' · 예상 '+Array.from({length:n},(_,i)=>Math.floor(x.count/n)+(i<x.count%n?1:0)).join('·')+'명'+
-        (!total?' · 정원 제한 없음':gap>=0?' · '+gap+'자리 여유':' · '+(-gap)+'자리 부족  /  정원 각 '+cap+'명'+(caps.length===1&&!group?.mobile?' 또는 '+(n+extra)+'분반 (평균 '+(x.count/(n+extra)).toFixed(1)+'명'+(credits?' · 주 '+credits*extra+'시수 추가':'')+')':''));
-      rows.push({id:x.id,text,bad:total>0&&gap<0});
+      // 과목 이름 · 예상 반 인원 · 여유/부족 표시 · 고칠 방법 (피그마 639:25202·639:25214)
+      const sizes=Array.from({length:n},(_,i)=>Math.floor(x.count/n)+(i<x.count%n?1:0)).join('·')+'명';
+      const bad=total>0&&gap<0;
+      const tag=!total?'정원 제한 없음':bad?(-gap)+'자리 부족':'여유 '+gap+'자리';
+      const note=!bad?'':'정원 각 '+cap+'명으로 늘리'+(caps.length===1&&!group?.mobile?'거나 '+(n+extra)+'분반으로 (평균 '+(x.count/(n+extra)).toFixed(1)+'명'+(credits?' · 주 '+credits*extra+'시수 추가':'')+')':'면 돼요');
+      rows.push({id:x.id,name:x.name,sizes,tag,note,bad,open:!total});
     }
     const row=rows.find(r=>r.id===selected)||rows.find(r=>r.bad)||rows[0];
     bar.replaceChildren();
-    for(const [name,from,to] of [['실행 취소',undo,redo],['다시 실행',redo,undo]]){
-      const b=document.createElement('button');b.type='button';b.textContent=name;b.disabled=!from.length;
+    const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
+    const seg=el('div','flow-undo');
+    for(const [name,shown,from,to] of [['실행 취소','↶ 실행 취소',undo,redo],['다시 실행','다시 실행 ↷',redo,undo]]){
+      const b=el('button','',shown);b.type='button';b.disabled=!from.length;b.setAttribute('aria-label',name);
       b.onclick=()=>{to.push(before);before=from.pop();inputs().forEach((x,i)=>x.value=before[i]);form.dispatchEvent(new Event('input',{bubbles:true}));draw()};
-      bar.append(b);
+      seg.append(b);
     }
-    const label=document.createElement('span');label.textContent=row?.text||'분반 수와 정원을 입력하면 예상 인원을 확인할 수 있어요.';
-    if(row?.bad)label.className='flow-bad';bar.append(label);
+    const card=el('div','flow-impact-card'+(row?.bad?' bad':''));
+    if(!row)card.append(el('span','flow-impact-hint','분반 수와 정원을 넣으면 예상 반 인원을 보여 줘요.'));
+    else card.append(el('b','',row.name),el('span','flow-impact-hint','예상 반 인원'),el('strong','',row.sizes),
+      el('span','flow-impact-tag'+(row.bad?' bad':row.open?' open':''),row.tag),...(row.note?[el('span','flow-impact-hint',row.note)]:[]));
+    bar.append(seg,card);
   }
   let batch=false;
   form.addEventListener('input',e=>{if(!batch){selected=Number(e.target.closest('tr[data-id]')?.dataset.id);draw()}});
@@ -44,7 +52,7 @@ export function conditions(form,s,parts){
     const quota=e.target.id.startsWith('max-');
     if(offset<0||offset+data.length>rows.length||data.some((cells,i)=>cells.length>(quota?1:2)||parts.has(Number(rows[offset+i].dataset.id))||
       cells.some((v,j)=>!(quota||j?/^[1-9]\d*(?:[ ,]+[1-9]\d*)*$/:/^[1-9]\d{0,2}$/).test(v)))){
-      bar.querySelector('span').textContent='붙여넣을 행 수와 분반 수·정원 열을 확인해 주세요.';return;
+      const card=bar.querySelector('.flow-impact-card');card.className='flow-impact-card bad';card.replaceChildren('붙여넣을 행 수와 분반 수·정원 열을 확인해 주세요.');return;
     }
     batch=true;
     try{data.forEach((cells,i)=>cells.forEach((v,j)=>{

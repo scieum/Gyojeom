@@ -1882,13 +1882,11 @@ async function showSections(saved = false, term = current?movingTerm():'all') {
       <td><input id="max-${x.id}" class="w-[176px]" value="${esc(x.max ?? (x.sections > 1 ? split(x.count, x.sections) : ''))}" placeholder="예: 15, 15" aria-label="${esc(x.name)} 분반별 정원"></td>
       <td id="exp-${x.id}" class="pr-4 text-right"></td></tr>
     <tr class="ow-row" hidden><td colspan="3"></td><td colspan="3" id="ow-${x.id}" tabindex="-1" class="pb-2 text-[12px]"></td></tr></tbody>`).join('');
-  const groupHead = (g, i) => `<tr class="gyo-sec-group border-t border-[#e0e0e0]"><td colspan="3" class="pl-4"><span class="grp-name text-[12px] font-bold">${esc(groupLabel(g.group, g.pick))}</span>
+  const groupHead = (g, i) => `<tr class="gyo-sec-group border-t border-[#e0e0e0]"><td colspan="4" class="pl-4"><span class="grp-name text-[12px] font-bold">${esc(groupLabel(g.group, g.pick))}</span>
       ${g.layout ? `<span class="plan-widths ml-2 text-[12px] text-[#4c6ef5]">${g.mobile ? esc(g.mobile.studentLoad ?? '통합 이동반') : g.layout.map((b, j) => `${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[j] ?? j + 1} ${b.width}교시${b.split ? ' (' + b.width / 2 + '+' + b.width / 2 + ')' : ''}`).join(' · ')}</span>` : ''}
       ${g.mobile ? `<button type="button" class="ml-2 text-[12px] text-[#4c6ef5]" data-release="${g.mobile.sem}">통합 해제</button>` : ''}</td>
-    <td colspan="3" class="pr-4 text-right whitespace-nowrap"><span id="bw-${i}" class="mr-2 text-[12px] text-[#e03131]"></span><label class="text-[12px] text-[#707070]">시간 묶음
-      <input id="blocks-${i}" ${g.mobile ? 'readonly' : ''} data-pick="${g.pick ?? ''}" class="gyo-sec-blocks ml-2" value="${esc(g.blocks ?? '')}"></label>
-      <label class="ml-3 text-[12px] text-[#707070]" title="기본 정원에 더해요. 같은 시간 수업은 중복 배정하지 않아요.">분반별 추가 허용
-      <input id="extra-${i}" type="number" min="0" max="50" class="gyo-sec-blocks ml-2" value="${esc(d.work.section_allowance?.[g.group] ?? 0)}"> 명</label></td></tr>`;
+    <td colspan="2" class="pr-4 text-right"><span id="bw-${i}" class="mr-2 text-[12px] text-[#e03131]"></span><label class="text-[12px] text-[#707070]">시간 묶음
+      <input id="blocks-${i}" ${g.mobile ? 'readonly' : ''} data-pick="${g.pick ?? ''}" class="gyo-sec-blocks ml-2" value="${esc(g.blocks ?? '')}"></label></td></tr>`;
   app.replaceChildren(el(`
     <section class="gyo-full">
       ${workHeader('분반', { data:d, status: '<span id="sections-status"></span>', action: `<span id="notice" role="status" hidden></span>
@@ -2060,7 +2058,7 @@ async function showSections(saved = false, term = current?movingTerm():'all') {
     e.preventDefault();
     const input = {
       term:terms.active(), classSize: terms.common(), termSizes: terms.sizes,
-      groups: s.groups.map((g, i) => ({ group: g.group, blocks: document.getElementById(`blocks-${i}`).value.trim(), extra: document.getElementById(`extra-${i}`).value.trim() })),
+      groups: s.groups.map((g, i) => ({ group: g.group, blocks: document.getElementById(`blocks-${i}`).value.trim() })),
       subjects: s.subjects.map(x => {
         const v = parts.read(x);
         const sections = v.splitAt != null ? String(v.n) : document.getElementById('sec-'+x.id).value.trim();

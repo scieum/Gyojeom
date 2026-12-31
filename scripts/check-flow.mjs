@@ -109,7 +109,6 @@ try{
   assert.ok(read().assignment.length);assert.ok(!read().flowDraft);
   await go(page,'#/work/blocks');
   await page.emulateMedia({reducedMotion:'reduce'});
-  await page.selectOption('#flow-mode','custom');
   await page.fill('#flow-count','10000');
   await page.click('#flow-run');
   assert.equal(await page.locator('.flow-wait .gj-block').evaluate(x=>getComputedStyle(x).animationName),'none');
