@@ -1,5 +1,7 @@
 ﻿// Public releases, newest first. Dates use Korea Standard Time. Keep history available offline.
 export const releases = [
+  { version: '0.9.0', date: '2026-12-31', title: '이동반 강의실 배정과 선택교과 운영 계획표',
+    detail: '시간표를 만들면 분반마다 학급 교실을 정하고 같은 과목은 다른 교실에 둬요. 타임×반 표를 엑셀로 저장하고, 시간 묶음에서 횟수와 추가 허용을 바로 정해요.' },
   { version: '0.8.3', date: '2026-12-31', title: '시간 묶음 한 화면과 진급반 엑셀 저장',
     detail: '편성 작업표를 시간 묶음으로 합쳐 자동 편성부터 배정 확정까지 한 화면에서 해요. 진급반 반 배정을 엑셀로 저장해요.' },
   { version: '0.8.2', date: '2026-12-31', title: '진급반 통반 안 찾기와 화면 안 알림창',
