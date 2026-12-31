@@ -401,3 +401,22 @@ test('학교 유형별 필수 이수 학점과 점검 (총론 <표 3>·<표 4>, 
   c.setSchoolKind('특성화고');
   assert.equal(c.standardsOf(cur).required['국·수·영'], 24);
 });
+
+test('편제표 세로·가로 PDF는 검토용 엑셀 시트(학교 매크로 모양)를 그대로 그린다', async () => {
+  const ExcelJS = require('exceljs');
+  const { sheetPage } = require('../lib/curriculum-print');
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cur-pdf-')), 'c.xlsx');
+  await makeCurriculumXlsx(file);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.readFile(file);
+  const cur = c.parseCurriculumSheet(wb.worksheets[0]);
+  cur.entry_year ??= 2027;
+  const v = sheetPage(cur, 'vertical', '속초고등학교'), h = sheetPage(cur, 'horizontal', '속초고등학교');
+  assert.match(v, /size:A4 portrait/);
+  assert.match(v, /background:#0B3041/); // 짙은 남색 머리줄
+  assert.match(v, /rowspan="\d+"/); // 합친 칸(택N 묶음·교과)
+  assert.match(v, /속초고등학교 2027학년도 입학생 교육과정 편제표/);
+  assert.match(h, /size:A4 landscape/);
+  assert.match(h, /학교지정 과목<br>/); // 위쪽 요약 상자
+  assert.match(h, /zoom:0\.\d+/); // A4 한 장에 맞춰 줄임
+});

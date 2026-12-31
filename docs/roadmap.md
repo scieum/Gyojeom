@@ -123,3 +123,20 @@
 - 이동반 강의실 ([시안](https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/Gyojeom?node-id=644-25263)): 시간표를 만들 때 분반마다 그 학년 학급 교실 하나를 정한다(`classrooms`, lib/timetable-blocks.js). 같은 시간 한 교실엔 한 분반, 같은 과목 분반끼리는 다른 교실(나이스 입력 때 같은 과목 분반이 한 학급에 붙으면 어렵다는 현장 조언). 피할 수 없으면 내보내기 화면에 '이동반 강의실 확인'. 시간표 칸 설명에 강의실, 내보내기에 이동반 강의실표 엑셀(학년마다 타임×반 표 = 선택교과 수업 운영 계획 모양, 분반·교사·시간·강의실 목록). 강의실은 시간표 계산 입력(inputKey)에 넣지 않아 이미 만든 시간표가 '다시 만들기'가 되지 않는다.
 - 남은 일: 고정반(그 반 학생이 많이 듣는 과목을 그 반 교실에 두고 노랗게 표시), 특별실을 강의실 후보에 넣기.
 - 검사: 단위 테스트 334개, check-timetable-flow(6-1 강의실표·타임×반 표), check-s5·flow·contact·timetable·mobile 통과. check-empty-guides는 한 번 시간 초과 후 두 번 연속 통과(간헐).
+
+### 2026-12-31 시간 묶음을 맨 처음 화면(실제 편성)으로 되돌림 · 미출시
+
+- 사용자 결정: 편성 작업표 엔진(모의안)으로 바꾼 시간 묶음이 마음에 들지 않음. 맨 처음 시간 묶음 화면(타임별 카드·손으로 놓기·횟수 지정·분반별 추가 허용·이동반 작업표)으로 되돌리고 결과는 실제 편성에 바로 저장. '모의' 말을 모두 뺐다. 자동 편성 단추는 제목 줄 오른쪽 위에서 횟수 지정 줄 끝으로 ([시안](https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/Gyojeom?node-id=656-25691), 예전 합치기 시안 622:24784는 취소 표시).
+- 탭: 편성 조건 | 시간 묶음 | 시수표 | 확정. 진급 적용의 모의안 검토 탭은 없앴다(예전 주소는 학생 배정으로).
+- 확정: 실제 시간 묶음 배치(분반·타임)를 잠근다(flowDraft에 section만, 서명에서 학생 배정은 뺌). 확인은 학생을 저장하지 않는 복사본에 배정해 예상 인원·미배정을 본다. 확정 뒤에도 진급 적용에서 학생 배정을 할 수 있고(main.js 잠금 목록에서 assign:* 뺌), 학생을 배정해도 확정은 유지된다.
+- 이동반 작업표 창: 학생 배정 전에도 시간 묶음 배치로 본 예상 타임 글자(A·B·C).
+- 빠진 것: 편성 작업표에만 있던 편성안 비교·실행 취소·학생별 과목 타임표 엑셀(S85)·다른 프로그램 편성 가져오기(S86)는 지금 화면에서 열 수 없다(코드는 src/flow-*.mjs에 남음). check-flow·check-s85는 지우고 check-s5·check-s17을 되살렸다.
+- 검사: 단위 테스트 335개, check-s5·s17·s16·s6·empty-guides·character·mobile·assignment-grid·timetable-flow 통과. check-interactions는 이전부터 같은 이유(진급반 자료 링크 대기)로 실패.
+
+### 2026-12-31 사회·과학 세부 전공 · 교차 과목 듣는 반 · 미출시
+
+- 세부 전공 ([시안](https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/Gyojeom?node-id=654-25468), 이름 입력 전 292:16374도 고침): 사회(일반사회·윤리·지리·역사)·과학(물리학·화학·생명과학·지구과학) 교과 담당 이름 칸에 전공 선택(`teacher.major`, `lib/teacher-hours.js` MAJORS·majorOf). 표 머리 교사 이름 아래 전공. 자동 채우기는 그 전공 교사가 있는 과목을 먼저 전공 교사에게 평균 시수까지, 넘치는 분반과 공통 과목은 시수가 적은 교사에게(`lib/teaching.js` autoFill). 전공을 아무도 안 정하면 예전 결과와 같다.
+- 교차 과목 듣는 반 ([시안](https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/Gyojeom?node-id=659-25569)): 예전에는 교차 과목을 모든 반에 시수 반(3 → 1.5)으로 넣었다. 이제 그 학기에 듣는 반에만 원래 시수로 넣는다(`lib/timetable-file.js` crossClasses). 기본은 편제표 순서대로 1학기 앞반·뒷반, 2학기는 서로 바뀜(반 수가 홀수면 앞반이 한 반 더). 반별 시수 화면에서 앞반·뒷반·직접 고르기로 바꾸면 `data.cross[과목 key]`(그 학년도에 처음 듣는 학기의 반)로 저장하고, 짝 과목과 다음 학기는 나머지 반. 교과 담당 분반 수도 반으로 줄어(8 → 4) 예전에 8로 나눠 둔 학교는 다시 나눠야 한다.
+- 남은 일: 한 학기에 교차 과목이 셋 이상인 학교의 기본값(지금은 앞반·뒷반을 번갈아 줌).
+- 검사: 단위 테스트 337개, check-timetable·teaching-auto·teacher-hours·timetable-flow 통과. check:match timetable-auto 통과, timetable-major(3.28%)·timetable-names(3.05%)·timetable-cross(2.42%)는 차이 그림이 글자 모양뿐(IBM Plex↔Pretendard). timetable-hours(3.74%)는 합계 줄이 화면 아래에 붙는 기존 모양 차이로 이번 변경과 무관(숫자는 같음).
+- 편제표 세로·가로 PDF: 학교 매크로 예시(교육과정 편제 및 점검 프로그램)와 같은 모양. 검토용 엑셀의 교육과정편제표·교육과정편제표(가로) 시트를 그대로 그린다(병합·배경·글꼴·테두리·열 너비·행 높이, A4 한 장에 맞춤, lib/curriculum-print.js sheetPage). 학생용 PDF와 한글(HWPX)은 그대로. 가로 편제표는 data 주소 한도를 넘어 임시 파일로 연다. check-s25·s26·s27 통과.
