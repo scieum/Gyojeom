@@ -1,5 +1,7 @@
 ﻿// Public releases, newest first. Dates use Korea Standard Time. Keep history available offline.
 export const releases = [
+  { version: '0.8.3', date: '2026-12-31', title: '시간 묶음 한 화면과 진급반 엑셀 저장',
+    detail: '편성 작업표를 시간 묶음으로 합쳐 자동 편성부터 배정 확정까지 한 화면에서 해요. 진급반 반 배정을 엑셀로 저장해요.' },
   { version: '0.8.2', date: '2026-12-31', title: '진급반 통반 안 찾기와 화면 안 알림창',
     detail: '진급반 통반 안을 수강신청 결과로 찾아 줘요. 묻는 창을 교점 화면 안에 띄우고, 문의 메뉴를 더했어요.' },
   { version: '0.8.1', date: '2026-12-31', title: '두 줄 분반 배치와 책걸상 필요 수',
