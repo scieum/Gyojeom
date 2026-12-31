@@ -697,7 +697,7 @@ export async function renderPromote(data, ctx) {
   const banner = ui.undo && action === 'balance' ? `<div class="pm-done"><p class="pm-banner ok">남녀를 반마다 ${gap}명 차이 안으로 나눴어요${swapped ? ` · 성적이 비슷한 학생 ${Math.ceil(swapped / 2)}쌍을 바꿨어요` : ''}</p><button type="button" id="undo-balance" class="pm-soft">되돌리기</button></div>` : '';
   page(`<button type="button" id="pm-sep" class="pm-flag ${sepPairs.length ? 'bad' : 'ok'}" aria-pressed="${panel?.kind === 'sep'}" title="${sepPairs.length ? `${sepPairs.length}쌍이 같은 반이에요` : '모두 다른 반이에요'}">분리 필요 학생 ${allSep.length}쌍</button><button type="button" id="pm-same" class="pm-flag ${sum.matches.length ? 'warn' : 'ok'}" aria-pressed="${panel?.kind === 'same'}">같은 이름 ${sum.matches.length}쌍</button><button type="button" id="pm-sport" class="pm-flag ${sportBad.length ? 'bad' : 'ok'}" aria-pressed="${panel?.kind === 'sport'}">운동부 ${sports.length}명</button><button type="button" id="pm-wish" class="pm-flag ${wishMiss.length ? 'warn' : 'ok'}" aria-pressed="${panel?.kind === 'wish'}">같은 반 희망 ${wish.length - wishMiss.length}/${wish.length}쌍</button>`,
     '', // 점검 표시 4개와 단추가 한 줄에 안 들어가 단추는 배정 조건 줄 끝으로 (사용자 2026-12-31, 피그마 589:23928)
-    `${cond(data.rules, classes.length, `<button type="button" id="pm-expand" class="pm-chev ${ui.expanded ? 'up' : ''}" aria-label="과목별 학생 보기" aria-expanded="${ui.expanded}"></button><span class="pm-cond-act">${button('balance', '남녀 고르게 나누기') + button('assign', '자동 배정', !panel)}</span>`,
+    `${cond(data.rules, classes.length, `<button type="button" id="pm-expand" class="pm-chev ${ui.expanded ? 'up' : ''}" aria-label="과목별 학생 보기" aria-expanded="${ui.expanded}"></button><span class="pm-cond-act">${button('pm-sheet', '엑셀로 저장') + button('balance', '남녀 고르게 나누기') + button('assign', '자동 배정', !panel)}</span>`,
       `<input id="pm-find" type="search" class="pm-find" placeholder="학생 찾기" aria-label="학생 이름 또는 학번 찾기" value="${esc(ui.find)}"><span id="pm-find-hint" class="pm-find-hint" aria-live="polite"></span>`)}
     ${ui.expanded ? `<div class="pm-pills"><span>과목을 누르면 고른 학생이 보여요</span>${data.subjects.map((c) => `<button type="button" data-subject="${esc(c.key)}" aria-pressed="${ui.subject === c.key}">${esc(c.name)} <span>${c.count}</span></button>`).join('')}</div>` : ''}
     ${banner}${data.warning ? `<p class="pm-banner bad">${esc(data.warning)}</p>` : ''}<div class="pm-board" id="pm-board">${[...classes, ...(sum.missing.length ? [0] : [])].map(card).join('')}</div>`,
@@ -726,6 +726,7 @@ export async function renderPromote(data, ctx) {
   if (ui.find) find();
   $('assign').addEventListener('click', () => compare(data.rules ?? { count: classes.length, limits: {}, pairs: [] }));
   $('balance').addEventListener('click', () => { ui.undo = { ...plan }; run('balance'); });
+  $('pm-sheet').addEventListener('click', () => quiet('board-sheet')); // 반 배정 엑셀 (피그마 621:24695)
   $('undo-balance')?.addEventListener('click', () => { const before = ui.undo; ui.undo = null; run('restore', { plan: before }); });
   const wrap = app.querySelector('.pm-wrap');
   wrap.addEventListener('click', (e) => {

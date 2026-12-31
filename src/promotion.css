@@ -153,11 +153,12 @@
 
 /* 반 배정 */
 .pm-cond { display: flex; align-items: center; gap: 12px; height: 40px; margin: 16px 16px 0; padding: 0 16px; border-radius: 8px; background: #f3f3f3; font-size: 13px; }
-.pm-cond > span:first-of-type { color: #707070; font-size: 12px; }
+.pm-cond > span:first-of-type { min-width: 0; overflow: hidden; color: #707070; font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+.pm-cond > b, .pm-legend { flex-shrink: 0; white-space: nowrap; } /* 좁은 창에서는 가운데 요약 글만 줄여 '…'로 */
 .pm-legend { margin-left: auto; color: #707070; font-size: 12px; }
 .pm-cond .pm-chev { margin-left: 8px; }
-.pm-cond-act { display: flex; gap: 8px; }
-.pm-cond-act > button { height: 28px; }
+.pm-cond-act { display: flex; flex-shrink: 0; gap: 8px; }
+.pm-cond-act > button { height: 28px; white-space: nowrap; }
 /* #app input 공통 규칙(회색·높이 32)보다 앞서게 (피그마 528:23494 학생 찾기 칸) */
 #app .pm-main .pm-cond .pm-find { width: 120px; height: 26px; min-height: 0; margin-left: auto; padding: 0 8px; border: 1px solid #d6d6d6; border-radius: 6px; background: #fff; font-size: 12px; }
 #app .pm-main .pm-cond .pm-find:focus { border-color: #4c6ef5; outline: none; }

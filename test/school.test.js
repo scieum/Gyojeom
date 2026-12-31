@@ -108,6 +108,14 @@ test('통반 안 찾기: 모두 듣는 과목은 빼고, 겹치지 않는 과목
   assert.ok(cases.every(c=>!c.subjects.some(s=>s.name==='미적분')||!c.subjects.some(s=>s.name==='물리학'))); // 겹치는 학생이 있으면 함께 묶지 않는다
   assert.deepEqual(wholeCases([],subjects,2).cases,[]);
 });
+test('반 배정 엑셀: 반마다 등급 순, 미배정은 맨 뒤, 반별 요약',()=>{
+  const { boardBook }=require('../lib/promotion');
+  const list=[{no:'20102',name:'나',gender:'여',grade:2.5,room:1},{no:'20101',name:'가',gender:'남',grade:1.25,room:1},{no:'20103',name:'다',gender:'남',grade:3,room:2},{no:'20104',name:'라',gender:'여',grade:null}];
+  const wb=boardBook(list,[1,2]);
+  const rows=wb.getWorksheet('반 배정').getSheetValues().slice(2).map(r=>r.slice(1));
+  assert.deepEqual(rows,[['1반','20101','가','남',1.25],['1반','20102','나','여',2.5],['2반','20103','다','남',3],['미배정','20104','라','여','']]);
+  assert.deepEqual(wb.getWorksheet('반별 요약').getRow(2).values.slice(1),['1반',2,1,1,1.88]);
+});
 test('S35 분리와 불가능 조건',()=>{
   const d=roster(fake(),ranked());
   const plan=assign(d.list,constraints(d,rules));

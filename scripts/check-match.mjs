@@ -470,7 +470,7 @@ const CASES = [
     },
     async after(ctx) { await promoteSlow(ctx, 0); if (await ctx.page.locator('#side.compact').count()) await ctx.page.click('#side-toggle'); await go(ctx.page, '#/promote/scores'); },
   },
-  // 진급반 반 배정 위쪽 점검 표시 4개와 배정 조건 줄 끝 단추 (피그마 589:23928): 운동부 3명 · 같은 반 희망 2쌍을 넣고 바로 배정. 사이드바 접힘, 제목 줄과 배정 조건 줄만 본다
+  // 진급반 반 배정 위쪽 점검 표시 4개와 배정 조건 줄 끝 단추 (피그마 589:23928 → 엑셀로 저장 단추 621:24695): 운동부 3명 · 같은 반 희망 2쌍을 넣고 바로 배정. 사이드바 접힘, 제목 줄과 배정 조건 줄만 본다
   {
     name: 'promote-flags', ref: 'promote-flags.png', max: 0.021, region: { x: 49, y: 9, width: 942, height: 104 },
     async setup(ctx) {
