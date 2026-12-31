@@ -19,6 +19,12 @@ test('한 줄 머리글 2-1·2-2는 쪽마다 열 위치가 달라도 바로 아
     ['세계사', '2-1 선택과목군1'], ['화학', '2-2 선택과목군1'],
   ]);
   assert.deepEqual(semesterTotals(data), [0, 0, 3, 4, 0, 0]);
+
+  ws.getCell('B2').value = '선택과목1';
+  ws.getCell('B4').value = '선택 과목 1';
+  const short = applyCredits(parseCurriculumSheet(ws), [3, 4]);
+  assert.deepEqual(short.groups.map(g => g.name), ['2-1 선택과목1', '2-2 선택과목1']);
+  assert.deepEqual(semesterTotals(short), [0, 0, 3, 4, 0, 0]);
 });
 
 // 인쇄 여백으로 학기 열의 너비가 제각각인 편성표. 49행부터 과목군과 학점은 세로 병합된다.
