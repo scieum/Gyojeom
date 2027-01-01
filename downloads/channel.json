@@ -1,4 +1,4 @@
 {
-  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"1.0.2\",\"bytes\":175839318,\"sha256\":\"5d98566e35b86b9e0afe442e7c2218a7c3fb2c92e096c33ca770114fcbe9b055\",\"notes\":\"나이스 인쇄용 편성표에서 ‘선택과목군1’이나 ‘선택과목1’로 표시된 묶음도 학기 열에 맞춰 읽어요. 한 줄 머리글의 첫 과목도 포함해요.\\n묶음별로 2·3·4학점 중 가능한 값만 골라요. 국어·영어·수학·사회·과학이 포함되면 2학점은 선택할 수 없어요.\\n시간표 자동 채우기의 교사 중복을 줄이고 진행률, 시수, 고사실 좌석표와 수기 입력 화면을 고쳤어요.\\n앱과 홈페이지에서 교사용 매뉴얼을 열 수 있어요.\"}",
-  "signature": "CHuyObuRaPfbrHisL/DC2wOJoVI8MnJKM6S1cgOOFDQxahVKjU/j5uL5sZUaFmFG2BEp6SSRUeY4FkThqeEgAg=="
+  "payload": "{\"product\":\"Gyojeom-win32-x64\",\"version\":\"1.0.3\",\"bytes\":127335215,\"sha256\":\"6edae68d248e1e61c25329107dc4fc4ad57cd78980bb57ebf3e2fc249a6bdc3b\",\"notes\":\"이동반 편성의 확정 탭에서 음악·미술을 두 학기에 바꿔 듣는지 학생별로 검증해요. 같은 과목 반복, 누락, 중복을 확인할 수 있어요.\\n시간표의 교과 담당에서 횡수업 시수를 2+2나 2+1+1처럼 나눠 모든 반에 적용할 수 있어요.\\n시간 묶음에서 학기별로 배정을 확정하고, 작업표에서 타임별 인원과 학생별 타임을 확인해요. 자동 편성 진행 표시도 개선했어요.\"}",
+  "signature": "bdID/QJ8tc0TEI1JvkKaIljY1c48JVLKRWtGmD1qvoBGGtU7MLtrHnrK7eHs/jkmmtQyBGNJAwSepoyX+xH+AA=="
 }
