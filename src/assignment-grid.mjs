@@ -1,11 +1,22 @@
 ﻿import { renderGroups } from './assignment-groups.mjs';
 
+// 같은 타임은 전체 구간부터, 이후에는 시작 교시 순서로 표시한다.
+function compareTime(a,b){
+  const parts=s=>s.match(/^(.+?)타임(?: (\d+)(?:~(\d+))?교시)?$/);
+  const x=parts(a),y=parts(b);
+  if(!x||!y)return a.localeCompare(b,'ko',{numeric:true});
+  return x[1].localeCompare(y[1],'ko',{numeric:true}) ||
+    Number(x[2]||0)-Number(y[2]||0) || Number(y[3]||y[2]||0)-Number(x[3]||x[2]||0);
+}
+const periods=x=>x.block?x.block.split(' · '):[x.index+'반'];
+const letters=x=>[...new Set(periods(x).map(s=>s.split('타임')[0]))].join(' · ');
+
 export async function openGrid(app, d, esc, refresh, configure, saved) {
   const api = window.gyojeom, file = d.filePath;
   const dialog = document.createElement('dialog');
   dialog.className = 'ag';
   dialog.setAttribute('aria-label', '이동반 작업표');
-  const done = d.assign.done;
+  let done = d.assign.done;
   const { groups, subjects } = d.sections;
   dialog.innerHTML = `<header class="ag-bar"><h2>이동반 작업표</h2>
     <span class="ag-warn">${done ? '미배정 '+d.assign.unassigned+'명' : '배정 전'}</span>
@@ -40,35 +51,42 @@ export async function openGrid(app, d, esc, refresh, configure, saved) {
 
   const byStudent = new Map();
   const data = await api.later('assignment-grid', file,d.movingTerm);
-  if (!Array.isArray(data)) {
+  if (!Array.isArray(data?.rows)) {
     $('#ag-left').textContent = data?.error || '신청 내역을 읽지 못했어요.';
     return;
   }
-  const planned = new Map(); // 학생 배정 전: 시간 묶음 배치로 본 예상 타임 글자
-  for (const [no, id, section, letter] of data) {
+  for (const [no, id, section] of data.rows) {
     if (!byStudent.has(no)) byStudent.set(no, new Map());
     byStudent.get(no).set(id, section);
-    if (letter) planned.set(no + '|' + id, letter);
   }
-  const sections = new Map(d.assign.sections.map(x=>[x.id,x]));
+  const sections = new Map(data.sections.map(x=>[x.id,x]));
   const left = $('#ag-left'), right = $('#ag-right'), detail = $('#ag-detail');
   const search = $('input[type=search]'), missing = $('input[type=checkbox]');
   const students = [...d.students].sort((a,b)=>String(a.new_student_no||a.student_no).localeCompare(String(b.new_student_no||b.student_no),'ko',{numeric:true}));
   const cells = values => values.map(v=>'<td>'+esc(v ?? '–')+'</td>').join('');
-  const label = x => x.block || x.index+'반';
-  let cols, lists;
+  let cols, lists, preview;
   function draw() {
     const group = groups[$('select').selectedIndex].group;
     cols = subjects.filter(x=>x.group===group);
-    lists = cols.map(s=>d.assign.sections.filter(x=>x.subject_id===s.id));
-    const times = [...new Set(lists.flat().map(label))].sort((a,b)=>a.localeCompare(b,'ko',{numeric:true}));
-    const totals = done || !planned.size ? lists.map(xs=>xs.reduce((n,x)=>n+x.load,0)) : cols.map(c=>[...planned.keys()].filter(k=>k.endsWith('|'+c.id)).length);
+    done=cols.some(s=>data.saved.includes(s.id));
+    preview=!done&&cols.some(s=>data.assigned.includes(s.id));
+    if(missing){
+      missing.parentElement.hidden=!done;
+      if(!done)missing.checked=false;
+    }
+    $('.ag-warn').textContent=done?'미배정 '+d.assign.unassigned+'명':preview?'예상 배정':'배정 전';
+    $('.ag-panes small').textContent=done?'! 미배정　·　빨간 숫자 정원 초과':preview?'예상 인원':'✓ 신청';
+    lists = cols.map(s=>data.sections.filter(x=>x.subject_id===s.id));
+    const times = [...new Set(lists.flat().flatMap(periods))].sort(compareTime);
+    // 여러 타임에 걸친 분반도 과목 전체 인원에는 한 번만 더한다.
+    const totals = lists.map(xs=>xs.reduce((n,x)=>n+x.load,0));
+    const totalLabel=preview?'예상':'배정';
     left.innerHTML = `<table><thead><tr>${cells([students.some(s=>s.new_student_no)?'신학번':'학번','이름',...cols.map(s=>s.name)])}</tr>
       <tr>${cells(['','신청',...cols.map(s=>s.count)])}</tr>
-      <tr>${cells(['','배정',...totals])}</tr></thead><tbody></tbody></table>`;
-    right.innerHTML = `<table><thead><tr>${cells(['과목','정원',...times,'배정','신청'])}</tr></thead>
+      <tr>${cells(['',totalLabel,...totals])}</tr></thead><tbody></tbody></table>`;
+    right.innerHTML = `<table><thead><tr>${cells(['과목','정원',...times,totalLabel,'신청'])}</tr></thead>
       <tbody>${cols.map((s,i)=>`<tr>${cells([s.name,s.max])}${times.map(time=>{
-        const xs = lists[i].filter(x=>label(x)===time);
+        const xs = lists[i].filter(x=>periods(x).includes(time));
         const over = xs.some(x=>x.max!=null && x.load>x.max);
         return `<td class="${over?'ag-over':''}" title="${esc(xs.map(x=>x.index+'반 '+x.load+'명').join(', '))}">${xs.length?xs.reduce((n,x)=>n+x.load,0):''}</td>`;
       }).join('')}${cells([totals[i],s.count])}</tr>`).join('')}</tbody></table>`;
@@ -84,9 +102,9 @@ export async function openGrid(app, d, esc, refresh, configure, saved) {
       rows += `<tr data-i="${i}">${cells([s.new_student_no || s.student_no,s.name])}${cols.map((c,j)=>{
         if (!picks.has(c.id)) return '<td></td>';
         const x = sections.get(picks.get(c.id));
-        const draft = !done && planned.get(s.student_no+'|'+c.id);
-        const value = !done ? draft || '✓' : x ? label(x) : '!';
-        return `<td><button data-j="${j}" class="${value==='!'?'ag-miss':''}" title="${esc(s.name+' · '+c.name+' · '+(x?x.index+'반':done?'미배정':draft?draft+'타임 (예상)':'신청'))}">${esc(value)}</button></td>`;
+        const value = x ? letters(x) : done||preview ? '!' : '✓';
+        const info=x?x.index+'반'+(preview?' (예상)':''):value==='!'?'미배정':'신청';
+        return `<td><button data-j="${j}" class="${value==='!'?'ag-miss':''}" title="${esc(s.name+' · '+c.name+' · '+info)}">${esc(value)}</button></td>`;
       }).join('')}</tr>`;
     });
     left.querySelector('tbody').innerHTML = rows || `<tr><td colspan="${cols.length+2}">해당 학생이 없어요.</td></tr>`;

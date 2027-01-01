@@ -867,12 +867,17 @@ handle('assign:move', (event, filePath, no, subjectId, sectionId) => {
 // '나중' 기능 L3·L4·L6·L7 (lib/later.js, 피그마 '나중 기능 (12-29)')
 const later = require('./lib/later');
 handle('later:assignment-grid', (_, file,term) => {
-  const v = mobile.view(moving.scope(w.readDoc(file),term).doc);
-  if (v.assignment.length) return v.assignment.map(({ student_no, subject_id, section_id }) => [student_no, subject_id, section_id]);
-  // 학생 배정 전이면 시간 묶음 배치로 저장하지 않는 복사본에 배정해 예상 타임 글자(A·B·C)를 넷째 값으로
-  const placed = flowStore.current(file, term), draft = schedule.blocksSummary(placed).placed ? schedule.assignStudents(structuredClone(placed)) : placed, letter = new Map(schedule.assignSummary(draft).sections.map((s) => [s.id, String(s.block ?? '').replace(/타임$/, '')]));
-  const planned = new Map(draft.assignment.map((a) => [a.student_no + '|' + a.subject_id, letter.get(a.section_id)]));
-  return v.enrollment.map(({ student_no, subject_id }) => [student_no, subject_id, null, planned.get(student_no + '|' + subject_id) || null]);
+  // 두 표는 동일한 배정 결과로 그린다. 예상 배정은 파일에 쓰지 않는다.
+  const actual=moving.scope(w.readDoc(file),term).doc;
+  const placed=actual.assignment.length?actual:flowStore.current(file,term);
+  const {doc}=flowStore.previewAssignments(placed,term);
+  const rows=doc.assignment.map(a=>[a.student_no,a.subject_id,a.section_id]);
+  const covered=new Set(doc.assignment.map(a=>a.subject_id));
+  for(const e of mobile.view(doc).enrollment){
+    if(!covered.has(e.subject_id))rows.push([e.student_no,e.subject_id,null]);
+  }
+  return {rows,sections:schedule.assignSummary(doc).sections,
+    saved:[...new Set(actual.assignment.map(a=>a.subject_id))],assigned:[...covered]};
 });
 handle('later:assign-view', (event, filePath,term) => later.assignView(moving.scope(w.readDoc(filePath),term).doc));
 handle('later:move-many', (event, filePath, nos, subjectId, sectionId) => {

@@ -21,14 +21,45 @@ try {
   const enrollFile = path.join(tmp,'sample.xlsx');
   await makeEnrollXlsx(enrollFile);
   const file = await prepare(ctx,'blocks',{enrollFile});
+  // 한 타임에 긴 수업과 전반·후반 분반이 섞인 표. 소스의 순서는 표시 순서와 다르다.
+  const sample=JSON.parse(fs.readFileSync(file,'utf8'));
+  const counts=new Map();
+  for(const s of sample.section){
+    const n=counts.get(s.block)||0;
+    const [start,end]=[[0,2],[2,4],[0,4]][n%3];
+    s.times=[{block:s.block,start,end}];
+    counts.set(s.block,n+1);
+  }
+  fs.writeFileSync(file,JSON.stringify(sample));
   await go(page,'#/work/assign');
   let grid = await openGrid();
+  async function checkTimes(expected){
+    const table=await grid.locator('#ag-right table').evaluate(el=>Array.from(el.rows,r=>Array.from(r.cells,c=>c.textContent)));
+    const [head,...rows]=table;
+    assert.deepEqual(head.slice(2,8),['A타임 1~4교시','A타임 1~2교시','A타임 3~4교시','B타임 1~4교시','B타임 1~2교시','B타임 3~4교시']);
+    assert.equal(head.at(-2),expected);
+    const byStudent=await grid.locator('#ag-left button').evaluateAll(bs=>bs.map(b=>[Number(b.dataset.j),b.textContent]));
+    assert.ok(byStudent.every(([,v])=>/^[A-Z]$/.test(v)));
+    rows.forEach((row,i)=>{
+      assert.equal(row.slice(2,-2).reduce((sum,n)=>sum+Number(n),0),Number(row.at(-2)));
+      assert.ok(Number(row.at(-2))>0);
+      for(const time of ['A','B']){
+        const shown=row.reduce((sum,v,k)=>sum+(head[k].startsWith(time+'타임')?Number(v):0),0);
+        assert.equal(shown,byStudent.filter(([j,t])=>j===i&&t===time).length);
+      }
+    });
+    return rows;
+  }
+  const projected=await checkTimes('예상');
+  assert.deepEqual(JSON.parse(fs.readFileSync(file,'utf8')).assignment,[]);
+  await grid.screenshot({path:path.join(tmp,'grid-preview.png')});
   assert.equal(await grid.title(), '이동반 작업표 — Gyojeom');
   assert.match(await grid.locator('#ag-left button').first().innerText(),/^[A-Z]$/); // 학생 배정 전에도 시간 묶음 배치로 본 예상 타임 글자
   await Promise.all([grid.waitForEvent('close'), grid.click('#ag-close')]); // 닫기는 창을 닫는다
   await page.click('#assign-run');
   await page.waitForSelector('#assign-unassigned');
   grid = await openGrid();
+  assert.deepEqual(await checkTimes('배정'),projected);
   await grid.screenshot({path:path.join(tmp,'grid-window.png')});
   await grid.locator('#ag-left button').first().click();
   await grid.waitForSelector('#ag-detail b');

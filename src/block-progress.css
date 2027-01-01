@@ -1,5 +1,13 @@
 #blocks-busy{display:flex;flex-direction:column;align-items:center;gap:14px;margin:auto;text-align:center;padding:18px 0}
 #blocks-busy h2{font-size:17px;font-weight:700}
+.trial-dots{display:inline-flex;gap:2px;margin-left:5px;color:#4263eb}
+.trial-dots i{font-style:normal}
+@media(prefers-reduced-motion:no-preference){
+ .trial-dots i:nth-child(2){animation:trial-dots 1.2s steps(1,end) infinite}
+ .trial-dots i:nth-child(3){animation:trial-dots-last 1.2s steps(1,end) infinite}
+}
+@keyframes trial-dots{0%{opacity:0}33.333%{opacity:1}}
+@keyframes trial-dots-last{0%{opacity:0}66.666%{opacity:1}}
 #blocks-busy output{color:#586578;font-size:13px}
 #blocks-busy progress{width:min(360px,62vw)}
 @media(max-height:600px){#blocks-busy{gap:10px}#blocks-busy .gyo-art{width:110px}}

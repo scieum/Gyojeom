@@ -13,7 +13,7 @@ export async function runTrials(file,n,term,root,count){
  const api=window.gyojeom;
  const many=n>1;
  root.innerHTML=`<div id="blocks-busy" class="flow-wait" role="status">
-   ${matchingMascot()}<h2>${many?'더 좋은 편성안을 찾고 있어요':'시간 묶음을 배치하고 있어요'}</h2>
+   ${matchingMascot()}<h2>${many?'더 좋은 편성안을 찾고 있어요':'시간 묶음을 배치하고 있어요'}<span class="trial-dots" aria-hidden="true"><i>·</i><i>·</i><i>·</i></span></h2>
    <progress aria-label="자동 편성 진행률"></progress>
    <output>${many?'편성 준비 중…':'분반 '+count+'개를 시간 묶음에 놓고 있어요.'}</output>
    ${many?'<button type="button">중단</button>':''}</div>`;

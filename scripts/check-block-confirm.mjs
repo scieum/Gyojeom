@@ -34,6 +34,16 @@ try{
   await mascot.waitFor();
   const motion=()=>mascot.evaluate(n=>n.getAnimations({subtree:true}).filter(a=>a.playState==='running'&&a.effect.getTiming().iterations===Infinity).map(a=>a.currentTime));
   const before=await motion();
+  const phases=await page.locator('.trial-dots').evaluate(el=>{
+    const animations=el.getAnimations({subtree:true});
+    const samples=[100,500,900].map(ms=>{
+      for(const a of animations){a.pause();a.currentTime=ms}
+      return [...el.children].filter(i=>getComputedStyle(i).opacity==='1').length;
+    });
+    for(const a of animations)a.play();
+    return samples;
+  });
+  assert.deepEqual(phases,[1,2,3]);
   await page.waitForFunction(()=>document.querySelector('#blocks-busy progress')?.value>0);
   const after=await motion();
   assert.ok(before.length>=4&&after[0]>before[0]);
@@ -76,6 +86,15 @@ try{
   await snap('after');
   await page.getByText('두 학기 확인',{exact:true}).click();
   await page.waitForSelector('#sem-seal:enabled');
+  for(const width of [1000,1720]){
+    await page.setViewportSize({width,height:760});
+    const numbers=await page.locator('.sem-panes tbody td:nth-child(2)').evaluateAll(nodes=>nodes.map(td=>{
+      const range=document.createRange();range.selectNodeContents(td);
+      return [td.textContent,range.getClientRects().length,td.scrollWidth<=td.clientWidth+1];
+    }));
+    assert.ok(numbers.some(([v])=>v.length>=3));
+    assert.ok(numbers.every(([,lines,fits])=>lines===1&&fits));
+  }
   assert.doesNotMatch(await page.locator('.sem-panes').innerText(),/배정 전|예상/);
   await snap('both');
   await page.click('#sem-seal');

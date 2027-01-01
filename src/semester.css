@@ -13,6 +13,8 @@
 .sem-panes table{width:100%;table-layout:auto;font-size:14px;border-collapse:separate;border-spacing:0;text-align:left;margin-top:15px}
 .sem-panes th,.sem-panes td{padding:13px 10px;border-bottom:1px solid #e4e9f1;height:48px;overflow-wrap:anywhere}
 .sem-panes th{font-weight:600}
+.sem-main:not(:has(.sem-tools)) .sem-panes tr>:is(:nth-child(2),:nth-child(3)){min-width:3.6em;white-space:nowrap;overflow-wrap:normal;font-variant-numeric:tabular-nums;text-align:center}
+.sem-main:not(:has(.sem-tools)) .sem-panes tr>:nth-child(2){min-width:4.1em}
 .sem-panes thead th{background:#f4f6f9;position:sticky;top:-26px;white-space:nowrap;z-index:1}
 .sem-panes thead th:first-child{border-radius:7px 0 0 7px}
 .sem-panes thead th:last-child{border-radius:0 7px 7px 0}
