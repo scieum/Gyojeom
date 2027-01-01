@@ -1,5 +1,6 @@
 import {renderHours} from './semester-hours.mjs';
 import {showRequired,requiredDetails} from './arts-required.mjs';
+import {mountRoster} from './arts-roster.mjs';
 function artsResult(r,esc){
   if(r.wait||r.error)return '<b>검증 대기</b><p>'+esc(r.wait||r.error)+'</p>';
   const source=r.simulation?'모의안':r.pending.length?'예상 배정':'저장된 배정';
@@ -19,6 +20,8 @@ function mountArts(root,d,call,esc){
   check.setAttribute('aria-controls',panel.id);
   root.querySelector('.sem-main > header').append(check);
   showRequired(check,d.artsRequired,d.valid&&!d.sealed);
+  mountRoster(root,()=>call('artsRoster',d.revision),
+    token=>call('saveArtsRoster',d.revision,undefined,token),esc);
   root.querySelector('.sem-panes').before(panel);
   const labels={auto:'자동 판단',required:'교차 필수',off:'검증 제외',review:'담당자 확인 필요'};
   const keep='수강신청과 학생 배정은 그대로 유지돼요.';
@@ -76,9 +79,10 @@ export async function openSemesters({app,file,esc,btn,workHeader,renderSide,conf
     const link=document.createElement('link');link.id='semester-style';link.rel='stylesheet';
     link.href=new URL('./semester.css',import.meta.url).href;document.head.append(link);
     document.head.append(Object.assign(document.createElement('link'),{rel:'stylesheet',href:new URL('./arts-check.css',import.meta.url).href}));
+    document.head.append(Object.assign(document.createElement('link'),{rel:'stylesheet',href:new URL('./arts-roster.css',import.meta.url).href}));
   }
   const root=document.createElement('section');root.className='gyo-full sem-shell';app.replaceChildren(root);
-  const call=(kind,revision,mode)=>window.gyojeom.flow(file,'all',{kind,revision,mode});
+  const call=(kind,revision,mode,token)=>window.gyojeom.flow(file,'all',{kind,revision,mode,token});
   async function draw(){
     const d=await call('semesters');
     if(!root.isConnected)return;

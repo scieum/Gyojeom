@@ -1,0 +1,31 @@
+#arts-roster-open,#arts-roster button{border-radius:7px;padding:8px 16px;background:#edf2ff;color:#3854cc;font-weight:600}
+#arts-roster-open:hover,#arts-roster button:hover:enabled{filter:brightness(.96)}
+#arts-roster button:disabled{opacity:.6}
+#arts-roster{position:fixed;inset:0;margin:auto;border:0;border-radius:16px;background:white;color:#202b3b;font-size:14px;line-height:1.5;width:min(932px,94vw);height:min(650px,86vh);padding:24px}
+#arts-roster[open]{display:flex;flex-direction:column;gap:16px}
+#arts-roster::backdrop{background:rgb(24 36 59 / 32%)}
+#arts-roster header,#arts-roster .roster-tools,#arts-roster label{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+#arts-roster header>div{margin-right:auto}
+#arts-roster h2{font-size:21px;margin-bottom:4px}
+#arts-roster p,#arts-roster .roster-tools span{color:#61718b}
+#arts-roster button[data-download]{color:white;background:#3854cc;padding-inline:24px}
+#arts-roster button[data-close]{color:#202b3b;background:#f4f6f9}
+#arts-roster>b{font-size:15px;margin-top:4px}
+#app #arts-roster input[type=search]{background:#f4f6f9;padding:8px 12px;width:min(260px,100%)}
+#arts-roster label{gap:7px;cursor:pointer}
+#arts-roster input[type=checkbox]{accent-color:#3854cc;width:16px;height:16px}
+#arts-roster .roster-tools span{margin-left:auto}
+#arts-roster .roster-table{overflow:auto;flex:1;min-height:110px;border-radius:6px}
+#arts-roster table{width:100%;min-width:640px;font-size:14px;text-align:left;table-layout:fixed}
+#arts-roster th,#arts-roster td{padding:10px 14px;white-space:pre-line;overflow-wrap:anywhere}
+#arts-roster th{position:sticky;top:0;color:#566781;background:#f4f6f9;font-size:14px}
+#arts-roster th:first-child{width:12%}
+#arts-roster th:nth-child(2){width:14%}
+#arts-roster th:last-child{width:20%}
+#arts-roster td{border-bottom:1px solid #e8ecf3}
+#arts-roster td:last-child{font-weight:600}
+#arts-roster tbody tr:hover{background:#f6f9ff}
+#arts-roster .roster-table p{text-align:center;padding:12vh 8px}
+#arts-roster output,#arts-roster .ok td:last-child{color:#067955}
+#arts-roster .issue td:last-child,#arts-roster output.error{color:#b53a26}
+@media(max-height:620px){#arts-roster[open]{height:94vh;gap:10px;padding:16px}}

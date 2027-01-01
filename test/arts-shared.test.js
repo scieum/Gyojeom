@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const check = require('../lib/arts-check');
+const {roster,workbook} = require('../lib/arts-roster');
 const tf = require('../lib/timetable-file');
 const {applyPatch} = require('../lib/timetable-task');
 const timetable = require('../lib/timetable');
@@ -14,6 +15,54 @@ function arts(){
   const assignment = section.map(s=>({student_no:s.id%2?'01':'02',subject_id:s.id,section_id:s.id}));
   return {student,block_group,section,assignment,subject:[],enrollment:[]};
 }
+test('학생별 명단은 새 학번순으로 교차 과목, 분반, 부분 타임과 학기별 출처만 표시한다',async()=>{
+  const doc={...arts(),work:{grade:1,school_year:2027,artsCheck:'required'}};
+  doc.student[0].new_student_no='0012';
+  doc.student[1].new_student_no='0002';
+  doc.student[1].name='=예시';
+  doc.block_group[0].mobile.width=4;
+  Object.assign(doc.section[1],{index:3,times:[{block:2,start:0,end:2}]});
+  Object.assign(doc.section[3],{index:2,block:1});
+  doc.subject.push({id:5,semester:2,name:'수학'});
+  doc.assignment.push({student_no:'02',subject_id:5,section_id:5});
+  const before=structuredClone(doc);
+  const data=roster({doc,pending:[2]},check.policy(doc,null),false);
+  assert.deepEqual(data.rows[0],{no:'0002',name:'=예시',terms:['미술 · 3반 B(1~2)','음악과 미디어 · 2반 A'],issue:false,result:'정상'});
+  assert.match(data.summary,/음악 → 미술 1명 · 미술 → 음악 1명 · 확인 필요 0명/);
+  assert.doesNotMatch(JSON.stringify(data),/수학/);
+  assert.deepEqual(data.sources,['저장','예상']);
+  const book=new (require('exceljs').Workbook)();
+  await book.xlsx.load(await workbook(data).xlsx.writeBuffer());
+  const sheet=book.worksheets[0];
+  assert.equal(sheet.getCell('D3').value,'2학기 (예상)');
+  assert.equal(sheet.getCell('A4').value,'0002');
+  assert.equal(sheet.getCell('B4').value,'=예시');
+  assert.equal(sheet.getCell('C4').value,data.rows[0].terms[0]);
+  assert.equal(sheet.getCell('E4').value,'정상');
+  assert.deepEqual(doc,before);
+});
+test('명단과 교차 검증은 중복과 분반 오류를 똑같이 표시하며 미검증 상태를 정상으로 보이지 않는다',()=>{
+  const doc={...arts(),work:{grade:1,school_year:2027,artsCheck:'required'}};
+  const read=()=>roster({doc,pending:[]},check.policy(doc,null),true);
+  doc.assignment.push({...doc.assignment[0]});
+  doc.assignment[1].section_id=1;
+  const data=read();
+  assert.deepEqual(data.sources,['모의안','모의안']);
+  assert.deepEqual(data.rows.map(r=>r.result),check(doc).issues.map(i=>i.reasons.join(' · ')));
+  assert.ok(data.rows.every(r=>r.issue));
+  assert.equal(data.rows[0].terms[0].split('\n').length,2);
+  assert.match(data.rows[1].terms[0],/미배정/);
+  doc.work.artsCheck='off';
+  assert.ok(read().rows.every(r=>!r.issue&&r.result==='검증 제외'));
+  doc.work.artsCheck='auto';
+  assert.equal(read().rows[0].result,'기준 미정');
+  doc.work.artsCheck='required';
+  doc.assignment=doc.assignment.slice(0,2);
+  assert.equal(read().rows[0].result,'검증 대기');
+  assert.deepEqual(read().sources,['모의안','배정 전']);
+  doc.student.push({...doc.student[0]});
+  assert.match(read().error,/중복/);
+});
 test('편제표의 해당 학년 예술 교차 표시는 검증 제외와 통합 이동반 설정에 우선한다',()=>{
   const doc={...arts(),work:{school_year:2027,grade:1}};
   const cur={subjects:doc.block_group.flatMap(({mobile:m})=>m.required.map(s=>({

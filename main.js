@@ -259,9 +259,24 @@ const flowStore=require('./lib/flow-store');
 handle('flow:run',async (event,file,term,op)=>{
   const grade=Number(w.readDoc(file).work.grade);
   const min=Number(schoolInfo.readSchool(schoolPath())?.classes?.[grade-1])||0;
-  const cur=['semesters','checkArts','artsPolicy','confirmAssignments','seal','apply'].includes(op.kind)
+  const saving=op.kind==='saveArtsRoster';
+  const action=saving?{kind:'artsRoster',revision:op.revision}:op;
+  const cur=['semesters','checkArts','artsRoster','artsPolicy','confirmAssignments','seal','apply'].includes(action.kind)
     ?curriculum.readCurriculum(curriculum.curriculumPath(file,w.readDoc(file).work)):null;
-  try{return await flowStore.execute(event.sender,file,term,op,min,cur)}
+  try{
+    const data=await flowStore.execute(event.sender,file,term,action,min,cur);
+    if(!saving||data.error)return data;
+    if(data.token!==op.token)return {error:'검증 기준이나 명단이 바뀌었어요. 명단을 다시 열어 주세요.'};
+    const pick=await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender),{
+      title:'음악·미술 학생별 명단 저장',
+      defaultPath:path.join(path.dirname(file),data.title+' 음악·미술 학생별 명단.xlsx'),
+      filters:[{name:'엑셀',extensions:['xlsx']}]
+    });
+    if(pick.canceled||!pick.filePath)return {canceled:true};
+    if(path.extname(pick.filePath).toLowerCase()!=='.xlsx')return {error:'엑셀 파일(.xlsx)로 저장해 주세요.'};
+    await require('./lib/arts-roster').workbook(data).xlsx.writeFile(pick.filePath);
+    return {ok:true};
+  }
   catch(e){if(e.code||e instanceof TypeError)throw e;return {error:e.message}}
 });
 // S85 학생별 과목 타임표: 작업표가 보여 주는 편성(모의안이 있으면 모의안)을 학생과목선택내역 모양으로 저장
