@@ -277,20 +277,29 @@ handle('blocks:extra',(_,file,group,n)=>{
  const doc=w.readDoc(file);w.assertEditable(doc);
  require('./lib/block-allowance')(doc,group,n);w.writeDoc(file,doc);return {ok:true};
 });
-function workSummary(filePath,term) {
+function workSummary(filePath,term,previewBlocks=false) {
   const doc = w.readDoc(filePath);
   const part=moving.scope(doc,term).doc;
   const cur = readCurriculumSafe(filePath, doc);
   const school = schoolInfo.readSchool(schoolPath());
+  const blocks=schedule.blocksSummary(part);
+  let headcountDoc=part;
+  if(previewBlocks&&blocks.placed){
+    const checked=flowStore.previewAssignments(part,term);
+    headcountDoc=checked.doc;
+    blocks.pending=checked.pending;
+    blocks.missing=schedule.assignSummary(headcountDoc).unassigned;
+    blocks.revision=flowStore.revisionOf(doc,Number(school?.classes?.[Number(doc.work.grade)-1])||0);
+  }
   return {
     movingTerm:term, filePath, title: w.workTitle(doc.work), work: {...doc.work,neis_export:operations.status(doc)}, students: doc.student,
     hasDraft:!!doc.flowDraft && doc.flowDraft.sig===flowStore.signature(doc),
     draftSealed:!!doc.flowDraft?.sealedAt,
     enroll: enroll.enrollSummary(doc), promote: promote.promoteSummary(doc), sections: sections.sectionsSummary(part),
-    blocks: schedule.blocksSummary(part),
+    blocks,
     assign: schedule.assignSummary(part),
     unassigned: schedule.unassignedDetails(part),
-    headcount: schedule.headcountTable(part),
+    headcount: schedule.headcountTable(headcountDoc),
     blockers: moving.missing(doc)?["아직 학생 배정을 마치지 않은 학기가 있어요."]:flowStore.inspect(part),
     curriculumMatch: cur && doc.subject.length ? curriculum.matchEnrollment(cur, doc.subject, Number(doc.work.grade)) : null,
     joint: joint.jointSummary(doc, cur, schoolInfo.regionName(school)),
@@ -300,7 +309,7 @@ function workSummary(filePath,term) {
     credits: studentCredits(doc, cur),
   };
 }
-handle('work:get', (_, file,term) => workSummary(file,term));
+handle('work:get', (_, file,term,previewBlocks) => workSummary(file,term,previewBlocks));
 handle('work:backup', (event, file, action, index) => require('./lib/backup').backup({
   home: app.getPath('userData'), dialog, win: BrowserWindow.fromWebContents(event.sender), validate: workSummary,
 }, file, action, index));

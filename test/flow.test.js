@@ -13,6 +13,61 @@ function fixture(){
     assignment:[{student_no:'01',subject_id:1,section_id:1},{student_no:'02',subject_id:1,section_id:null}],
     joint:[],promote_row:[]};
 }
+
+function twoTerms(t){
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'blocks-terms-'));
+  const file=path.join(dir,'terms.gyojeom');
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const d=fixture();
+  d.assignment[0].manual=true;
+  d.assignment[1].section_id=2;
+  d.subject.push({id:2,group:'두번째',semester:2,name:'화학'});
+  d.enrollment.push({student_no:'01',subject_id:2});
+  d.block_group.push({group:'두번째',blocks:1,pick:1});
+  d.section.push({id:3,index:1,subject_id:2,block:1,max_size:1});
+  d.flowDraft={sig:'이전 배치',data:{section:[],assignment:[]},sealedAt:'이전 확정'};
+  const sender=new EventEmitter();
+  const call=(term,kind,revision)=>store.execute(sender,file,term,{kind,revision},0);
+  const save=()=>fs.writeFileSync(file,JSON.stringify(d));
+  save();
+  return {d,call,save,read:()=>JSON.parse(fs.readFileSync(file))};
+}
+test('저장된 1학기 수동 배정과 2학기 예상 인원을 함께 검토하고 2학기만 확정한다',async t=>{
+  const {d,call,read}=twoTerms(t);
+  const view=await call('all','semesters');
+  assert.deepEqual(view.terms.map(x=>[x.preview,x.students,x.missing]),[[false,2,0],[true,1,0]]);
+  assert.deepEqual(view.errors,[]);
+  assert.deepEqual(read(),d);
+  await call(2,'confirmAssignments',view.revision);
+  assert.deepEqual(read().assignment.slice(0,2),d.assignment);
+  assert.equal(read().assignment[2].section_id,3);
+  await assert.rejects(call(2,'confirmAssignments',view.revision),/바뀌었어요/);
+  const saved=await call('all','semesters');
+  assert.equal(saved.preview,false);
+  await call('all','seal',saved.revision);
+  assert.equal((await call('all','semesters')).sealed,true);
+  assert.deepEqual(read().assignment.slice(0,2),d.assignment);
+});
+test('전체 학기 확정도 이미 입력한 반은 유지하고 미배정·미배치·동시 수정을 차단한다',async t=>{
+  const {d,call,save,read}=twoTerms(t);
+  const initial=await call('all','semesters');
+  d.assignment[0].manual=false;save();
+  await assert.rejects(call('all','confirmAssignments',initial.revision),/바뀌었어요/);
+  d.section[2].block=null;save();
+  let view=await call('all','semesters');
+  assert.equal(view.terms[1].students,0);
+  await assert.rejects(call(2,'confirmAssignments',view.revision),/없어요/);
+  d.section[2].block=1;
+  d.enrollment.push({student_no:'02',subject_id:2});save();
+  view=await call('all','semesters');
+  assert.equal(view.terms[1].missing,1);
+  await assert.rejects(call(2,'confirmAssignments',view.revision),/미배정/);
+  assert.deepEqual(read(),d);
+  d.section[2].max_size=2;save();
+  await call('all','confirmAssignments',(await call('all','semesters')).revision);
+  assert.equal(read().assignment.length,4);
+  assert.deepEqual(read().assignment.slice(0,2),d.assignment);
+});
 test('정원이 찬 반은 교환 경로를 검증하고 원본을 보존한다',()=>{
   const d=fixture(),op={kind:'move',id:1,no:'02',subject:1};
   const r=flow.preview(d,op);

@@ -2088,13 +2088,14 @@ async function showSections(saved = false, term = current?movingTerm():'all') {
 // 피그마 '/work/blocks'(136:3268, 160:8191·8305·8537): 위 칩으로 선택 묶음을 고르고, 시간 묶음마다 카드 하나
 async function showBlocks(error, pin = false, stats) {
   if (!current) { location.hash = '#/'; return; }
-  const d = await window.gyojeom.getWork(current.filePath,movingTerm());
+  const d = await window.gyojeom.getWork(current.filePath,movingTerm(),true);
+  if (location.hash!=='#/work/blocks'||!current||(!d.error&&(d.filePath!==current.filePath||d.movingTerm!==movingTerm()))) return;
   if (readFailed(d)) return;
   const b = d.blocks;
   const ready = d.sections.subjects.some(x=>x.sections) && d.sections.subjects.every(x=>!x.count || x.sections);
   if (sectionTab >= b.groups.length) sectionTab = 0;
   const g0 = b.groups[sectionTab];
-  const blocked = b.groups.reduce((a, g) => a + (g.blocked ?? 0), 0);
+  const blocked = b.missing ?? b.groups.reduce((a, g) => a + (g.blocked ?? 0), 0);
   // 분반 이름(예: '경제 1반 (1~2교시)')으로 인원·정원 찾기
   const key = (grp, name) => `${grp}|${name.replace(/ \([^)]*\)$/, '')}`;
   const load = new Map(d.headcount.flatMap((h) => h.rows.flatMap((r) => r.cells.flat().map((c) => [key(h.group, `${r.subject} ${c.index}반`), c.n]))));
@@ -2124,10 +2125,15 @@ async function showBlocks(error, pin = false, stats) {
   const panels = b.groups.map((g, i) => `<section class="blk-group" ${i === sectionTab ? '' : 'hidden'}><h2 class="sr-only">${esc(g.group)} 시간이 겹쳐 미배정 학생 ${g.blocked ?? 0}명</h2>
       ${pin ? '' : `<div class="grid grid-cols-3 items-start gap-3">${g.blocks.map((blk) => card(g, blk)).join('')}</div>`}</section>`).join('');
   // 점은 글자(●) 대신 동그라미로 그린다 (글꼴에 따라 제목 줄이 높아짐)
-  const status = b.placed ? `<span class="inline-flex items-center gap-1.5 ${blocked ? 'text-[#e03131]' : 'text-[#2f9e44]'}"><span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"></span>미배정 학생 ${blocked}명</span>` : '';
+  const pending = b.pending?.length > 0;
+  const prefix = pending ? '예상 ' : d.assign.done && !blocked ? '배정 완료 · ' : '';
+  const status = b.placed ? `<span class="inline-flex items-center gap-1.5 ${blocked ? 'text-[#e03131]' : 'text-[#2f9e44]'}"><span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"></span>${prefix}미배정 학생 ${blocked}명</span>` : '';
+  const action = !b.placed || pin ? '' : pending && !d.hasDraft && !d.work.confirmed_at
+    ? `<button id="blocks-confirm" class="${btn}" ${!ready||blocked?'disabled':''}>배정 확정</button>`
+    : `<a class="${btnGhost}" href="#/work/semester-confirm">두 학기 확인</a>`;
   app.replaceChildren(el(`
     <section class="gyo-full">
-      ${workHeader('분반', { data:d, status })}
+      ${workHeader('분반', { data:d, status, action })}
       <div id="blocks-result" class="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-4">
         ${error ? `<p id="blocks-error" class="mb-4 rounded-lg bg-[#fff0f0] p-3 text-[#e03131]" role="alert">${esc(error)}</p>` : ''}
         ${ready && b.groups.length ? groupChips(b.groups.map((g) => g.group), right) : ''}
@@ -2145,6 +2151,19 @@ async function showBlocks(error, pin = false, stats) {
     showBlocks(res.error, true);
   });
   const root=document.getElementById('blocks-result');
+  const confirm=document.getElementById('blocks-confirm');
+  if(confirm)confirm.onclick=async()=>{
+    const term=b.pending.map(t=>t+'학기').join('·');
+    const lines=['현재 시간 묶음에 맞춰 학생 배정을 저장해요.'];
+    if(b.pending.length===1)lines.push('다른 학기의 배정은 그대로 유지해요.');
+    if(!await confirmBox({id:'blocks-choice',title:term+' 배정을 확정할까요?',lines,ok:'배정 확정'})||!root.isConnected)return;
+    confirm.disabled=true;
+    document.getElementById('blocks-run').disabled=true;
+    const res=await window.gyojeom.flow(d.filePath,d.movingTerm,{kind:'confirmAssignments',revision:b.revision});
+    if(!root.isConnected)return;
+    if(res.ok)renderSide();
+    showBlocks(res.error);
+  };
   const {trials,runTrials}=await import('./block-trials.mjs');
   if(!root?.isConnected)return;
   const settings=document.createElement('div');
@@ -2162,10 +2181,8 @@ async function showBlocks(error, pin = false, stats) {
     e.target.disabled = true;
     e.target.textContent = '자동 편성';
     document.getElementById('title-status')?.remove();
-    document.getElementById('blocks-result').innerHTML = `<div id="blocks-busy" role="status" class="flex flex-1 flex-col items-center justify-center"><p class="text-[17px] font-bold">계산 중…</p>
-      <p class="mt-2 text-[#707070]">분반 ${b.groups.reduce((a, g) => a + g.list.length, 0)}개를 시간 묶음에 놓고 있어요</p>
-      <div class="mt-4 h-1 w-[400px] overflow-hidden rounded bg-[#f0f0f0]"><div class="gyo-progress h-1 w-2/5 bg-[#4c6ef5]"></div></div></div>`;
-    const res = await runTrials(current.filePath,n,d.movingTerm);
+    confirm?.remove();
+    const res = await runTrials(d.filePath,n,d.movingTerm,root,b.groups.reduce((a,g)=>a+g.list.length,0));
     if(!root.isConnected||d.movingTerm!==movingTerm())return;
     if (res.ok) renderSide();
     showBlocks(res.error, pin,res.stats);

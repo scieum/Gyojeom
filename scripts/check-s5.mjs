@@ -38,15 +38,15 @@ try {
   // 결과 창 (피그마 500:22507): 편성이 끝나면 미배정 수를 알려 준다. 이 자료는 모두 배정된다
   const popup = page.locator('.br-dialog');
   await popup.waitFor();
-  assert.equal(await popup.locator('h2').innerText(), '모든 학생을 배정했어요');
-  assert.equal(await popup.locator('p').innerText(), '미배정 학생 0명이에요. 결과는 저장됐어요.');
+  assert.equal(await popup.locator('h2').innerText(), '시간 묶음을 저장했어요');
+  assert.equal(await popup.locator('p').innerText(), '예상 미배정 학생은 0명이에요. ‘배정 확정’을 누르면 학생별 배정도 저장돼요.');
   await page.screenshot({ path: path.join(tmp, 'result-all.png') });
   await popup.locator('button').click();
   await popup.waitFor({ state: 'detached' });
   // 미배정 있음 상태 (피그마 500:22466): 같은 창을 4명으로 그려 글과 배치를 본다
   await page.evaluate(() => import('./block-trials.mjs').then((m) => m.result(4)));
   await popup.waitFor();
-  assert.equal(await popup.locator('h2').innerText(), '미배정 학생 4명');
+  assert.equal(await popup.locator('h2').innerText(), '예상 미배정 학생 4명');
   assert.match(await popup.innerText(), /4명은 고른 과목을 모두 넣지 못했어요/);
   const box = await popup.boundingBox();
   assert.equal(Math.round(box.width), 420);
@@ -54,7 +54,7 @@ try {
   await page.keyboard.press('Escape');
   await popup.waitFor({ state: 'detached' });
   await ctx.popups.auto();
-  ok('결과 창: 모두 배정이면 "모든 학생을 배정했어요", 미배정이 있으면 "미배정 학생 N명"을 띄우고 확인·Esc로 닫힘');
+  ok('결과 창: 시간 묶음 저장과 예상 미배정을 구분하고 확인·Esc로 닫힘');
   await page.locator('#blocks-result h2').first().waitFor();
   const cells = await page.locator('#blocks-result li').count();
   assert.equal(cells, 48);

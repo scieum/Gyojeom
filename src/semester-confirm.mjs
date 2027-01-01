@@ -1,11 +1,12 @@
 import {renderHours} from './semester-hours.mjs';
-function summary(x,esc,preview){
-  const status=x.students?(preview?'예상 ':'')+'학생 '+x.students+'명 · 미배정 '+x.missing+'명':x.rows.length?'배정 전':'과목 없음';
+function summary(x,esc,canSave){
+  const status=x.students?(x.preview?'예상 ':'')+'학생 '+x.students+'명 · 미배정 '+x.missing+'명':x.rows.length?'배정 전':'과목 없음';
+  const link=!x.students?'시간 묶음에서 편성하기':x.preview&&canSave&&!x.missing?'시간 묶음에서 배정 확정하기':'시간 묶음 보기';
   return '<section><header><h3>'+x.term+'학기</h3><strong>'+x.count+'분반</strong><strong class="'+(x.missing||(!x.students&&x.rows.length)?'sem-error':'')+'">'+status+'</strong></header>'+
     '<table><thead><tr><th>과목</th><th>신청</th><th>분반</th><th>타임별 배정 인원</th></tr></thead><tbody>'+
     x.rows.map(r=>'<tr><th title="'+esc(r.group)+'">'+esc(r.name)+'</th><td>'+r.asked+'</td><td>'+r.slots.length+'</td><td>'+
       (x.students&&r.slots.length?r.slots.map(s=>'<span title="'+s.index+'반">'+esc((s.block||'미배치').replace('타임',''))+' '+s.load+'</span>').join(' · '):'배정 전')+'</td></tr>').join('')+
-    '</tbody></table>'+(x.rows.length?'<a data-open="'+x.term+'" href="#/work/blocks">시간 묶음'+(x.students?' 보기':'에서 편성하기')+'</a>':'<p>이 학기에 등록된 이동반 과목이 없어요.</p>')+'</section>';
+    '</tbody></table>'+(x.rows.length?'<a data-open="'+x.term+'" href="#/work/blocks">'+link+'</a>':'<p>이 학기에 등록된 이동반 과목이 없어요.</p>')+'</section>';
 }
 export async function openSemesters({app,file,esc,btn,workHeader,renderSide,confirmBox,selectMovingTerm,hours}){
   if(!document.getElementById('semester-style')){
@@ -27,16 +28,16 @@ export async function openSemesters({app,file,esc,btn,workHeader,renderSide,conf
     const disabled=!d.sealed&&d.errors.length>0;
     const action=hours||d.confirmed?'':'<button id="sem-seal" class="'+btn+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
     const source=d.sealed?'확정안':d.terms.some(x=>x.rows.some(r=>r.estimate))?'편제표·편성 조건':'시간 묶음';
-    const hint=d.stale?'학생 자료나 편성 조건이 바뀌었어요. 시간 묶음을 다시 확인하고 확정해 주세요.':
-      d.sealed?'편성안을 확정했어요. 학생 배정은 진급 적용에서 해요.':
-      d.errors.join(' · ')||(d.preview?'두 학기의 시간 배치와 예상 인원을 확인하세요. 학생 배정은 확정 뒤 진급 적용에서 해요.':'두 학기의 시간 배치와 인원을 확인하세요.');
+    const canSave=!d.valid&&!d.confirmed;
+    const hint=d.sealed?'편성안을 확정했어요. 진급 적용에서 학생 배정을 확인하세요.':
+      d.errors.join(' · ')||(d.preview&&canSave?'예상 인원은 시간 묶음에서 배정 확정을 누르면 저장돼요.':'두 학기의 시간 배치와 인원을 확인하세요.');
     const footer=hours?'분반 수나 시수가 확인되지 않은 과목은 합계에서 제외해요. 예정 분반은 편제표 기준이에요.':
       d.sealed?'<a href="#/work/assign">진급 적용에서 학생 배정</a>':'확정 후 수정하려면 먼저 확정을 풀어 주세요.';
     root.innerHTML=workHeader('이동반 편성',{data:{assign:{sections:{length:total}}},action})+
       '<div class="sem-main"><header><h2>'+(hours?'과목별 주당 시수':'두 학기 편성안')+'</h2>'+(hours?'<strong>'+source+' 기준</strong>':'')+'</header>'+
       '<p class="'+(!hours&&!d.sealed&&disabled?'sem-error':'')+'">'+(hours?'분반당 주당 시수에 분반 수를 곱한 값이에요. 학생 배정 전에도 확인할 수 있어요.':esc(hint))+'</p>'+
       (d.unclassified.length?'<p class="sem-warn">학기 확인 필요 · '+esc(d.unclassified.join(', '))+'</p>':'')+
-      (hours?'<div class="sem-tools"></div>':'')+'<div class="sem-panes">'+(hours?'':d.terms.map(x=>summary(x,esc,d.preview)).join(''))+'</div>'+
+      (hours?'<div class="sem-tools"></div>':'')+'<div class="sem-panes">'+(hours?'':d.terms.map(x=>summary(x,esc,canSave)).join(''))+'</div>'+
       '<output role="status"></output><footer>'+footer+'</footer></div>';
     root.querySelector('#moving-term')?.remove();
     if(!d.unclassified.length&&!d.terms.some(x=>x.rows.length)&&!d.sealed){
@@ -49,7 +50,7 @@ export async function openSemesters({app,file,esc,btn,workHeader,renderSide,conf
     for(const a of root.querySelectorAll('[data-open]'))a.onclick=()=>selectMovingTerm(Number(a.dataset.open));
     const b=root.querySelector('#sem-seal');
     if(b)b.onclick=async()=>{
-      if(!await confirmBox({id:'semester-choice',title:d.sealed?'편성안 확정을 풀까요?':'두 학기 편성안을 확정할까요?',lines:[d.sealed?'편성 조건과 시간 묶음을 다시 고칠 수 있어요.':'시간 묶음 배치를 잠가요. 학생 배정은 진급 적용에서 해요.'],ok:label})||!root.isConnected)return;
+      if(!await confirmBox({id:'semester-choice',title:d.sealed?'편성안 확정을 풀까요?':'두 학기 편성안을 확정할까요?',lines:[d.sealed?'편성 조건과 시간 묶음을 다시 고칠 수 있어요.':d.preview?'시간 묶음 배치를 잠가요. 예상 인원으로 표시된 학기는 진급 적용에서 학생을 배정해 주세요.':'시간 묶음 배치를 잠가요. 저장한 학생 배정은 그대로 유지해요.'],ok:label})||!root.isConnected)return;
       b.disabled=true;
       const r=await call(d.sealed?'unseal':'seal',d.revision);
       if(!root.isConnected)return;

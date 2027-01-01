@@ -1,4 +1,8 @@
-#blocks-busy{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+#blocks-busy{display:flex;flex-direction:column;align-items:center;gap:14px;margin:auto;text-align:center;padding:18px 0}
+#blocks-busy h2{font-size:17px;font-weight:700}
+#blocks-busy output{color:#586578;font-size:13px}
+#blocks-busy progress{width:min(360px,62vw)}
+@media(max-height:600px){#blocks-busy{gap:10px}#blocks-busy .gyo-art{width:110px}}
 .block-settings{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;flex:none;margin:-16px -24px 16px;padding:12px 24px;border-bottom:1px solid #e0e0e0}
 .trial-note{margin-left:auto;display:flex;align-items:center;gap:6px;white-space:nowrap;padding:6px 12px;border-radius:8px;background:#ebfbee;color:#2f9e44;font-size:12px;font-weight:600}
 .trial-note::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
