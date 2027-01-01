@@ -20,12 +20,17 @@
 
 ## 작업 기록
 
-### 2027-01-01 음악·미술 교차 검증과 횡수업 · 미출시
+### 2027-01-01 교점 v1.0.3 음악·미술 교차 검증과 횡수업 · 배포 완료
 
 - [이동반 편성 → 확정 → 음악·미술 검증](https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/Gyojeom?node-id=690-27693)에서 학번별 두 학기 분반을 대조한다. 저장된 배정·예상 배정·모의안을 구분하고 양방향 인원, 동일 과목, 누락, 중복과 확인할 학생을 표시한다. 학생 자료는 저장소나 시안에 넣지 않았다.
 - [시간표 → 교과 담당 → 횡수업](https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/Gyojeom?node-id=690-27755)에서 한 반의 교사별 시수를 전 분반에 적용한다. 반별 시수와 같은 값을 사용한다. 자동 채우기는 지정한 시수를 유지하고, 해제하면 원래 분반 수 설정을 쓴다.
 - 가상 자료로 Electron에서 `node scripts/check-arts-shared.mjs`와 `node scripts/check-teaching-auto.mjs` 통과. 검증 결과·예외·자료 부족과 횡수업 입력·부족·적용 화면을 시안과 대조했다. 8반 × 4시간에 2+1+1과 2+2의 주당 시수, 반별 합계, 기존 초과 경고 해소를 확인했다. 전체 검사 첫 실행에서 임시 파일 교체 권한 오류 1건이 발생했고 `node --test --test-concurrency=4 test/*.test.js` 재실행은 354개 모두 통과했다.
-- 현장 작업 파일에서는 두 학기 예상 배정만 읽기 전용으로 대조했다. 실제 배정 저장 후 재검증, 학교 전체 시간표 생성과 설치본 배포는 남아 있다.
+- 현장 작업 파일에서는 두 학기 예상 배정만 읽기 전용으로 대조했다. 실제 배정 저장 후 재검증과 학교 전체 시간표 생성은 남아 있다.
+- [통합 배포 안내](https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/Gyojeom?node-id=700-27693) · [공식 다운로드 화면](https://www.figma.com/design/ZXUZuw1azAx294TSzg7aSj/Gyojeom?node-id=687-27956). 학기별 배정 확정, 타임별 인원과 진행 표시를 합친 소스에서 전체 테스트 354개와 Electron 검사 check-updates, check-arts-shared, check-assignment-grid, check-block-confirm 통과. 앱 업데이트 화면을 캡처해 대조했다.
+- [v1.0.3 정식 릴리스](https://github.com/scieum/Gyojeom/releases/tag/v1.0.3)와 태그는 소스 2ca0895 기준이다. NSIS 빌드에서 LegalCopyright 정보 누락 경고 1건. 임시 폴더에 추출한 설치본의 앱 소스 해시와 가상 학생 201명 검사 통과. 공개 설치 파일 127,335,215바이트, SHA-256 `6edae68d248e1e61c25329107dc4fc4ad57cd78980bb57ebf3e2fc249a6bdc3b`가 서명된 정보와 일치한다.
+- 사이트 471f215와 gh-pages ebf9781 배포 완료. GitHub Pages·Vercel에서 각각 다운로드 링크 3개, 버전, 서명과 해시를 확인했다. 공식 사이트 1440px·390px에서 버튼을 확인했다. 격리한 기존 1.0.2 앱에 공개 채널의 업데이트 안내 3항목이 뜨는 것을 확인하고 다음에 하기를 눌렀다. 실제 PC에 업데이트를 설치하지 않았다.
+
+### 이전 검토 기록
 
 - 2026-12-31 기준 v0.7.4 검토에서 재확정 후 이전 업로드 기록 유지와 `1 학기` 표기 중복을 가상 입력으로 재현했다. 실제 학교 나이스 등록과 재조회는 미확인이다.
 
