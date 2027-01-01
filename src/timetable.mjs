@@ -1,5 +1,6 @@
 // 시간표 화면 (S68~S72, 피그마 '시간표' 묶음): 교과 담당·담임 / 교사·시수 / 조건 / 학급별 / 교사별.
 // 계산·저장·검사는 lib/timetable-task.js가 하고, 여기는 보여 주고 고친 값을 보내기만 한다.
+import {distribution,editHours} from './shared-hours.mjs';
 const CATS = ['국어', '수학', '영어', '사회(역사/도덕 포함)', '과학', '체육', '예술', '교양', '제2외국어/한문', '기술·가정/정보'];
 const SHORT = { '사회(역사/도덕 포함)': '사회', '제2외국어/한문': '제2외국어' };
 // 세부 전공 (사용자 2026-12-31, 피그마 654:25468). lib/teacher-hours.js MAJORS와 같다
@@ -160,7 +161,8 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
   }
 
   // ---------- 교과 담당 · 담임 (S68) ----------
-  function remain(s) { return count(s) - Object.values(takes()[s.key] ?? {}).reduce((a, b) => a + b, 0); }
+  function shares(s) { return distribution(s,v.data.terms[state.term].allocations); }
+  function remain(s) { return shares(s).full ? 0 : count(s) - Object.values(takes()[s.key] ?? {}).reduce((a, b) => a + b, 0); }
   function ownLessons(cls, id) { return v.lessons.filter((l) => l.groups.length === 1 && l.groups[0] === cls && l.teachers.includes(id)); }
   function subjectsTab() {
     if (!v.subjects.length) return `<div class="tt-main">${appearance.empty('tt-subjects-empty','시간표에 넣을 과목이 없어요','편제표를 넣고 학년마다 분반을 먼저 만들어 주세요.','#/curriculum','편제표로 이동')}${problems(v.problems)}</div>`;
@@ -249,9 +251,17 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
       </div>
       <table class="tt-table" id="tt-takes"><thead><tr><th>과목</th>${ts.map((t) => `<th class="c">${esc(t.name.replace(cat, '').trim() || t.name)}${t.major ? `<span class="tt-major-head">${esc(t.major)}</span>` : ''}</th>`).join('')}<th class="c">남음</th></tr></thead><tbody>
       ${subs.map((s) => {
-        const r = remain(s);
-        return `<tr><td><b>${esc(s.name)}</b> <span class="tt-sub">${s.grade}학년 · ${count(s)}반</span>${s.sections.length ? '' : ' <span class="tt-tag">분반 만들기 전</span>'}</td>
-          ${ts.map((t) => `<td class="c"><input class="tt-num" data-take="${esc(s.key)}" data-t="${esc(t.id)}" inputmode="numeric" placeholder=" " aria-label="${esc(s.name)} ${esc(t.name)} 분반 수" value="${takes()[s.key]?.[t.id] || ''}"></td>`).join('')}
+        const r = remain(s), info = shares(s);
+        const edit = s.sections.length && s.hours>1 && (ts.length>=2 || info.custom) ?
+          '<button type="button" class="tt-share" data-share="'+esc(s.key)+'">'+(info.custom?'횡수업 수정':'횡수업')+'</button>' : '';
+        const summary = t => {
+          const hours = info.rows.map(row=>row[t.id]).filter(Boolean);
+          if (!hours.length) return '';
+          return info.uniform ? hours.length+'반 × '+hours[0]+'시간' : hours.length+'반 · 주 '+hours.reduce((a,b)=>a+b,0)+'시간';
+        };
+        return `<tr><td><b>${esc(s.name)}</b> <span class="tt-sub">${s.grade}학년 · ${count(s)}반</span>${s.sections.length ? '' : ' <span class="tt-tag">분반 만들기 전</span>'}
+          ${edit}</td>
+          ${ts.map((t) => info.full ? '<td class="c shared-value">'+summary(t)+'</td>' : `<td class="c"><input class="tt-num" data-take="${esc(s.key)}" data-t="${esc(t.id)}" inputmode="numeric" placeholder=" " aria-label="${esc(s.name)} ${esc(t.name)} 분반 수" value="${takes()[s.key]?.[t.id] || ''}"></td>`).join('')}
           <td class="c ${r > 0 ? 'tt-warn' : r < 0 ? 'tt-bad' : ''}">${r || ''}</td></tr>`;
       }).join('')}
       ${ts.length ? `<tr><td class="tt-sub">주 시수</td>${ts.map((t) => {
@@ -490,7 +500,7 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
   // ---------- 분반을 다른 교사에게 넘기기 (피그마 138:1730 오른쪽 칸 아래 버튼) ----------
   // 교과 담당 표의 '교사마다 분반 몇 개'를 옮긴다. 실제 반은 교과 담당 순서대로 다시 붙는다 (lib/teaching.js)
   function handoff(t) {
-    const subs = v.subjects.filter((s) => (takes()[s.key]?.[t.id] ?? 0) > 0);
+    const subs = v.subjects.filter((s) => !shares(s).full && (takes()[s.key]?.[t.id] ?? 0) > 0);
     const takers = (s) => v.data.teachers.filter((x) => x.id !== t.id && x.category === catOf(s) && (!s.dept || !x.dept || x.dept === s.dept));
     const dialog = document.createElement('dialog');
     dialog.className = 'tt-plans tt-handoff';
@@ -710,6 +720,8 @@ export async function openTimetable({ app, path, esc, btn, btnGhost, workHeader 
     if (state.pick === '전체' && !v.hours && $('tt-hours') == null && !state.counting) { state.counting = true; call('hours').then((r) => { state.counting = false; if (r) draw(); }); } // 저장한 뒤엔 다시 센다
     all('[data-pick-next]', (n) => { if (n.dataset.pickNext) { state.pick = n.dataset.pickNext; draw(); } });
     all('[data-home]', (n) => save({ homerooms: { ...v.data.homerooms, [n.dataset.home]: n.value || null } }), 'change');
+    all('[data-share]', n => editHours(n, v.subjects.find(s=>s.key===n.dataset.share),
+      v.data.teachers.filter(t=>t.category===state.pick), v.data.terms[state.term].allocations, save, esc, confirmAsk));
     all('[data-take]', (n) => {
       const value = n.value.trim() === '' ? 0 : Number(n.value);
       const t = { ...takes() }, row = { ...(t[n.dataset.take] ?? {}) };

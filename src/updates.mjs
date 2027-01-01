@@ -1,7 +1,7 @@
 ﻿// Public releases, newest first. Dates use Korea Standard Time. Keep history available offline.
 export const releases = [
-  { version: '1.0.3', date: '2027-01-01', title: '학기별 배정 확정과 이동반 작업표',
-    detail: '시간 묶음에서 학기별 배정을 확정하고 작업표에서 타임별 인원을 확인해요. 자동 편성 중에는 캐릭터와 점이 움직여요.' },
+  { version: '1.0.3', date: '2027-01-01', title: '학기별 배정 확정과 음악·미술 검증, 횡수업',
+    detail: '학기별로 배정을 확정하고 타임별 인원과 음악·미술 교차 배정을 확인해요. 횡수업은 교사별 시수를 나눠 모든 반에 적용해요.' },
   { version: '1.0.2', date: '2026-12-31', title: '선택과목군 읽기와 시간표 교사 배분',
     detail: '선택과목군별로 2·3·4학점을 확인하고 같은 타임의 교사 중복을 줄였어요. 매뉴얼도 열어 볼 수 있어요.' },
   { version: '1.0.1', date: '2026-12-31', title: '나이스 3개년 편성표 엑셀·PDF 읽기',

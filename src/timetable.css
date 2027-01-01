@@ -15,6 +15,15 @@
 .tt-table th { background: #f3f3f3; height: 32px; padding: 0 12px; font-size: 12px; font-weight: 400; color: #707070; text-align: left; }
 .tt-table td { height: 40px; padding: 0 12px; border-bottom: 1px solid #f0f0f0; }
 .tt-table .c { text-align: center; }
+.tt-share { margin:4px 0 4px 9px; padding:6px 10px; border-radius:7px; background:#edf2ff; color:#3854cc; font-weight:600; white-space:nowrap }
+.tt-share:hover { background:#dfe7ff }
+.shared-value { color:#3854cc; font-size:12px; white-space:nowrap }
+#tt-takes .shared-editor td { background:#f4f6f9; padding:12px 10px; border:0 }
+#tt-takes .shared-editor input[type=number] { width:54px; padding:5px; background:white; border-radius:6px; text-align:center }
+.shared-editor small { display:block; color:#586578; margin-top:4px; white-space:nowrap }
+.shared-editor .shared-ok { color:#187456; font-weight:600 }
+.shared-editor [data-apply] { background:#3854cc; color:white }
+.shared-editor [data-apply]:disabled { background:#e2e8f4; color:#64748b }
 .tt-table tr.on td { background: #edf2ff; }
 .tt-table tr[data-teacher] { cursor: pointer; }
 .tt-num { width: 44px; height: 28px; border-radius: 8px; background: #f0f0f0; text-align: center; font-weight: 600; }

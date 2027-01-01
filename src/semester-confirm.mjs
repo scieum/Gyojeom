@@ -1,4 +1,16 @@
 import {renderHours} from './semester-hours.mjs';
+function artsResult(r,esc){
+  const close='<button type="button" data-close>닫기</button>';
+  if(r.wait||r.error)return close+'<b>검증 대기</b><p>'+esc(r.wait||r.error)+'</p>';
+  const source=r.simulation?'모의안':r.pending.length?'예상 배정':'저장된 배정';
+  const title=r.issues.length?r.issues.length+'명 확인 필요':r.total+'명 모두 교차 배정';
+  const labels=[['음악 → 미술',r.musicFirst],['미술 → 음악',r.artFirst],['같은 과목',r.same],['누락',r.missing],['중복',r.duplicate]];
+  return close+'<b class="'+(r.issues.length?'sem-error':'arts-ok')+'">'+source+' · '+title+'</b>'+
+    '<div class="arts-counts">'+labels.map(([label,n])=>'<span>'+label+' '+n+'명</span>').join('')+'</div>'+
+    (r.pending.length?'<p>'+r.pending.join('·')+'학기 예상 배정이 포함돼요. 저장 후 다시 검증해 주세요.</p>':'')+
+    (r.issues.length?'<div class="arts-list"><table><thead><tr><th>학번</th><th>이름</th><th>1학기</th><th>2학기</th><th>확인 사항</th></tr></thead><tbody>'+
+      r.issues.map(x=>'<tr>'+[x.no,x.name,...x.terms,x.reasons.join(' · ')].map(t=>'<td>'+esc(String(t))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'');
+}
 function summary(x,esc,canSave){
   const status=x.students?(x.preview?'예상 ':'')+'학생 '+x.students+'명 · 미배정 '+x.missing+'명':x.rows.length?'배정 전':'과목 없음';
   const link=!x.students?'시간 묶음에서 편성하기':x.preview&&canSave&&!x.missing?'시간 묶음에서 배정 확정하기':'시간 묶음 보기';
@@ -12,6 +24,7 @@ export async function openSemesters({app,file,esc,btn,workHeader,renderSide,conf
   if(!document.getElementById('semester-style')){
     const link=document.createElement('link');link.id='semester-style';link.rel='stylesheet';
     link.href=new URL('./semester.css',import.meta.url).href;document.head.append(link);
+    document.head.append(Object.assign(document.createElement('link'),{rel:'stylesheet',href:new URL('./arts-check.css',import.meta.url).href}));
   }
   const root=document.createElement('section');root.className='gyo-full sem-shell';app.replaceChildren(root);
   const call=(kind,revision)=>window.gyojeom.flow(file,'all',{kind,revision});
@@ -47,6 +60,20 @@ export async function openSemesters({app,file,esc,btn,workHeader,renderSide,conf
       return;
     }
     if(hours){renderHours(root,d,esc);return}
+    const check=document.createElement('button'),panel=document.createElement('div');
+    check.type='button';check.id='arts-check';check.textContent='음악·미술 검증';
+    panel.id='arts-result';panel.hidden=true;panel.setAttribute('aria-live','polite');
+    check.setAttribute('aria-controls',panel.id);
+    root.querySelector('.sem-main > header').append(check);
+    root.querySelector('.sem-panes').before(panel);
+    check.onclick=async()=>{
+      check.disabled=true;
+      try{
+        const result=await call('checkArts',d.revision);
+        panel.innerHTML=artsResult(result,esc);panel.hidden=false;
+        panel.querySelector('[data-close]').onclick=()=>{panel.hidden=true;check.focus()};
+      }finally{check.disabled=false}
+    };
     for(const a of root.querySelectorAll('[data-open]'))a.onclick=()=>selectMovingTerm(Number(a.dataset.open));
     const b=root.querySelector('#sem-seal');
     if(b)b.onclick=async()=>{
