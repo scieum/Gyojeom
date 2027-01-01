@@ -1,15 +1,66 @@
 import {renderHours} from './semester-hours.mjs';
+import {showRequired,requiredDetails} from './arts-required.mjs';
 function artsResult(r,esc){
-  const close='<button type="button" data-close>닫기</button>';
-  if(r.wait||r.error)return close+'<b>검증 대기</b><p>'+esc(r.wait||r.error)+'</p>';
+  if(r.wait||r.error)return '<b>검증 대기</b><p>'+esc(r.wait||r.error)+'</p>';
   const source=r.simulation?'모의안':r.pending.length?'예상 배정':'저장된 배정';
   const title=r.issues.length?r.issues.length+'명 확인 필요':r.total+'명 모두 교차 배정';
   const labels=[['음악 → 미술',r.musicFirst],['미술 → 음악',r.artFirst],['같은 과목',r.same],['누락',r.missing],['중복',r.duplicate]];
-  return close+'<b class="'+(r.issues.length?'sem-error':'arts-ok')+'">'+source+' · '+title+'</b>'+
+  return '<b class="'+(r.issues.length?'sem-error':'arts-ok')+'">'+source+' · '+title+'</b>'+
     '<div class="arts-counts">'+labels.map(([label,n])=>'<span>'+label+' '+n+'명</span>').join('')+'</div>'+
     (r.pending.length?'<p>'+r.pending.join('·')+'학기 예상 배정이 포함돼요. 저장 후 다시 검증해 주세요.</p>':'')+
     (r.issues.length?'<div class="arts-list"><table><thead><tr><th>학번</th><th>이름</th><th>1학기</th><th>2학기</th><th>확인 사항</th></tr></thead><tbody>'+
       r.issues.map(x=>'<tr>'+[x.no,x.name,...x.terms,x.reasons.join(' · ')].map(t=>'<td>'+esc(String(t))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'');
+}
+function mountArts(root,d,call,esc){
+  if(!d.artsVisible)return;
+  const check=document.createElement('button'),panel=document.createElement('div');
+  check.type='button';check.id='arts-check';check.textContent='음악·미술 검증';
+  panel.id='arts-result';panel.hidden=true;panel.setAttribute('aria-live','polite');
+  check.setAttribute('aria-controls',panel.id);
+  root.querySelector('.sem-main > header').append(check);
+  showRequired(check,d.artsRequired,d.valid&&!d.sealed);
+  root.querySelector('.sem-panes').before(panel);
+  const labels={auto:'자동 판단',required:'교차 필수',off:'검증 제외',review:'담당자 확인 필요'};
+  const keep='수강신청과 학생 배정은 그대로 유지돼요.';
+  let busy=false;
+  function render(r,mode=r.policy?.mode){
+    const p=r.policy,edited=p && mode!==p.mode;
+    const close='<button type="button" data-close>닫기</button>';
+    const controls=p&&!p.locked?'<div class="arts-controls"><b>'+esc(String(p.year))+'학년도 '+esc(String(p.grade))+'학년 · 검증 기준</b>'+
+      ['auto','required','off'].map(key=>'<button type="button" data-mode="'+key+'" aria-pressed="'+(key===mode)+'" '+(d.confirmed?'disabled':'')+'>'+labels[key]+'</button>').join('')+
+      (edited?'<button type="button" data-save>기준 저장</button><button type="button" data-cancel>취소</button>':'')+'</div>':'';
+    let body;
+    if(!p)body=artsResult(r,esc);
+    else if(p.locked)body=requiredDetails(p,esc)+'<div class="arts-report">'+artsResult(r,esc)+'</div>';
+    else if(edited)body='<b>검증 기준 변경</b><p>검증 기준만 저장해요. '+keep+'</p>';
+    else body='<b class="'+(p.decision==='review'?'sem-warn':'')+'">'+(mode==='auto'?labels.auto:'담당자 지정')+' · '+labels[p.decision]+'</b>'+
+      '<p>'+esc(p.reason)+'</p>'+(p.decision==='required'?'<div class="arts-report">'+artsResult(r,esc)+'</div>':'<p>검증 기준을 바꿔도 '+keep+'</p>');
+    panel.innerHTML=close+controls+body+(d.confirmed&&!p?.locked?'<p>확정된 작업이에요. 기준을 변경하려면 작업 확정을 풀어 주세요.</p>':'');
+    panel.hidden=false;
+    panel.onclick=async event=>{
+      const b=event.target.closest('button');
+      if(!b||busy)return;
+      if(b.hasAttribute('data-close')){panel.hidden=true;check.focus();return}
+      if(b.dataset.mode||b.hasAttribute('data-cancel')){
+        const next=b.dataset.mode||p.mode;
+        render(r,next);
+        panel.querySelector('[data-mode="'+next+'"]').focus();
+      }else if(b.hasAttribute('data-save'))await run(mode);
+    };
+  }
+  async function run(mode){
+    if(busy)return;
+    busy=true;check.disabled=true;panel.setAttribute('aria-busy','true');
+    try{
+      if(mode){
+        const saved=await call('artsPolicy',d.revision,mode);
+        if(saved.error){render(saved);return}
+        d.revision=saved.revision;
+      }
+      render(await call('checkArts',d.revision));
+    }finally{busy=false;check.disabled=false;panel.removeAttribute('aria-busy')}
+  }
+  check.onclick=()=>run();
 }
 function summary(x,esc,canSave){
   const status=x.students?(x.preview?'예상 ':'')+'학생 '+x.students+'명 · 미배정 '+x.missing+'명':x.rows.length?'배정 전':'과목 없음';
@@ -27,7 +78,7 @@ export async function openSemesters({app,file,esc,btn,workHeader,renderSide,conf
     document.head.append(Object.assign(document.createElement('link'),{rel:'stylesheet',href:new URL('./arts-check.css',import.meta.url).href}));
   }
   const root=document.createElement('section');root.className='gyo-full sem-shell';app.replaceChildren(root);
-  const call=(kind,revision)=>window.gyojeom.flow(file,'all',{kind,revision});
+  const call=(kind,revision,mode)=>window.gyojeom.flow(file,'all',{kind,revision,mode});
   async function draw(){
     const d=await call('semesters');
     if(!root.isConnected)return;
@@ -60,20 +111,7 @@ export async function openSemesters({app,file,esc,btn,workHeader,renderSide,conf
       return;
     }
     if(hours){renderHours(root,d,esc);return}
-    const check=document.createElement('button'),panel=document.createElement('div');
-    check.type='button';check.id='arts-check';check.textContent='음악·미술 검증';
-    panel.id='arts-result';panel.hidden=true;panel.setAttribute('aria-live','polite');
-    check.setAttribute('aria-controls',panel.id);
-    root.querySelector('.sem-main > header').append(check);
-    root.querySelector('.sem-panes').before(panel);
-    check.onclick=async()=>{
-      check.disabled=true;
-      try{
-        const result=await call('checkArts',d.revision);
-        panel.innerHTML=artsResult(result,esc);panel.hidden=false;
-        panel.querySelector('[data-close]').onclick=()=>{panel.hidden=true;check.focus()};
-      }finally{check.disabled=false}
-    };
+    mountArts(root,d,call,esc);
     for(const a of root.querySelectorAll('[data-open]'))a.onclick=()=>selectMovingTerm(Number(a.dataset.open));
     const b=root.querySelector('#sem-seal');
     if(b)b.onclick=async()=>{

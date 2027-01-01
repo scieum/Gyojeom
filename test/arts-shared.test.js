@@ -14,6 +14,104 @@ function arts(){
   const assignment = section.map(s=>({student_no:s.id%2?'01':'02',subject_id:s.id,section_id:s.id}));
   return {student,block_group,section,assignment,subject:[],enrollment:[]};
 }
+test('편제표의 해당 학년 예술 교차 표시는 검증 제외와 통합 이동반 설정에 우선한다',()=>{
+  const doc={...arts(),work:{school_year:2027,grade:1}};
+  const cur={subjects:doc.block_group.flatMap(({mobile:m})=>m.required.map(s=>({
+    name:s.name,area:'학교지정',note:'교차',sems:[m.sem?0:2,m.sem?2:0,0,0,0,0]
+  })))};
+  assert.equal(check.policy(doc,cur).decision,'required');
+  doc.work.grade=2;
+  assert.equal(check.policy(doc,cur).decision,'review');
+  doc.work.grade=1;
+  doc.work.artsCheck='off';
+  doc.block_group[0].mobile.swap=false;
+  cur.subjects=cur.subjects.slice(0,1);
+  assert.equal(check.policy(doc,cur).locked,true);
+  assert.equal(check.required(doc,cur).error,'');
+  cur.subjects[0].name='체육';
+  assert.equal(check.required(doc,cur),null);
+  assert.equal(check.policy({...doc,block_group:[]},null).visible,false);
+});
+test('편제표 필수 검증은 누락과 동일 과목 재수강을 막고 일반 선택은 허용한다',async t=>{
+  const flow=require('../lib/flow-store');
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'gyo-arts-lock-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const file=path.join(dir,'work.gyojeom'),sender={};
+  const doc={format:'gyojeom-work',work:{grade:1,school_year:2027,artsCheck:'off'},student:arts().student,
+    subject:[],block_group:[],enrollment:[],section:[],assignment:[],joint:[]};
+  for(const semester of [1,2]){
+    const group=semester+'학기 예술';
+    doc.block_group.push({group,pick:1,blocks:1});
+    for(const [i,name] of ['음악','미술'].entries()){
+      const id=semester*10+i,student_no=doc.student[i].student_no;
+      doc.subject.push({id,semester,name,group,pick:1});
+      doc.section.push({id,subject_id:id,index:1,block:1,base_size:4,max_size:4});
+      doc.enrollment.push({student_no,subject_id:id});
+      doc.assignment.push({student_no,subject_id:id,section_id:id});
+    }
+  }
+  const cur={entry_year:2027,classes:2,cca:[],groups:[],subjects:doc.subject.slice(0,2).map(s=>({
+    name:s.name,area:'학교지정',category:'예술',sems:[2,2,0,0,0,0],note:'교차',credit:2
+  }))};
+  fs.writeFileSync(file,JSON.stringify(doc));
+  const run=(kind,term='all',plan=cur)=>flow.execute(sender,file,term,{kind,mode:'off',revision:flow.revisionOf(doc,0)},0,plan);
+  assert.deepEqual((await run('semesters','all',null)).errors,[]);
+  assert.equal((await run('semesters')).artsRequired.count,2);
+  await assert.rejects(run('artsPolicy'),/변경할 수 없어요/);
+  await assert.rejects(run('seal'),/교차 검증 · 2명/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file)),doc);
+  doc.assignment=[];
+  fs.writeFileSync(file,JSON.stringify(doc));
+  assert.equal((await run('confirmAssignments',1)).ok,true);
+  Object.assign(doc,JSON.parse(fs.readFileSync(file)));
+  await assert.rejects(run('confirmAssignments',2),/교차 검증/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file)),doc);
+  doc.enrollment[2].student_no='02';doc.enrollment[3].student_no='01';
+  fs.writeFileSync(file,JSON.stringify(doc));
+  assert.equal((await run('confirmAssignments',2)).ok,true);
+  Object.assign(doc,JSON.parse(fs.readFileSync(file)));
+  assert.equal((await run('seal')).ok,true);
+});
+test('교차 여부 추정은 명시된 설정만 사용하고 담당자 선택이 우선한다',()=>{
+  const doc={...arts(),work:{school_year:2027,grade:1}};
+  assert.equal(check.policy(doc,null).decision,'review');
+  for(const g of doc.block_group)for(const s of g.mobile.required)s.cross=true;
+  assert.equal(check.policy(doc,null).decision,'required');
+  doc.work.artsCheck='off';
+  assert.equal(check.policy(doc,null).decision,'off');
+  delete doc.work.artsCheck;
+  doc.block_group[1].mobile.swap=false;
+  assert.equal(check.policy(doc,null).decision,'off');
+  doc.work.artsCheck='required';
+  assert.equal(check.policy(doc,null).decision,'required');
+});
+test('검증 제외 시 명단을 대조하지 않고 저장한 기준은 편성안 잠금과 배정을 유지한다',async t=>{
+  const flow=require('../lib/flow-store');
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'gyo-arts-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const file=path.join(dir,'test.gyojeom'),sender={};
+  const doc={...arts(),format:'gyojeom-work',work:{grade:1,school_year:2027},joint:[]};
+  doc.assignment[0].section_id=null;
+  doc.flowDraft={sig:flow.signature(doc),sealedAt:'2027-01-01',data:{section:doc.section}};
+  fs.writeFileSync(file,JSON.stringify(doc));
+  const revision=flow.revisionOf(doc,0);
+  const run=(kind,mode,rev=revision)=>flow.execute(sender,file,'all',{kind,mode,revision:rev},0);
+  await assert.rejects(run('artsPolicy','unknown'),/검증 기준/);
+  const saved=await run('artsPolicy','off');
+  const result=await run('checkArts',null,saved.revision);
+  assert.equal(result.policy.decision,'off');
+  assert.equal(result.issues,undefined);
+  await assert.rejects(run('artsPolicy','required'),/바뀌었어요/);
+  const after=JSON.parse(fs.readFileSync(file));
+  assert.deepEqual(after.assignment,doc.assignment);
+  assert.deepEqual(after.flowDraft,doc.flowDraft);
+  assert.equal(after.flowDraft.sig,flow.signature(after));
+  const required=await run('artsPolicy','required',saved.revision);
+  assert.equal((await run('checkArts',null,required.revision)).missing,1);
+  after.work.confirmed_at='2027-01-01';
+  fs.writeFileSync(file,JSON.stringify(after));
+  await assert.rejects(run('artsPolicy','auto',flow.revisionOf(after,0)),/확정된 작업/);
+});
 test('과목 순서와 이름이 바뀌어도 학생별 분반을 검사하고 원본은 유지한다',()=>{
   const d=arts(), before=structuredClone(d), r=check(d,[2]);
   assert.deepEqual([r.musicFirst,r.artFirst,r.pending,r.issues],[1,1,[2],[]]);

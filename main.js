@@ -259,7 +259,8 @@ const flowStore=require('./lib/flow-store');
 handle('flow:run',async (event,file,term,op)=>{
   const grade=Number(w.readDoc(file).work.grade);
   const min=Number(schoolInfo.readSchool(schoolPath())?.classes?.[grade-1])||0;
-  const cur=op.kind==='semesters'?readCurriculumSafe(file,w.readDoc(file)):null;
+  const cur=['semesters','checkArts','artsPolicy','confirmAssignments','seal','apply'].includes(op.kind)
+    ?curriculum.readCurriculum(curriculum.curriculumPath(file,w.readDoc(file).work)):null;
   try{return await flowStore.execute(event.sender,file,term,op,min,cur)}
   catch(e){if(e.code||e instanceof TypeError)throw e;return {error:e.message}}
 });
@@ -328,6 +329,8 @@ handle('work:confirm', async (event, filePath, on) => {
     if(moving.missing(doc))return {error:"모든 학기의 학생 배정을 마쳐 주세요."};
     const a = schedule.assignSummary(doc);
     const blockers = flowStore.inspect(doc);
+    const required=require('./lib/arts-check').required(doc,curriculum.readCurriculum(curriculum.curriculumPath(filePath,doc.work)));
+    if(required?.error)blockers.push(required.error);
     if (blockers.length) return { error: `확정할 수 없어요: ${blockers.join(', ')}` };
     // 피그마 '확정 확인': 묻고 나서 확정하고, 확정한 순간의 편성을 버전으로 남긴다
     const answer = await dialog.showMessageBox(win, { type: 'question', buttons: ['확정하기', '취소'], defaultId: 0, cancelId: 1, message: '편성안을 확정할까요?',
@@ -337,6 +340,8 @@ handle('work:confirm', async (event, filePath, on) => {
     const state = versions(filePath, { mode: 'mobile' }, counts), name = `확정 ${new Date().toLocaleString('ko-KR')}`;
     if (state.filled && !state.rows.some((r) => r.name === name)) versions(filePath, { mode: 'mobile', action: 'save', token: state.token, name }, counts);
     doc = w.readDoc(filePath);
+    const latest=require('./lib/arts-check').required(doc,curriculum.readCurriculum(curriculum.curriculumPath(filePath,doc.work)));
+    if(latest?.error)return {error:latest.error};
   } else {
     const answer = await dialog.showMessageBox(win, { type: 'question', buttons: ['확정 풀기', '취소'], defaultId: 0, cancelId: 1, message: '확정을 풀까요?',
       detail: '학생 옮기기와 앞 단계를 다시 바꿀 수 있어요.\n\n이미 저장한 나이스 자료 파일은 그대로 남아요.\n\n확정한 상태는 버전으로 남아요.' });
